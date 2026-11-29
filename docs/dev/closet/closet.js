@@ -1,7 +1,7 @@
 /* 꾸미기 — 시안 sian-final ⑥: 미리 보기 · 색/모자/안경/키링 · 전체·희귀·힙 · 잠긴 아이템은 자물쇠+조건(+진행도).
  *   HubCloset.mount(rootEl, { session, back() })   back: 뒤로 가기(허브가 홈으로 돌려 줌)
  *   가진 아이템을 누르면 바로 입고(HubMongle.pop) 서버에 저장(HubSession.setChar — 빠르게 여러 번 누르면 마지막 것만 한 번).
- *   「상점」(grade shop): 안 산 아이템은 별 값 꼬리표 → 누르면 사기 확인(HubSession.buy) → 사면 바로 입음. 위쪽 별 개수 → 남은 별 · 이번 달 별 · 반 별 랭킹(HubSession.starRank). 2026-11-29.
+ *   「상점」(grade shop): 안 산 아이템은 별 값 꼬리표 → 누르면 사기 확인(HubSession.buy) → 사면 바로 입음. 위쪽 별 개수 → 남은 별 · 이번 달 별 · 전체 별 랭킹(HubSession.starRank, 반 구분 없음). 2026-11-29.
  *   위쪽 「사용설명서」 버튼 → 사용법 시트(입히기 · 잠긴 아이템 · 등급 · 얻는 방법 · 별 · 캐릭터 끄기). 2026-11-29.
  *   잠긴 아이템은 입지 않고 조건만 알려 줌(서버도 「아직 얻지 못한 아이템이에요」로 막음). CSS 는 closet.css (.closet 아래). */
 (function () {
@@ -115,7 +115,7 @@
         (star ? '<section><h3><span class="gd-n">5</span>별</h3><p><b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>로 쌓여요. 위쪽 별 개수를 누르면 남은 별과 별 랭킹이 보여요.</p>' +
           '<p class="gd-sub">별로 할 수 있는 것</p><ul class="gd-items gd-soon">' +
             '<li><b>별 상점</b><span>「상점」 칸의 아이템을 별로 사요. 여러 가지 색, 그라데이션 색(상점에서만), 동물 귀·리본, 간식 키링이 있어요. 산 아이템은 바로 입혀져요.</span></li>' +
-            '<li><b>별 랭킹</b><span>우리 반에서 이번 달 별을 많이 모은 순서예요. 상점에서 별을 써도 랭킹 별은 줄지 않아요.</span></li>' +
+            '<li><b>별 랭킹</b><span>반 구분 없이 전체 학생 중 이번 달 별을 많이 모은 순서예요. 상점에서 별을 써도 랭킹 별은 줄지 않아요.</span></li>' +
           '</ul></section>' : '') +
         '<section><h3><span class="gd-n">' + (star ? 6 : 5) + '</span>캐릭터 끄기</h3><p>설정의 「캐릭터 보기」를 끄면 랭킹 같은 다른 화면에서는 이름 첫 글자로 보여요. 꾸미기에서는 그대로 보이고, 모은 아이템도 남아요.</p></section>' +
       '</div></div></div>';
@@ -166,7 +166,7 @@
   function starBody(rk) {
     var h = '<div class="sr-top"><div><small>남은 별</small><b><i class="ic">' + ic('coin') + '</i>' + (CH.star || 0) + '</b></div>' +
       '<div><small>이번 달 모은 별</small><b>' + (CH.starMonth || 0) + '</b></div><div><small>지금까지 모은 별</small><b>' + (CH.starTotal || CH.star || 0) + '</b></div></div>';
-    h += '<h3 class="sr-h">이번 달 별 랭킹</h3>';
+    h += '<h3 class="sr-h">이번 달 별 랭킹' + (rk && rk.ok && rk.data.total ? ' <small>전체 ' + rk.data.total + '명</small>' : '') + '</h3>';
     if (!rk) return h + '<p class="sr-msg">불러오는 중…</p>';
     if (!rk.ok) return h + '<p class="sr-msg">' + esc(rk.error || '불러오지 못했어요.') + '</p>';
     var L = rk.data.lists || []; if (!L.length) return h + '<p class="sr-msg">아직 반이 없어요.</p>';
@@ -177,7 +177,7 @@
       var av = window.HubMongle && HubMongle.avatar ? HubMongle.avatar(r.char, 36, { show: !!r.char, initial: r.ini }) : '';
       return '<li class="' + (r.me ? 'me' : '') + (r.rank <= 3 && r.star > 0 ? ' top' + r.rank : '') + '"><span class="sr-rk num">' + r.rank + '</span><span class="sr-av">' + av + '</span>' +
         '<span class="sr-nm">' + esc(r.name) + (r.me ? ' <em>나</em>' : '') + '</span><span class="sr-st"><i class="ic">' + ic('coin') + '</i><span class="num">' + r.star + '</span></span></li>';
-    }).join('') + '</ol><p class="sr-note">이번 달 1일부터 모은 별로 줄 세워요. 상점에서 써도 줄지 않아요.</p>';
+    }).join('') + '</ol><p class="sr-note">반 구분 없이 전체 학생을 이번 달 1일부터 모은 별로 줄 세워요(위 20명 + 나). 상점에서 써도 줄지 않아요.</p>';
     return h;
   }
   var lastRank = null;

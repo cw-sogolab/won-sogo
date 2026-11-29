@@ -58,7 +58,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'fb153a6fe8';
+  var VERSION = '3dff7bd1c9';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1226,7 +1226,7 @@ var Logic = (function () {
    *   「지난달보다 +10점」 = 월말을 본 달끼리 바로 앞 달과 비교해 가장 많이 오른 점수.
    * 별(★) = 얻은 아이템 수(기본·상점 제외) × 10 + 퇴근 미션 첫 도전 통과 수 × 2 (확정 아님 — 선생님 확인 전). 남은 별 = 모은 별 − 상점에서 쓴 별.
  * 별 상점(grade 'shop', 2026-11-29): 「별구매」 표에 줄이 있으면 가짐. CHAR_UNLOCK_ALL 과 상관없이 산 것만.
- * 이번 달 별 = (지금 모은 별) − (이번 달 첫날 전까지의 기록으로 계산한 모은 별). 별 랭킹(starRank)은 이 값으로 반마다 줄 세움.
+ * 이번 달 별 = (지금 모은 별) − (이번 달 첫날 전까지의 기록으로 계산한 모은 별). 별 랭킹(starRank)은 이 값으로 전체 한 줄(반 구분 없음).
    * 서버 설정 CHAR_UNLOCK_ALL=Y 면 모든 아이템 owned (시험용) — cond·progress·별은 그대로 규칙대로. */
   var CHAR_KINDS = ['body', 'hat', 'glasses', 'charm'];
   var CHAR_COL = { body: '몸', hat: '모자', glasses: '안경', charm: '키링' };
@@ -1381,27 +1381,24 @@ var Logic = (function () {
     env.store.append('별구매', { '번호': stu.code, '종류': k, '아이템': id, '별': String(x.price), '시각': stamp(env) });
     return ok(charData(env, stu));
   }
-  /** 학생: 이번 달 별 랭킹 — 내 반마다 반 학생(차단·RANK_EXCLUDE 빼고)의 이번 달 별. 이름은 퇴근 미션 랭킹처럼 이름 그대로, 캐릭터를 끈 학생은 char null */
+  /** 학생: 이번 달 별 랭킹 — 반 구분 없이 전체 한 줄(2026-11-29 선생님: 반은 하나로 합침). 차단·RANK_EXCLUDE 빼고, 별 많은 순 위 STAR_TOP 명 + 나.
+   *  이름은 퇴근 미션 랭킹처럼 이름 그대로, 캐릭터를 끈 학생은 char null. 응답 모양은 lists 하나(code 'all')로 — 화면이 반 탭을 그리지 않음 */
+  var STAR_TOP = 20;
   function starRank(env, p) {
     var stu = studentFor(env, p), cut = monthFirst(env), skip = {};
     S(env.props.get('RANK_EXCLUDE')).split(',').forEach(function (n) { n = n.replace(/\s+/g, ''); if (n) skip[n] = 1; });
-    var cinfo = {}; classes(env).forEach(function (c) { cinfo[c.code] = c; });
-    var memoStar = {};
-    function monthStar(s) {
-      if (memoStar[s.code] === undefined) memoStar[s.code] = Math.max(0, starOf(env, s, charStats(env, s)) - starOf(env, s, charStats(env, s, cut)));
-      return memoStar[s.code];
-    }
     var chars = {}; try { env.store.all('캐릭터').forEach(function (r) { chars[C.normCode(r['번호'])] = r; }); } catch (e) { /* */ }
-    var lists = stu.classes.filter(function (c) { return cinfo[c] ? cinfo[c].active : true; }).map(function (cc) {
-      var mates = students(env).filter(function (s) { return s.active && s.classes.indexOf(cc) >= 0 && (s.code === stu.code || !skip[s.name.replace(/\s+/g, '')]); });
-      var rows = mates.map(function (s) {
-        var r = chars[s.code], show = !r || S(r['표시']).trim() !== 'N';
-        return { name: s.name, ini: s.name.charAt(0), star: monthStar(s), me: s.code === stu.code, char: show ? charStateOf(r) : null };
-      }).sort(function (a, b) { return b.star - a.star || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
-      rows.forEach(function (r) { r.rank = 1 + rows.filter(function (o) { return o.star > r.star; }).length; });
-      return { code: cc, name: cinfo[cc] ? cinfo[cc].name : cc, rows: rows };
-    });
-    return ok({ month: cut.slice(0, 7), lists: lists });
+    var mates = students(env).filter(function (s) { return s.active && s.classes.length && (s.code === stu.code || !skip[s.name.replace(/\s+/g, '')]); });
+    if (!mates.some(function (s) { return s.code === stu.code; })) mates.push(stu);
+    var rows = mates.map(function (s) {
+      var r = chars[s.code], show = !r || S(r['표시']).trim() !== 'N';
+      var star = Math.max(0, starOf(env, s, charStats(env, s)) - starOf(env, s, charStats(env, s, cut)));
+      return { name: s.name, ini: s.name.charAt(0), star: star, me: s.code === stu.code, char: show ? charStateOf(r) : null };
+    }).sort(function (a, b) { return b.star - a.star || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+    rows.forEach(function (r) { r.rank = 1 + rows.filter(function (o) { return o.star > r.star; }).length; });
+    var top = rows.slice(0, STAR_TOP), mine = rows.filter(function (r) { return r.me; })[0];
+    if (mine && top.indexOf(mine) < 0) top.push(mine);
+    return ok({ month: cut.slice(0, 7), total: rows.length, lists: [{ code: 'all', name: '전체', rows: top }] });
   }
   /** 학생: 입기·끄기 저장. 빠진 칸은 지금 것 그대로. 새로 입는 아이템은 얻은 것만(지금 입고 있는 것은 그대로 둘 수 있음) */
   function charSet(env, p) {

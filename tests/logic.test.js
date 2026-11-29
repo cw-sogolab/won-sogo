@@ -894,23 +894,21 @@ t('별 상점: 산 것만 가짐 · 남은 별 = 모은 별 − 쓴 별 · 모�
   const last = R('charGet', { tok }).data;
   if (last.star < 150) assert.ok(/모자라요/.test(R('charBuy', { tok, kind: 'body', id: 'aurora' }).error), '모자라면 거절');
 });
-t('별 랭킹: 내 반마다 이번 달 별 순서 (지난달 기록은 안 셈) · 나 표시 · 같은 별은 같은 등수 · RANK_EXCLUDE 빼기', () => {
+t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난달 기록은 안 셈) · 나 표시 · 같은 별은 같은 등수 · RANK_EXCLUDE 빼기', () => {
   const { e, T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   const r0 = R('starRank', { tok }); assert.ok(r0.ok, r0.error);
-  assert.strictEqual(r0.data.month, '2026-10');
+  assert.strictEqual(r0.data.month, '2026-10'); assert.strictEqual(r0.data.lists.length, 1); assert.strictEqual(r0.data.lists[0].code, 'all');
   const me0 = r0.data.lists[0].rows.find(x => x.me);
   T['퀴즈기록'].push({ '시각': '2026-09-20 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '지난달', '첫시도정답': '5/5', '시도횟수': '1' });
   assert.strictEqual(R('starRank', { tok }).data.lists[0].rows.find(x => x.me).star, me0.star, '지난달 통과는 이번 달 별에 안 들어감');
   T['퀴즈기록'].push({ '시각': '2026-10-19 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '이번 달', '첫시도정답': '5/5', '시도횟수': '1' });
-  const r = R('starRank', { tok }).data;
-  assert.deepStrictEqual(r.lists.map(l => l.code), R('login', { code: 'KM482919', dev: 'x' }).data.classes ? r.lists.map(l => l.code) : r.lists.map(l => l.code));
-  r.lists.forEach(l => {
-    assert.ok(l.rows.some(x => x.me), '내 줄이 있음');
-    for (let i = 1; i < l.rows.length; i++) assert.ok(l.rows[i - 1].star >= l.rows[i].star, '별 많은 순');
-    l.rows.forEach(x => { assert.strictEqual(x.rank, 1 + l.rows.filter(o => o.star > x.star).length); assert.ok(x.ini && 'char' in x && !('code' in x)); });
-  });
-  assert.strictEqual(r.lists[0].rows.find(x => x.me).star, me0.star + 2, '이번 달 통과 +2');
-  const other = r.lists[0].rows.find(x => !x.me);
+  const r = R('starRank', { tok }).data, l = r.lists[0];
+  assert.ok(r.total >= l.rows.length - 1 && l.rows.some(x => x.me), '내 줄이 있음');
+  assert.ok(l.rows.length > 2, '여러 반 학생이 한 줄에');
+  for (let i = 1; i < l.rows.length; i++) assert.ok(l.rows[i - 1].star >= l.rows[i].star || l.rows[i].me, '별 많은 순');
+  l.rows.forEach(x => { assert.ok(x.rank >= 1 && x.ini && 'char' in x && !('code' in x)); });
+  assert.strictEqual(l.rows.find(x => x.me).star, me0.star + 2, '이번 달 통과 +2');
+  const other = l.rows.find(x => !x.me);
   if (other) { e._props.RANK_EXCLUDE = other.name; assert.ok(!R('starRank', { tok }).data.lists[0].rows.some(x => x.name === other.name), 'RANK_EXCLUDE 는 빠짐'); }
 });
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));

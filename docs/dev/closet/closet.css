@@ -158,3 +158,4 @@
 .closet .sr-nm em{font-style:normal;font-size:11px;color:var(--pt);background:var(--card);border-radius:7px;padding:1px 6px;margin-left:4px}
 .closet .sr-st{display:inline-flex;align-items:center;gap:4px;font:800 15px var(--fn);color:var(--ink)}
 .closet .sr-note{margin-top:10px!important;font-size:12px!important;color:var(--sub)!important}
+.closet .sr-h small{font-size:12px;font-weight:700;color:var(--sub);margin-left:4px}
