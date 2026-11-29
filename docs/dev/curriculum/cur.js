@@ -5,7 +5,7 @@
  *   onAuthError(msg)  서버가 다시 로그인하라고 할 때 허브가 로그인 화면으로 돌리게 부름 (선택)
  *   HubCurriculum.refresh()  서버에서 다시 불러오기 (허브가 탭을 다시 열 때)
  *
- * 맨 위 「수업 맵」(고른 반의 이번 달 회차 — 계산은 mapModel 주석), 그 아래 「내 수업계획서」(서버 curriculum 응답), 맨 아래 「전체 과정」(이 파일 안의 고정 내용 ROAD).
+ * 「수업 맵」(고른 반의 이번 달 회차 — 계산은 mapModel 주석)만 보여 줌. 수업계획서 목록·전체 과정은 학생 화면에서 뺌(2026-11-29 선생님 지시 — 전체 커리큘럼은 따로 된 쪽으로).
  * 색·글꼴은 docs/dev/assets/ds.css 변수만(다크 = <html data-theme="dark">). 캐릭터는 HubMongle(+HubSession.char) → 없으면 HubMascots.
  * 서버 계약: data.classes[{code,name,kind('개념'|'단풀'|'실전'),time,months:[{month:'2026-11',head,rows:[{round,date,content,range,homework}],cal:{start,end,off}}]}]  (최근 달이 먼저)
  * 규칙·계산은 서버 몫, 이 파일은 그리기만 한다. CSS 는 cur.css (전부 .cur 아래). 전역에는 window.HubCurriculum 하나만 둔다.
@@ -21,67 +21,6 @@
   var SUBJ = [
     { n: '정치', c: '#FC5230' }, { n: '경제', c: '#5A6FD6' }, { n: '현대사회', c: '#2E9ED8' }, { n: '역사', c: '#D99A00' }, { n: '지리', c: '#5F9467' }
   ];
-  var BLANK = '<span class="cur-blank" title="아직 정해지지 않았어요">[ ]</span>';
-
-  /* ---------- 전체 과정 (고정 내용) ---------- */
-  var ROAD = {
-    intro: '정치·경제·현대사회·역사·지리, EJU 종합과목 다섯 과목을 개념 → 단원별 문제풀이 → 실전 순서로 이어서 공부해요.',
-    stages: [
-      {
-        key: 'k1', tag: '개념반', title: '개념 쌓기', mascot: 'm-note-happy', kind: '개념',
-        lead: '과목마다 개념을 처음부터 차근차근 정리하는 단계예요.',
-        points: [
-          '한 주 분량을 묶은 주차 강의안으로 과목별 수업을 해요.',
-          '숙제는 주간 일문일답이에요. 문제집 쪽을 사진 찍어 올려요.',
-          '테스트는 한국어로 나와요. 개념 이해가 일본어에 가려지지 않게 하려는 거예요.'
-        ],
-        books: [{ n: 'WON BASE', d: '개념반 워크북 · 과목별 5권 — 강마다 필기, 숙제 일문일답, 확인 문제 10, 해답은 책 맨 뒤' }],
-        test: '매주 일문일답 숙제 · 소테스트로 점검 · 달의 마지막 수업은 월말테스트',
-        span: true
-      },
-      {
-        key: 'k2', tag: '단풀반', title: '단원별 문제풀이', mascot: 'm-pencil-happy', kind: '단풀',
-        lead: '개념을 문제로 확인하며 EJU 문제 형식에 익숙해지는 단계예요. 정식 이름은 단원별 문제풀이반이에요.',
-        points: [
-          '회차마다 개념정리를 짚고 OX · 기본 · 심화 문제를 풀어요.',
-          '숙제는 과목별 EJU 기출이에요. 「내 성적」에서 답안을 직접 입력해요.',
-          '문제는 일본어로 나와요. 단풀반부터 EJU와 같은 형식이에요.'
-        ],
-        books: [{ n: 'WON UNIT', d: '단풀반 교재 · 과목별 5권 — 회차별 OX · 기본 · 심화와 해답' }],
-        test: '회차마다 EJU 기출 숙제 · 달의 마지막 수업은 월말테스트',
-        span: true
-      },
-      {
-        key: 'k3', tag: '실전반', title: '실전 대비', mascot: 'm-rocket-happy', kind: '실전',
-        lead: '시험을 직접 풀고 해설로 다지면서 점수를 끌어올리는 단계예요.',
-        points: [
-          '시험을 보고 그 자리에서 풀이 · 해설을 해요.',
-          '「내 성적」에서 환산점수 · 등수 · 과목별 정답률 · 취약 과목을 볼 수 있어요.'
-        ],
-        books: [
-          { n: 'WON STEP', d: '실전반 복습 교재 · 전과목 한 권 — STEP 1-3, 책 끝에 Final' },
-          { n: 'I WON', d: '모의고사 · 10회' },
-          { n: 'WON PAGE', d: '자료집 · 地図 · 年表 · 日本' }
-        ],
-        test: '모의고사 · 월말 · 환산점수와 등수로 확인',
-        span: true,
-        flow: {
-          title: '2027년 6월 EJU 대비 흐름 (2026년 11월에 시작하는 반 기준)',
-          steps: [
-            { w: '11~12월', t: '개념 잡기', d: 'WON STEP으로 5과목 개념을 다시 다져요.' },
-            { w: '1~2월', t: '모의고사', d: '모의고사 1~10회와 Final을 풀어요.' },
-            { w: '3~5월', t: 'EJU 기출', d: '2011~2025년 1회 시험 기출을 풀고, 중간중간 자료집 특강이 있어요.' },
-            { w: '6월', t: '총정리', d: '2020~2025년 통합본 풀이 · 해설과 총정리를 해요.' }
-          ]
-        }
-      }
-    ],
-    // 단계에 묶이지 않는 교재 — 쓰는 시기는 정해지면 채움
-    extra: [
-      { n: 'WON WAY', d: '계산 · 연도 나열 · 도표 문제집 (세 파트를 한 권으로)', when: true },
-      { n: 'WON PICK', d: '단원별 문제은행', when: true }
-    ]
-  };
 
   /* ---------- 작은 도우미 ---------- */
   function $(s, r) { return (r || root).querySelector(s); }
@@ -112,11 +51,6 @@
     for (var i = 0; i < SUBJ.length; i++) if (name.indexOf(SUBJ[i].n) >= 0) return SUBJ[i];
     if (/현사/.test(name)) return SUBJ[2];
     return null;
-  }
-  /** 서버 값 속 「[연락처/톡ID]」 같은 양식 자리표시 지우기 (통째로 자리표시면 빈 값) */
-  function clean(v) {
-    var t = String(v === null || v === undefined ? '' : v).replace(/\[[^\]\n]*\]/g, '').replace(/[ \t]*\|[ \t]*$/g, '').replace(/^[ \t]*\|[ \t]*/g, '').replace(/[ \t]{2,}/g, ' ').trim();
-    return t;
   }
 
   /* ---------- 캐릭터 (몽글이) — 빈 화면·오류·완강 자리와 수업 맵에만 ----------
@@ -166,35 +100,12 @@
     return '<header class="cur-top"><div class="cur-top-t"><p class="cur-hi" id="cur-hi">안녕하세요</p><h1 class="cur-title">수업</h1><p class="cur-sum" id="cur-sum"></p></div>' +
       '<button type="button" class="cur-link" id="cur-refresh">새로고침</button></header>' +
       '<div id="cur-chipbox"></div>' +
-      '<section class="cur-sec cur-mapsec" id="cur-map" aria-label="수업 맵"><div id="cur-mapbody">' + SKELETON_MAP + '</div></section>' +
-      '<div class="cur-jump" aria-label="이동"><button type="button" class="cur-jb" data-to="cur-plan">내 수업계획서</button><button type="button" class="cur-jb" data-to="cur-road">전체 과정</button></div>';
-  }
-  function stageHtml(s, i) {
-    var h = '<article class="cur-stage k-' + esc(s.kind) + '"><div class="cur-rail" aria-hidden="true"><span class="cur-dot">' + (i + 1) + '</span></div>' +
-      '<div class="cur-card"><div class="cur-st-top"><span class="cur-tag">' + esc(s.tag) + '</span><h3 class="cur-st-t">' + esc(s.title) + '</h3></div>' +
-      '<p class="cur-lead">' + esc(s.lead) + '</p><ul class="cur-pts">' + s.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>';
-    if (s.flow) {
-      h += '<div class="cur-flow"><p class="cur-flow-t">' + esc(s.flow.title) + '</p><ol>' + s.flow.steps.map(function (st) {
-        return '<li><span class="cur-fw">' + esc(st.w) + '</span><b>' + esc(st.t) + '</b><span class="cur-fd">' + esc(st.d) + '</span></li>';
-      }).join('') + '</ol></div>';
-    }
-    h += '<div class="cur-books"><p class="cur-lbl">교재</p>' + s.books.map(function (b) { return '<div class="cur-book"><b>' + esc(b.n) + '</b><span>' + esc(b.d) + '</span></div>'; }).join('') + '</div>' +
-      '<div class="cur-test"><p class="cur-lbl">테스트</p><p>' + esc(s.test) + '</p></div>';
-    if (s.span) h += '<p class="cur-span"><span class="cur-lbl">수강 기간 · 수업 횟수</span> ' + BLANK + '</p>';
-    return h + '</div></article>';
-  }
-  function roadHtml() {
-    return '<section class="cur-sec" id="cur-road" aria-labelledby="cur-road-h"><h2 id="cur-road-h">전체 과정</h2><p class="cur-intro">' + esc(ROAD.intro) + '</p>' +
-      '<div class="cur-subj" aria-label="과목">' + SUBJ.map(function (s) { return '<span class="cur-sj"><i style="background:' + s.c + '"></i>' + s.n + '</span>'; }).join('') + '</div>' +
-      '<div class="cur-line">' + ROAD.stages.map(stageHtml).join('') + '</div>' +
-      '<div class="cur-card cur-extra"><h3 class="cur-st-t sm">단계와 따로 쓰는 교재</h3>' + ROAD.extra.map(function (b) {
-        return '<div class="cur-book"><b>' + esc(b.n) + '</b><span>' + esc(b.d) + (b.when ? ' · 쓰는 시기 ' + BLANK : '') + '</span></div>';
-      }).join('') + '<p class="cur-note">교재 이름은 모두 WON 시리즈예요. 각 단계에서 쓰는 책은 위 카드에 있어요.</p></div></section>';
+      '<section class="cur-sec cur-mapsec" id="cur-map" aria-label="수업 맵"><div id="cur-mapbody">' + SKELETON_MAP + '</div></section>';
   }
   var SKELETON_MAP = '<div class="cur-card cur-skelmap"><i class="a"></i><i class="b"></i><i class="c"></i></div>';
-  var SKELETON_PLAN = '<div class="cur-skel"><i class="a"></i><i class="b"></i><i class="c"></i></div><p class="cur-loadmsg" role="status">내 수업계획서를 불러오는 중…</p>';
+  var SKELETON_PLAN = '<p class="cur-loadmsg" role="status">수업 일정을 불러오는 중…</p>';
   function planShell(inner) {
-    return '<section class="cur-sec" id="cur-plan" aria-labelledby="cur-plan-h"><div class="cur-sec-h"><h2 id="cur-plan-h">내 수업계획서</h2></div><div id="cur-planbody">' + inner + '</div></section>';
+    return '<div id="cur-planbody">' + inner + '</div>';   // 빈 화면·오류 안내 자리 (학생 화면에는 수업계획서를 보여 주지 않음 — 2026-11-29)
   }
   function stateCard(expr, fb, title, msg, btn) {
     return '<div class="cur-card cur-state">' + charSlot(96, expr, fb) + '<p class="cur-state-t">' + esc(title) + '</p>' + (msg ? '<p class="cur-state-m">' + esc(msg) + '</p>' : '') + (btn ? '<button type="button" class="cur-btn" id="cur-retry">' + esc(btn) + '</button>' : '') + '</div>';
@@ -211,7 +122,7 @@
       if (g !== gen || !root) return;
       if (!r || !r.ok) {
         if (r && r.needLogin && opts.onAuthError) { opts.onAuthError(r.error || '다시 로그인해 주세요.'); return; }
-        showError((r && r.error) || '수업계획서를 불러오지 못했어요.'); return;
+        showError((r && r.error) || '수업 일정을 불러오지 못했어요.'); return;
       }
       data = normalize(r.data); render();
     }, function () { if (g === gen && root) showError('인터넷 연결을 확인하고 다시 시도해 주세요.'); });
@@ -293,7 +204,7 @@
     return { m: m, nodes: nodes, total: nodes.length, done: done, left: nodes.length - done };
   }
   /** 칸 위치: 3칸씩 아래에서 위로 지그재그(뱀 모양), 맨 끝이 완강 보상. 가로는 340 기준(%로 늘고 줄어듦) */
-  var MW = 340, XS = [64, 170, 276], ROWH = 112, PADT = 86, PADB = 52;
+  var MW = 340, XS = [64, 170, 276], ROWH = 88, PADT = 76, PADB = 44;
   function mapGeom(n) {
     var total = n + 1, rows = Math.ceil(total / 3), H = PADT + (rows - 1) * ROWH + PADB, pts = [];
     for (var i = 0; i < total; i++) {
@@ -338,11 +249,11 @@
     var extra = '', who;
     if (nowI >= 0) {
       var np = pts[nowI], nit = md.nodes[nowI].it, say = nit.pd ? (nit.pd.iso === todayIso() ? '오늘' : dateText(nit.pd) + '(' + wd(nit.pd.iso) + ')') : '다음';
-      extra += '<span class="cur-say" style="left:' + pctX(np.x) + ';top:' + (np.y - 33 - 34) + 'px">' + esc(say) + '</span>';
+      extra += '<span class="cur-say" style="left:' + pctX(np.x) + ';top:' + (np.y - 27 - 30) + 'px">' + esc(say) + '</span>';
       // 내 몽글이는 진행 중 칸 바로 옆(판 가운데 쪽)에 섬 — 길이 꺾이는 칸에서도 칸을 가리지 않게
-      who = { x: np.x + (np.x < MW / 2 ? 56 : -56), y: np.y + 16 };
-    } else who = { x: goal.x, y: goal.y - 30 };   // 완강: 보상 공 위에 올라섬
-    extra += '<div class="cur-me" style="left:' + pctX(who.x) + ';top:' + who.y + 'px">' + charSlot(50, all ? 'happy' : 'base', all ? 'm-party-happy' : 'm-rocket-happy') + '</div>';
+      who = { x: np.x + (np.x < MW / 2 ? 50 : -50), y: np.y + 12 };
+    } else who = { x: goal.x, y: goal.y - 26 };   // 완강: 보상 공 위에 올라섬
+    extra += '<div class="cur-me" style="left:' + pctX(who.x) + ';top:' + who.y + 'px">' + charSlot(42, all ? 'happy' : 'base', all ? 'm-party-happy' : 'm-rocket-happy') + '</div>';
     var nowNd = nowI >= 0 ? md.nodes[nowI] : null, info;
     if (nowNd) {
       var it = nowNd.it;
@@ -371,7 +282,7 @@
     if (nx) {
       var d = nx.n.item.pd;
       el.innerHTML = '다음 수업은 <b>' + dateText(d) + '(' + wd(d.iso) + ')</b> · ' + esc(nx.c.name);
-    } else el.textContent = '내 반 ' + cls.length + '개의 수업계획서를 모아 놨어요.';
+    } else { el.textContent = ''; el.hidden = true; }
   }
   /** 처음 고를 반: 다음 수업이 가장 가까운 반 */
   function firstCls(cls) {
@@ -382,8 +293,8 @@
   var picked = false;
   function render() {
     var cls = data || [];
-    if (!cls.length) { $('#cur-chipbox').innerHTML = ''; $('#cur-map').hidden = true; $('#cur-planbody').innerHTML = stateCard('base', 'm-cactus', '수강 중인 반이 없어요', '반이 정해지면 이곳에 수업계획서가 나타나요.'); setSummary(null); return; }
-    if (!cls.some(function (c) { return c.months.length; })) { $('#cur-chipbox').innerHTML = ''; $('#cur-map').hidden = true; $('#cur-planbody').innerHTML = stateCard('base', 'm-cloud-happy', '아직 올라온 수업계획서가 없어요', '선생님이 계획서를 올리면 이곳에서 볼 수 있어요.'); setSummary(cls); return; }
+    if (!cls.length) { $('#cur-chipbox').innerHTML = ''; $('#cur-map').hidden = true; $('#cur-planbody').innerHTML = stateCard('base', 'm-cactus', '수강 중인 반이 없어요', '반이 정해지면 이곳에 수업 맵이 나타나요.'); setSummary(null); return; }
+    if (!cls.some(function (c) { return c.months.length; })) { $('#cur-chipbox').innerHTML = ''; $('#cur-map').hidden = true; $('#cur-planbody').innerHTML = stateCard('base', 'm-cloud-happy', '아직 수업 일정이 없어요', '일정이 정해지면 이곳에서 볼 수 있어요.'); setSummary(cls); return; }
     if (!picked) { clsSel = firstCls(cls); picked = true; }
     if (clsSel >= cls.length) clsSel = 0;
     setSummary(cls);
@@ -394,60 +305,8 @@
     all('.cur-chip').forEach(function (b) { b.onclick = function () { clsSel = +b.getAttribute('data-i'); render(); }; });
     var mh = mapHtml(cls[clsSel]);
     $('#cur-map').hidden = !mh; $('#cur-mapbody').innerHTML = mh;
-    $('#cur-planbody').innerHTML = '<div id="cur-months"></div>';
-    renderMonths(cls[clsSel]);
+    $('#cur-planbody').innerHTML = '';
   }
-  function renderMonths(c) {
-    var t = todayIso(), nx = nextOf(c), key = c.code || String(clsSel);
-    if (!c.months.length) { $('#cur-months').innerHTML = stateCard('base', 'm-cloud-happy', '이 반의 수업계획서가 아직 없어요', ''); return; }
-    var sj = subjOf(c.name);
-    var h = '<div class="cur-clsline k-' + esc(c.kind) + '">' + (sj ? '<i class="cur-kdot" style="background:' + sj.c + '"></i>' : '') + '<b>' + esc(c.name) + '</b>' + (c.kind ? '<span class="cur-tag sm">' + esc(c.kind) + '반</span>' : '') + (c.time ? '<span class="cur-meta">' + esc(c.time) + '</span>' : '') + '</div>';
-    c.months.forEach(function (m, mi) {
-      var id = key + '|' + m.month;
-      if (!(id in openM)) openM[id] = nx ? nx.mi === mi : mi === 0;
-      var open = openM[id], isNextMonth = nx && nx.mi === mi;
-      var span = '';
-      if (m.cal && m.cal.start && m.cal.end) { var a = parseDate(m.cal.start, m.month), b = parseDate(m.cal.end, m.month); if (a && b) span = dateText(a) + ' ~ ' + dateText(b); }
-      var meta = [m.count ? '수업 ' + m.count + '회' : '', span].filter(Boolean).join(' · ');
-      h += '<div class="cur-month' + (open ? ' open' : '') + '" data-id="' + esc(id) + '"><button type="button" class="cur-mh" aria-expanded="' + open + '" aria-controls="cur-mb-' + mi + '">' +
-        '<span class="cur-mh-t"><b>' + esc(monthLabel(m.month)) + '</b>' + (isNextMonth ? '<span class="cur-pill nx">다음 수업</span>' : '') + '<span class="cur-meta">' + esc(meta) + '</span></span><span class="cur-chev" aria-hidden="true"></span></button>' +
-        '<div class="cur-mb" id="cur-mb-' + mi + '"' + (open ? '' : ' hidden') + '>' + monthBody(m, nx && nx.mi === mi ? nx.ii : -1, t) + '</div></div>';
-    });
-    $('#cur-months').innerHTML = h;
-    all('.cur-mh').forEach(function (b) {
-      b.onclick = function () {
-        var box = b.parentNode, id = box.getAttribute('data-id'), o = !box.classList.contains('open');
-        openM[id] = o; box.classList.toggle('open', o); b.setAttribute('aria-expanded', o); $('.cur-mb', box).hidden = !o;
-      };
-    });
-  }
-  var HEAD_ROWS = [['담당강사', '담당 강사'], ['강의기간', '강의 기간'], ['강의시간', '강의 시간'], ['강의실', '강의실'], ['교재', '교재'], ['질문시간', '질문 시간'], ['질문방법', '질문 방법'], ['평가방법', '평가 방법']];
-  function monthBody(m, nextIdx, t) {
-    var h = '', hd = m.head;
-    if (hd) {
-      var title = clean(hd['강의명']), sub = clean(hd['부제']), goal = clean(hd['강의목표']), used = { '강의명': 1, '부제': 1, '강의목표': 1 }, rows = '';
-      HEAD_ROWS.forEach(function (r) { used[r[0]] = 1; var v = clean(hd[r[0]]); if (v) rows += '<div><dt>' + esc(r[1]) + '</dt><dd>' + esc(v) + '</dd></div>'; });
-      Object.keys(hd).forEach(function (k) { if (used[k]) return; var v = clean(hd[k]); if (v) rows += '<div><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>'; });
-      if (title || sub || goal || rows) {
-        h += '<div class="cur-head">' + (title ? '<p class="cur-ht">' + esc(title) + '</p>' : '') + (sub ? '<p class="cur-hs">' + esc(sub) + '</p>' : '') +
-          (goal ? '<div class="cur-goal"><span class="cur-lbl">강의 목표</span><p>' + esc(goal) + '</p></div>' : '') + (rows ? '<dl class="cur-dl">' + rows + '</dl>' : '') + '</div>';
-      }
-    } else h += '<p class="cur-none">이 달 계획서의 머리 정보(강의 목표 · 교재 등)는 아직 없어요.</p>';
-    if (!m.items.length) return h + '<div class="cur-state in">' + charSlot(72, 'base', 'm-cloud-happy') + '<p class="cur-state-m">이 달 회차가 아직 없어요.</p></div>';
-    h += '<ol class="cur-rows">';
-    m.items.forEach(function (it, i) {
-      var past = it.pd && it.pd.iso < t, isNext = i === nextIdx, off = it.type === 'off';
-      var cls = 'cur-row' + (off ? ' off' : '') + (past && !isNext ? ' past' : '') + (isNext ? ' next' : '');
-      var d = it.pd ? '<b>' + dateText(it.pd) + '</b><small>' + wd(it.pd.iso) + '</small>' : '<b class="raw">' + esc(it.rawDate || '–') + '</b>';
-      var body;
-      if (off) body = '<div class="cur-rc"><p class="cur-rt"><span class="cur-pill off">휴강</span>' + (it.content && !/^휴강$/.test(it.content) ? '<span class="cur-offm">' + esc(it.content.replace(/^휴강\s*[:：-]?\s*/, '')) + '</span>' : '') + '</p></div>';
-      else body = '<div class="cur-rc"><p class="cur-rt">' + (isNext ? '<span class="cur-pill nx">다음 수업</span>' : '') + (it.content ? esc(it.content) : '<span class="cur-dim">내용 미정</span>') + '</p>' +
-        (it.range ? '<p class="cur-rg"><span>범위</span>' + esc(it.range) + '</p>' : '') + (it.homework ? '<p class="cur-hw"><span class="cur-pill hw">과제</span>' + esc(it.homework) + '</p>' : '') + '</div>';
-      h += '<li class="' + cls + '"' + (isNext ? ' aria-current="step"' : '') + '><div class="cur-rn">' + (it.round || !off ? '<span>' + esc(it.round || '·') + '</span>' : '') + '</div><div class="cur-rd">' + d + '</div>' + body + '</li>';
-    });
-    return h + '</ol>';
-  }
-
   /* ---------- 공개 인터페이스 ---------- */
   function unmount() {
     gen++;
@@ -465,10 +324,7 @@
     if (window.HubMascots) window.HubMascots.mount();
     try { if (window.HubMongle && window.HubMongle.mount) window.HubMongle.mount(); } catch (e) { /* */ }
     root.classList.add('cur');
-    root.innerHTML = topHtml() + planShell(SKELETON_PLAN) + roadHtml();
-    all('.cur-jb').forEach(function (b) {
-      b.onclick = function () { var el = document.getElementById(b.getAttribute('data-to')); if (el) el.scrollIntoView({ behavior: window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
-    });
+    root.innerHTML = topHtml() + planShell(SKELETON_PLAN);
     $('#cur-refresh').onclick = function () { load(); };
     on(window, 'hub:char', function (e) {
       var d = e && e.detail; if (!d) return;

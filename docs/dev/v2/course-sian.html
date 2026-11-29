@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전체 커리큘럼 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+/* 「현채원T 전체 커리큘럼」 쪽 시안 (2026-11-29). 내용은 선생님 확인 전 — 모르는 칸은 [ ] 로 비워 둠. 연간 흐름은 넣지 않음. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased;padding:28px 16px 60px}
+.wrap{max-width:1040px;margin:0 auto}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.bar h1{font-size:15px;font-weight:800;color:var(--sub)}
+.bar button{height:36px;padding:0 16px;border:0;border-radius:18px;background:var(--card);color:var(--ink);font:800 13.5px var(--f);box-shadow:var(--sh-s);cursor:pointer}
+.opt{margin:34px 0 10px;display:flex;align-items:baseline;gap:10px}
+.opt b{font:800 13px var(--f);color:#fff;background:var(--pt);border-radius:10px;padding:4px 10px}
+.opt span{font-size:14px;color:var(--sub);font-weight:700}
+.blank{color:var(--sub);font-weight:700;opacity:.8}
+
+/* 공통: 단계 색 */
+.sheet{--k1:#5B5BFF;--k1-l:#ECEBFF;--k2:#13A36E;--k2-l:#E1F8EE;--k3:#F0590E;--k3-l:#FFEADF;--sp:#B26F00;--sp-l:#FFF3CF}
+[data-theme="dark"] .sheet{--k1:#9A9AFF;--k1-l:#2B2A5E;--k2:#5FDFAA;--k2-l:#143A2C;--k3:#FF9A66;--k3-l:#43251A;--sp:#FFC94D;--sp-l:#3A3114}
+.sheet{background:var(--card);border-radius:28px;box-shadow:var(--sh);padding:30px 30px 26px}
+.sh-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.sh-top small{display:block;font-size:13px;font-weight:800;color:var(--sub);letter-spacing:.02em}
+.sh-top h2{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.25}
+.subj{display:flex;gap:6px;flex-wrap:wrap}
+.subj span{font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:10px;background:var(--soft);color:var(--body)}
+.lang{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:800;white-space:nowrap}
+.lang.ko{background:var(--tag-b);color:var(--tag-t)}
+.lang.ja{background:var(--chip-b);color:var(--chip-t)}
+.lang.mix{background:var(--yet-b);color:var(--yet-t)}
+.bk{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:15px}
+.bk i{font-style:normal;font-family:var(--fn);font-size:11px;padding:2px 6px;border-radius:6px;background:var(--ink);color:var(--card);letter-spacing:.04em}
+.bk-d{display:block;font-size:12.5px;color:var(--sub);font-weight:600;margin-top:2px;line-height:1.45}
+.note{margin-top:16px;font-size:12.5px;color:var(--sub);font-weight:600}
+
+/* ── A: 표 한 장 ── */
+.mx{display:grid;grid-template-columns:96px repeat(3,minmax(0,1fr));border-radius:20px;overflow:hidden;border:1.5px solid var(--line)}
+.mx>div{padding:14px 16px;border-top:1.5px solid var(--line);border-left:1.5px solid var(--line);font-size:14px;line-height:1.5;color:var(--body);min-width:0}
+.mx>.h{border-top:0}
+.mx>.rl{border-left:0;background:var(--soft);font-weight:800;color:var(--sub);font-size:13px;display:flex;align-items:center}
+.mx>.c0{border-left:0;border-top:0;background:var(--soft)}
+.mx .h{padding:16px}
+.mx .h b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.mx .h span{font-size:12.5px;font-weight:700;color:var(--sub)}
+.mx .h.k1{background:var(--k1-l)} .mx .h.k1 b{color:var(--k1)}
+.mx .h.k2{background:var(--k2-l)} .mx .h.k2 b{color:var(--k2)}
+.mx .h.k3{background:var(--k3-l)} .mx .h.k3 b{color:var(--k3)}
+.mx .stack{display:flex;flex-direction:column;gap:8px}
+.arrow{display:none}
+.sp-t{margin:26px 0 12px;display:flex;align-items:center;gap:10px}
+.sp-t b{font-size:19px;font-weight:800}
+.sp-t span{font-size:13px;color:var(--sub);font-weight:700}
+.sp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sp>div{background:var(--sp-l);border-radius:20px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.sp h3{font-size:18px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px}
+.sp h3 em{font-style:normal;font-family:var(--fn);font-size:12px;color:var(--sp);background:var(--card);border-radius:8px;padding:2px 7px}
+
+/* ── B: 세 단계 흐름 ── */
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;position:relative}
+.st{border-radius:24px;padding:20px 18px 18px;background:var(--soft);display:flex;flex-direction:column;gap:14px;position:relative;min-width:0}
+.st::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;border-radius:24px 24px 0 0;background:var(--kc)}
+.st.k1{--kc:var(--k1);--kl:var(--k1-l)} .st.k2{--kc:var(--k2);--kl:var(--k2-l)} .st.k3{--kc:var(--k3);--kl:var(--k3-l)}
+.st-h{display:flex;align-items:center;gap:10px}
+.st-h .no{width:36px;height:36px;border-radius:12px;background:var(--kc);color:#fff;display:grid;place-items:center;font:800 18px var(--fn);flex:none}
+[data-theme="dark"] .st-h .no{color:#111}
+.st-h b{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.st-h span{display:block;font-size:12.5px;color:var(--sub);font-weight:700}
+.st-h .lang{margin-left:auto}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start}
+.row>i{font-style:normal;font-size:12px;font-weight:800;color:var(--kc);background:var(--kl);border-radius:8px;padding:4px 0;text-align:center}
+.row>div{font-size:14px;line-height:1.5;color:var(--body);min-width:0}
+.flow .go{position:absolute;top:34px;width:26px;height:26px;border-radius:50%;background:var(--card);box-shadow:var(--sh-s);display:grid;place-items:center;z-index:1;color:var(--sub);font-weight:800;font-size:14px}
+.flow .go.a{left:calc(33.333% - 13px - 4.6px)} .flow .go.b{left:calc(66.666% - 13px + 4.6px)}
+.spb{margin-top:16px;border-radius:24px;background:var(--sp-l);padding:16px 18px;display:grid;grid-template-columns:110px repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+.spb>.lb b{display:block;font-size:19px;font-weight:800;color:var(--sp)}
+.spb>.lb span{font-size:12.5px;color:var(--sub);font-weight:700}
+.spb>div:not(.lb){background:var(--card);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.spb h3{font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:6px}
+
+@media (max-width:760px){
+  body{padding:18px 16px 40px}
+  .sheet{padding:20px 16px 18px;border-radius:24px}
+  .sh-top h2{font-size:24px}
+  .mx{grid-template-columns:1fr;border:0;gap:0}
+  .mx>.c0,.mx>.rl{display:none}
+  .mx>div{border:0;padding:6px 0}
+  .mx>.h{margin-top:14px;border-radius:16px;padding:12px 14px}
+  .mx>[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:800;color:var(--sub);margin-bottom:2px}
+  .sp{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .flow{grid-template-columns:1fr}
+  .flow .go{display:none}
+  .spb{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .spb>.lb{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><h1>현채원T 전체 커리큘럼 — 시안 A · B (학생 화면 「수업」 탭에서 들어가는 따로 된 쪽)</h1><button type="button" id="tg">다크로 보기</button></div>
+  <div id="out"></div>
+</div>
+<script>
+/* 내용(선생님 확인 전). 모르는 칸은 null → [ ]. 연간 흐름(월별 계획)은 선생님이 주시면 넣음. */
+var D = {
+  stages: [
+    { k: 'k1', name: '개념반', sub: '개념 쌓기', lang: ['ko', '한국어'],
+      books: [['WON BASE', '과목별 5권 · 강마다 필기 · 일문일답 · 확인 문제']],
+      hw: '주간 일문일답 — 문제집 쪽을 사진 찍어 올리기',
+      test: '소테스트 · 월말테스트 (한국어)' },
+    { k: 'k2', name: '단풀반', sub: '단원별 문제풀이', lang: ['ja', '일본어'],
+      books: [['WON UNIT', '과목별 5권 · 회차별 OX · 기본 · 심화']],
+      hw: '과목별 EJU 기출 — 「성적노트」에 답 입력',
+      test: '월말테스트 (일본어)' },
+    { k: 'k3', name: '실전반', sub: '실전 대비', lang: ['ja', '일본어'],
+      books: [['WON STEP', '전과목 한 권 · STEP 1-3 · Final'], ['I WON', '모의고사 10회'], ['WON PICK', '단원별 문제은행']],
+      hw: null,
+      test: '모의고사 · EJU 기출 — 환산점수 · 등수' }
+  ],
+  special: [
+    { n: '지도', book: ['WON PAGE', '세계지리 · 日本 자료집'], lang: ['mix', '한국어 + 일본어 지명'] },
+    { n: '연표', book: ['WON PAGE', '세계연표 자료집'], lang: ['mix', '한국어 + 일본어 용어'] },
+    { n: '계산', book: ['WON WAY', '계산 파트'], lang: ['ja', '일본어'] },
+    { n: '도표', book: ['WON WAY', '도표 파트'], lang: ['ja', '일본어'] }
+  ]
+};
+var BL = '<span class="blank">[ ]</span>';
+function lang(l) { return '<span class="lang ' + l[0] + '">' + l[1] + '</span>'; }
+function bk(b) { return '<div><span class="bk"><i>W</i>' + b[0] + '</span><span class="bk-d">' + b[1] + '</span></div>'; }
+function head() {
+  return '<div class="sh-top"><div><small>WON SOGO · 종합과목</small><h2>현채원T 전체 커리큘럼</h2></div>' +
+    '<div class="subj"><span>정치</span><span>경제</span><span>현대사회</span><span>역사</span><span>지리</span></div></div>';
+}
+function A() {
+  var s = D.stages, h = '<div class="mx"><div class="c0"></div>' + s.map(function (x, i) {
+    return '<div class="h ' + x.k + '"><b>' + (i + 1) + '. ' + x.name + '</b><span>' + x.sub + '</span></div>';
+  }).join('');
+  [['언어', function (x) { return lang(x.lang); }],
+   ['교재', function (x) { return '<div class="stack">' + x.books.map(bk).join('') + '</div>'; }],
+   ['과제', function (x) { return x.hw || BL; }],
+   ['시험', function (x) { return x.test || BL; }],
+   ['기간', function () { return BL; }]].forEach(function (r) {
+    h += '<div class="rl">' + r[0] + '</div>' + s.map(function (x) { return '<div data-l="' + r[0] + '">' + r[1](x) + '</div>'; }).join('');
+  });
+  h += '</div>';
+  // 휴대폰에서는 반마다 묶이게 순서를 바꿈
+  h += '<div class="sp-t"><b>특강</b><span>단계와 따로 열리는 4개 특강</span></div><div class="sp">' + D.special.map(function (x) {
+    return '<div><h3>' + x.n + '<em>特講</em></h3>' + lang(x.lang) + bk(x.book) + '</div>';
+  }).join('') + '</div>';
+  return '<div class="sheet" id="sheetA">' + head() + h + '<p class="note">기간 · 수업 횟수와 연간 흐름은 선생님이 정해 주시면 채워요.</p></div>';
+}
+function B() {
+  var h = '<div class="flow"><span class="go a">›</span><span class="go b">›</span>' + D.stages.map(function (x, i) {
+    return '<div class="st ' + x.k + '"><div class="st-h"><span class="no">' + (i + 1) + '</span><div><b>' + x.name + '</b><span>' + x.sub + '</span></div>' + lang(x.lang) + '</div>' +
+      '<div class="row"><i>교재</i><div style="display:flex;flex-direction:column;gap:8px">' + x.books.map(bk).join('') + '</div></div>' +
+      '<div class="row"><i>과제</i><div>' + (x.hw || BL) + '</div></div>' +
+      '<div class="row"><i>시험</i><div>' + (x.test || BL) + '</div></div>' +
+      '<div class="row"><i>기간</i><div>' + BL + '</div></div></div>';
+  }).join('') + '</div>';
+  h += '<div class="spb"><div class="lb"><b>특강</b><span>4개 · 단계와 따로</span></div>' + D.special.map(function (x) {
+    return '<div><h3>' + x.n + '</h3>' + lang(x.lang) + bk(x.book) + '</div>';
+  }).join('') + '</div>';
+  return '<div class="sheet" id="sheetB">' + head() + h + '<p class="note">기간 · 수업 횟수와 연간 흐름은 선생님이 정해 주시면 채워요.</p></div>';
+}
+/* 휴대폰 A: 표를 반마다 묶어 보이게 — 칸 순서를 반 기준으로 다시 놓음 */
+function fixMobileA() {
+  var mx = document.querySelector('#sheetA .mx'); if (!mx) return;
+  var mobile = matchMedia('(max-width:760px)').matches, cells = Array.prototype.slice.call(mx.children);
+  if (!mx._orig) mx._orig = cells.slice();
+  if (!mobile) { mx._orig.forEach(function (c) { mx.appendChild(c); }); return; }
+  var heads = mx._orig.filter(function (c) { return c.classList.contains('h'); }), data = mx._orig.filter(function (c) { return c.hasAttribute('data-l'); });
+  heads.forEach(function (hd, i) { mx.appendChild(hd); data.forEach(function (d, j) { if (j % 3 === i) mx.appendChild(d); }); });
+}
+document.getElementById('out').innerHTML =
+  '<div class="opt"><b>A</b><span>표 한 장 — 반을 옆으로 나란히, 항목을 줄로 맞춰 비교</span></div>' + A() +
+  '<div class="opt"><b>B</b><span>세 단계 흐름 — 반마다 카드, 개념 → 단풀 → 실전 순서가 먼저 보임</span></div>' + B();
+fixMobileA(); addEventListener('resize', fixMobileA);
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+document.getElementById('tg').onclick = function () {
+  var d = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', d ? 'light' : 'dark'); this.textContent = d ? '다크로 보기' : '라이트로 보기';
+};
+</script>
+</body>
+</html>
