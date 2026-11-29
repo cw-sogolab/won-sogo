@@ -38,7 +38,12 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 | charm | none · star | 없음 · 별 키링 | basic |
 | charm | heart · bolt · chain | 하트 · 번개 · 체인 | hip |
 | charm | fuji · sakura | 후지산 · 벚꽃 | rare |
-등급 표시: **희귀(rare)** = 보라·금 반짝 테두리 + 「희귀」, **힙(hip)** = 라임/핑크 꼬리표 「힙」, 기본은 표시 없음.
+| body | coral · mocha · night · cream · cherry · matcha · gray | 코랄 · 모카 · 나이트 · 크림 · 체리 · 말차 · 그레이 | shop |
+| body | sunset · cotton · soda · aurora | 선셋 · 솜사탕 · 레몬소다 · 오로라 | shop |
+| hat | beret · ribbon · bearear · catear · bunnyear | 베레모 · 리본 · 곰 귀 · 고양이 귀 · 토끼 귀 | shop |
+| glasses | heart | 하트 안경 | shop |
+| charm | clover · onigiri · strawberry · taiyaki | 네잎클로버 · 주먹밥 · 딸기 · 붕어빵 | shop |
+등급 표시: **희귀(rare)** = 보라·금 반짝 테두리 + 「희귀」, **힙(hip)** = 라임/핑크 꼬리표 「힙」, **상점(shop)** = 별 값 꼬리표(별로 삼, 2026-11-29), 기본은 표시 없음.
 
 ## 3. 서버 계약 (작업자 「server」 가 만듦 — `{action,payload}` POST, 응답 `{ok,data}`/`{ok:false,error}`)
 학생(`payload.tok`, `HubSession.call` 이 자동으로 넣음):

@@ -1,6 +1,7 @@
 /* 꾸미기 — 시안 sian-final ⑥: 미리 보기 · 색/모자/안경/키링 · 전체·희귀·힙 · 잠긴 아이템은 자물쇠+조건(+진행도).
  *   HubCloset.mount(rootEl, { session, back() })   back: 뒤로 가기(허브가 홈으로 돌려 줌)
  *   가진 아이템을 누르면 바로 입고(HubMongle.pop) 서버에 저장(HubSession.setChar — 빠르게 여러 번 누르면 마지막 것만 한 번).
+ *   「상점」(grade shop): 안 산 아이템은 별 값 꼬리표 → 누르면 사기 확인(HubSession.buy) → 사면 바로 입음. 위쪽 별 개수 → 남은 별 · 이번 달 별 · 반 별 랭킹(HubSession.starRank). 2026-11-29.
  *   위쪽 「사용설명서」 버튼 → 사용법 시트(입히기 · 잠긴 아이템 · 등급 · 얻는 방법 · 별 · 캐릭터 끄기). 2026-11-29.
  *   잠긴 아이템은 입지 않고 조건만 알려 줌(서버도 「아직 얻지 못한 아이템이에요」로 막음). CSS 는 closet.css (.closet 아래). */
 (function () {
@@ -8,7 +9,7 @@
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ic(n) { return window.HubIcons ? HubIcons.ic(n) : ''; }
   var KINDS = [['body', '색'], ['hat', '모자'], ['glasses', '안경'], ['charm', '키링']];
-  var GRADE = { rare: '희귀', hip: '힙' };
+  var GRADE = { rare: '희귀', hip: '힙', shop: '상점' };
   var BODYVAR = { lavender: '--lav', peach: '--peach', mint: '--mint', sky: '--sky', butter: '--butter' };
 
   var root = null, O = {}, gen = 0, CH = null, tab = 'hat', gf = '', st = null, saved = null, tSave = 0, tToast = 0, tMood = 0, expr = 'base', pending = false;
@@ -38,7 +39,11 @@
     var list = itemsFor(tab).filter(function (x) { return !gf || x.grade === gf; });
     var g = root.querySelector('.cl-grid');
     g.innerHTML = list.length ? list.map(function (x) {
-      var lock = !x.owned, on = st[tab] === x.id, gr = GRADE[x.grade] ? x.grade : '', p = x.progress;
+      var shop = x.grade === 'shop', buy = shop && !x.owned, lock = !x.owned && !shop, on = st[tab] === x.id, gr = GRADE[x.grade] ? x.grade : '', p = x.progress;
+      if (buy) {
+        return '<button type="button" class="it shop buy" data-k="' + esc(x.id) + '" aria-label="' + esc(x.name) + ' — 별 ' + x.price + '개로 사기">' +
+          '<i class="gt pr"><i class="ic">' + ic('coin') + '</i>' + x.price + '</i><span class="art">' + art(tab, x.id) + '</span><span class="nm">' + esc(x.name) + '</span><em>별 ' + x.price + '개</em></button>';
+      }
       var cond = lock ? (x.cond ? esc(x.cond) : '아직 잠겨 있어요') + (p && p.goal ? ' <span class="num">' + p.now + '/' + p.goal + '</span>' : '') : '';
       return '<button type="button" class="it' + (on ? ' on' : '') + (lock ? ' lock' : '') + (gr ? ' ' + gr : '') + '" data-k="' + esc(x.id) + '" aria-pressed="' + on + '"' +
         ' aria-label="' + esc(x.name) + (gr ? ' (' + GRADE[gr] + ')' : '') + (lock ? ' — 잠김: ' + esc(x.cond || '') : on ? ' — 입는 중' : '') + '">' +
@@ -71,6 +76,7 @@
   }
   function wear(btn) {
     var k = btn.dataset.k, x = itemsFor(tab).filter(function (i) { return i.id === k; })[0]; if (!x) return;
+    if (!x.owned && x.grade === 'shop') { openBuy(x); return; }
     if (!x.owned) {
       btn.classList.remove('nope'); void btn.offsetWidth; btn.classList.add('nope');
       toast('아직 얻지 못한 아이템이에요' + (x.cond ? ' · ' + x.cond : ''));
@@ -103,24 +109,85 @@
         '<section><h3><span class="gd-n">3</span>아이템 등급</h3><div class="gd-grades">' +
           '<div><i class="gd-chip basic">기본</i><p>처음부터 가지고 있어요.</p></div>' +
           '<div><i class="gd-chip hip">힙</i><p><b>성실하게</b> — 출석 · 숙제 기한 · 퇴근 미션을 꾸준히 하면 열려요.</p></div>' +
-          '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 테스트 점수로 열려요. 실전반은 모의고사 3등 안에 들어도 얻어요.</p></div></div></section>' +
+          '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 테스트 점수로 열려요. 실전반은 모의고사 3등 안에 들어도 얻어요.</p></div>' +
+          '<div><i class="gd-chip shop">상점</i><p><b>별로 사기</b> — 모은 별로 사요. 그라데이션 색은 상점에서만 살 수 있어요.</p></div></div></section>' +
         '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><p class="gd-sub">힙</p>' + guideList('hip') + '<p class="gd-sub">희귀</p>' + guideList('rare') + '</section>' +
-        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p>지금까지 모은 별이에요. <b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>로 쌓여요.</p>' +
+        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p><b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>로 쌓여요. 위쪽 별 개수를 누르면 남은 별과 별 랭킹이 보여요.</p>' +
           '<p class="gd-sub">별로 할 수 있는 것</p><ul class="gd-items gd-soon">' +
-            '<li><b>별 상점</b><span>모은 별로 일부 아이템이나 몸 색을 사요. 조건으로 얻는 아이템과는 따로예요.</span><i class="gd-tag">준비 중</i></li>' +
-            '<li><b>별 랭킹</b><span>우리 반에서 이번 달 별을 많이 모은 순서를 봐요.</span><i class="gd-tag">준비 중</i></li>' +
+            '<li><b>별 상점</b><span>「상점」 칸의 아이템을 별로 사요. 여러 가지 색, 그라데이션 색(상점에서만), 동물 귀·리본, 간식 키링이 있어요. 산 아이템은 바로 입혀져요.</span></li>' +
+            '<li><b>별 랭킹</b><span>우리 반에서 이번 달 별을 많이 모은 순서예요. 상점에서 별을 써도 랭킹 별은 줄지 않아요.</span></li>' +
           '</ul></section>' : '') +
         '<section><h3><span class="gd-n">' + (star ? 6 : 5) + '</span>캐릭터 끄기</h3><p>설정의 「캐릭터 보기」를 끄면 랭킹 같은 다른 화면에서는 이름 첫 글자로 보여요. 꾸미기에서는 그대로 보이고, 모은 아이템도 남아요.</p></section>' +
       '</div></div></div>';
   }
   var lastFocus = null;
-  function openGuide() {
-    if (root.querySelector('.cl-gd')) return;
+  function openSheet(html) {
+    closeGuide();
     lastFocus = document.activeElement;
-    root.insertAdjacentHTML('beforeend', guideHtml());
-    var x = root.querySelector('.gd-x'); if (x) x.focus();
+    root.insertAdjacentHTML('beforeend', html);
+    var x = root.querySelector('.cl-gd .gd-x'); if (x) x.focus();
     document.addEventListener('keydown', onKey);
   }
+  function openGuide() { openSheet(guideHtml()); }
+  function sheet(title, body, cls) {
+    return '<div class="cl-gd' + (cls ? ' ' + cls : '') + '" role="dialog" aria-modal="true" aria-labelledby="cl-gd-t"><div class="gd-scrim" data-gd-close></div>' +
+      '<div class="gd-sheet"><div class="gd-h"><h2 id="cl-gd-t">' + title + '</h2><button type="button" class="gd-x" data-gd-close aria-label="닫기">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div><div class="gd-body">' + body + '</div></div></div>';
+  }
+  /* ── 별 상점: 사기 확인 ── */
+  var buying = null;
+  function openBuy(x) {
+    var left = typeof CH.star === 'number' ? CH.star : 0, ok = left >= x.price;
+    buying = x;
+    var mine = Object.assign({}, st); mine[x.kind] = x.id;
+    var pv = window.HubMongle && HubMongle.svg ? HubMongle.svg(mine, 0, { expr: 'happy', anim: true }) : art(x.kind, x.id);
+    openSheet(sheet('별 상점', '<div class="by"><div class="by-pv">' + pv + '</div><p class="by-nm">' + esc(x.name) + '</p>' +
+      '<div class="by-row"><span>값</span><b><i class="ic">' + ic('coin') + '</i>' + x.price + '</b></div>' +
+      '<div class="by-row"><span>남은 별</span><b><i class="ic">' + ic('coin') + '</i>' + left + (ok ? ' → ' + (left - x.price) : '') + '</b></div>' +
+      (ok ? '' : '<p class="by-no">별이 ' + (x.price - left) + '개 모자라요. 퇴근 미션을 첫 도전에 통과하면 별 2개, 아이템을 얻으면 별 10개가 쌓여요.</p>') +
+      '<button type="button" class="by-go" data-buy' + (ok ? '' : ' disabled') + '>' + (ok ? '별 ' + x.price + '개로 사고 입기' : '별이 모자라요') + '</button></div>', 'buy'));
+  }
+  function doBuy(btn) {
+    var x = buying; if (!x || !O.session.buy) return;
+    btn.disabled = true; btn.textContent = '사는 중…';
+    var g = gen;
+    O.session.buy(x.kind, x.id).then(function (r) {
+      if (g !== gen || !root) return;
+      if (!r || !r.ok) { btn.disabled = false; btn.textContent = '다시 사기'; toast((r && r.error) || '사지 못했어요. 다시 눌러 주세요.'); return; }
+      CH = r.data; buying = null; closeGuide();
+      tab = x.kind; st[x.kind] = x.id; expr = 'happy'; render();
+      if (window.HubMongle && HubMongle.pop) HubMongle.pop(root.querySelector('.cl-pv .ch'), x.kind === 'body' ? '' : x.kind);
+      clearTimeout(tMood); tMood = setTimeout(function () { if (!root) return; expr = 'base'; drawPv(); }, 1300);
+      save(); toast(x.name + ' — 샀어요!');
+    });
+  }
+  /* ── 별: 남은 별 · 이번 달 · 반 랭킹 ── */
+  var rankSel = 0;
+  function starBody(rk) {
+    var h = '<div class="sr-top"><div><small>남은 별</small><b><i class="ic">' + ic('coin') + '</i>' + (CH.star || 0) + '</b></div>' +
+      '<div><small>이번 달 모은 별</small><b>' + (CH.starMonth || 0) + '</b></div><div><small>지금까지 모은 별</small><b>' + (CH.starTotal || CH.star || 0) + '</b></div></div>';
+    h += '<h3 class="sr-h">이번 달 별 랭킹</h3>';
+    if (!rk) return h + '<p class="sr-msg">불러오는 중…</p>';
+    if (!rk.ok) return h + '<p class="sr-msg">' + esc(rk.error || '불러오지 못했어요.') + '</p>';
+    var L = rk.data.lists || []; if (!L.length) return h + '<p class="sr-msg">아직 반이 없어요.</p>';
+    if (rankSel >= L.length) rankSel = 0;
+    if (L.length > 1) h += '<div class="sr-tabs">' + L.map(function (l, i) { return '<button type="button" data-rk="' + i + '" aria-pressed="' + (i === rankSel) + '">' + esc(l.name) + '</button>'; }).join('') + '</div>';
+    var rows = L[rankSel].rows;
+    h += '<ol class="sr-list">' + rows.map(function (r) {
+      var av = window.HubMongle && HubMongle.avatar ? HubMongle.avatar(r.char, 36, { show: !!r.char, initial: r.ini }) : '';
+      return '<li class="' + (r.me ? 'me' : '') + (r.rank <= 3 && r.star > 0 ? ' top' + r.rank : '') + '"><span class="sr-rk num">' + r.rank + '</span><span class="sr-av">' + av + '</span>' +
+        '<span class="sr-nm">' + esc(r.name) + (r.me ? ' <em>나</em>' : '') + '</span><span class="sr-st"><i class="ic">' + ic('coin') + '</i><span class="num">' + r.star + '</span></span></li>';
+    }).join('') + '</ol><p class="sr-note">이번 달 1일부터 모은 별로 줄 세워요. 상점에서 써도 줄지 않아요.</p>';
+    return h;
+  }
+  var lastRank = null;
+  function openStar() {
+    openSheet(sheet('별', starBody(null), 'star'));
+    var g = gen;
+    if (!O.session.starRank) { lastRank = { ok: false, error: '아직 준비 중이에요.' }; drawStar(); return; }
+    O.session.starRank().then(function (r) { if (g !== gen || !root) return; lastRank = r; drawStar(); });
+  }
+  function drawStar() { var b = root && root.querySelector('.cl-gd.star .gd-body'); if (b) b.innerHTML = starBody(lastRank); }
   function closeGuide() {
     var g = root && root.querySelector('.cl-gd'); if (!g) return;
     g.remove(); document.removeEventListener('keydown', onKey);
@@ -131,23 +198,26 @@
     if (e.target.closest && e.target.closest('[data-gd-close]')) { closeGuide(); return; }
     var t = e.target.closest && e.target.closest('button'); if (!t || !root.contains(t)) return;
     if (t.dataset.guide !== undefined) { openGuide(); return; }
+    if (t.dataset.buy !== undefined) { doBuy(t); return; }
+    if (t.dataset.rk !== undefined) { rankSel = +t.dataset.rk; drawStar(); return; }
+    if (t.dataset.star !== undefined) { openStar(); return; }
     if (t.closest('.cl-gd')) return;
     if (t.dataset.back !== undefined) { if (O.back) O.back(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; drawCtl(); drawGrid(); return; }
     if (t.dataset.g !== undefined) { gf = t.dataset.g; drawCtl(); drawGrid(); return; }
     if (t.classList.contains('it')) wear(t);
   }
-  function onChar(e) { if (!CH || !e.detail) return; CH.show = e.detail.show; render(); }
+  function onChar(e) { if (!CH || !e.detail) return; CH.show = e.detail.show; if (typeof e.detail.star === 'number') CH.star = e.detail.star; if (root && !root.querySelector('.cl-gd')) render(); }
   function render() {
     var show = CH.show !== false;
     root.innerHTML = '<div class="cl-in">' +
       '<div class="cl-bar"><button class="gearb ink" type="button" data-back aria-label="뒤로">' + ic('back') + '</button><h1 class="ttl">꾸미기</h1>' +
         '<button type="button" class="cl-help" data-guide aria-haspopup="dialog"><span aria-hidden="true">?</span>사용설명서</button>' +
-        (!CH.local && typeof CH.star === 'number' ? '<span class="coin" aria-label="별 ' + CH.star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + CH.star + '</span></span>' : '<span style="width:36px"></span>') + '</div>' +
+        (!CH.local && typeof CH.star === 'number' ? '<button type="button" class="coin cl-coin" data-star aria-label="남은 별 ' + CH.star + '개 · 별 랭킹 보기"><i class="ic">' + ic('coin') + '</i><span class="num">' + CH.star + '</span></button>' : '<span style="width:36px"></span>') + '</div>' +
       '<div class="cl-cols"><div class="cl-left"><div class="cl-pv card"><span class="hint' + (show ? '' : ' off') + '">' + (show ? '미리 보기' : '캐릭터 끔 · 여기서만 보여요') + '</span><div class="ped"></div><div class="ch"></div></div>' +
         (CH.local ? '<p class="cl-note">지금은 기본 아이템만 입을 수 있어요. 고른 것은 이 기기에 기억해요.</p>' : '') + '</div>' +
       '<div class="cl-right"><div class="cl-seg">' + KINDS.map(function (k) { return '<button type="button" data-tab="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="cl-gfil"><button type="button" data-g="">전체</button><button type="button" class="g-rare" data-g="rare"><i></i>희귀</button><button type="button" class="g-hip" data-g="hip"><i></i>힙</button><span class="why">희귀 = 성적으로<br>힙 = 성실하게</span></div>' +
+        '<div class="cl-gfil"><button type="button" data-g="">전체</button><button type="button" class="g-rare" data-g="rare"><i></i>희귀</button><button type="button" class="g-hip" data-g="hip"><i></i>힙</button><button type="button" class="g-shop" data-g="shop"><i></i>상점</button><span class="why">희귀 = 성적 · 힙 = 성실<br>상점 = 별로 사기</span></div>' +
         '<div class="cl-grid"></div></div></div>' +
       '<div class="cl-toast" role="status" aria-live="polite"></div></div>';
     drawPv(); drawCtl(); drawGrid();

@@ -18,6 +18,7 @@ await db.exec('create schema storage; create table storage.buckets(id text prima
 await db.exec(fs.readFileSync(new URL('../migrations/001_grades.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../migrations/002_qna.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../migrations/003_char.sql', import.meta.url), 'utf8'));
+await db.exec(fs.readFileSync(new URL('../migrations/004_shop.sql', import.meta.url), 'utf8'));
 const q = async (t, p) => (await db.query(t, p)).rows;
 const tx = async fn => { await db.query('begin'); try { const r = await fn(q); await db.query('commit'); return r; } catch (e) { await db.query('rollback'); throw e; } };
 const Q = s => '"' + s + '"';
@@ -138,10 +139,14 @@ const [qc, qd] = await pair('qnaAsk', i => ask(i, { photos: [{ b64: JPG }] }), '
 { const [a, b] = await pair('qnaAdminList', i => ({ token: 'wrong' }), 'QnA 강사 열쇠 없이 거절'); assert.ok(!a.ok && !b.ok); }
 // 몽글이 꾸미기 (2026-11-26): 퀴즈기록(읽기 전용)·학생별 접속기록을 읽어 계산한 결과가 두 쪽 같음
 { const [a] = await raw('charGet', i => ({ tok: tok[i] }));
-  assert.ok(a.ok && a.data.items.length === 24 && a.data.star > 0, '꾸미기 목록·별');
+  assert.ok(a.ok && a.data.items.length === 45 && a.data.star > 0, '꾸미기 목록·별');
   assert.ok(a.data.items.find(x => x.kind === 'body' && x.id === 'sky').owned, '퀴즈기록 날짜 + 접속기록 날짜로 7일 연속'); }
 await both('charSet', i => ({ tok: tok[i], body: 'sky', hat: 'beanie', glasses: 'sun', charm: 'heart' }), '꾸미기 입기');
 { const [a, b] = await raw('charSet', i => ({ tok: tok[i], hat: 'crown' })); assert.ok(!a.ok && !b.ok && b.error === '아직 얻지 못한 아이템이에요', '못 얻은 아이템 거절'); }
+// 별 상점·별 랭킹 (2026-11-29): 메모리·Postgres 두 쪽 같음
+{ const [a, b] = await raw('starRank', i => ({ tok: tok[i] })); assert.ok(a.ok && b.ok, '별 랭킹'); assert.deepStrictEqual(a.data, b.data, '별 랭킹 두 쪽 같음'); }
+{ const [a, b] = await raw('charBuy', i => ({ tok: tok[i], kind: 'charm', id: 'clover' }));
+  assert.strictEqual(a.ok, b.ok, '상점 사기 결과 같음'); if (a.ok) assert.deepStrictEqual(a.data, b.data, '산 뒤 꾸미기 두 쪽 같음'); else assert.strictEqual(a.error, b.error); }
 await both('charSet', i => ({ tok: tok[i], show: false }), '꾸미기 끄기');
 await both('charGet', i => ({ tok: tok[i] }), '끈 뒤 charGet');
 await both('charSet', i => ({ tok: tok[i], body: 'mint', show: true }), '꾸미기 켜기·바꾸기');
@@ -149,7 +154,7 @@ await both('charSet', i => ({ tok: tok[i], body: 'mint', show: true }), '꾸미�
   assert.ok(/읽기만/.test(thrown), '퀴즈기록은 서버 규칙에서 쓸 수 없음'); console.log('  ok  퀴즈기록 쓰기 거절'); }
 // 전부 열기(시험용)
 mem._props.CHAR_UNLOCK_ALL = 'Y'; await q("insert into public.kv_props(k,v) values('CHAR_UNLOCK_ALL','Y')");
-{ const [a] = await raw('charGet', i => ({ tok: tok[i] })); assert.ok(a.data.items.every(x => x.owned), 'CHAR_UNLOCK_ALL=Y'); }
+{ const [a] = await raw('charGet', i => ({ tok: tok[i] })); assert.ok(a.data.items.every(x => x.owned || x.grade === 'shop'), 'CHAR_UNLOCK_ALL=Y'); }
 await both('charSet', i => ({ tok: tok[i], hat: 'crown' }), '전부 열기 때 희귀 입기');
 delete mem._props.CHAR_UNLOCK_ALL; await q("delete from public.kv_props where k='CHAR_UNLOCK_ALL'");
 // 접속기록 (강사 요약 — pgstore 가 Code.gs·미리보기와 같은 {시각,번호,…} 줄을 돌려줌)

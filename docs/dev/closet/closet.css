@@ -113,3 +113,48 @@
 }
 .closet .gd-soon li{grid-template-columns:auto minmax(0,1fr) auto}
 .closet .gd-tag{font-style:normal;font-size:11.5px;font-weight:800;color:var(--ing-t);background:var(--ing-b);border-radius:8px;padding:2px 7px;white-space:nowrap}
+
+/* 별 상점 · 별 랭킹 (2026-11-29) */
+.closet .cl-gfil .g-shop i{background:linear-gradient(135deg,#FF9AC8,#8FD3FF 55%,#C6F432)}
+.closet .it.shop .gt{background:var(--ink);color:var(--card)}
+.closet .it.shop .gt.pr{display:inline-flex;align-items:center;gap:3px;padding:0 7px 0 3px;background:var(--ing-b);color:var(--ing-t);font-family:var(--fn)}
+.closet .it.shop .gt.pr .ic{width:14px;height:14px;display:inline-grid}
+.closet .it.shop .gt.pr .ic svg{width:14px;height:14px}
+.closet .it.buy{background:var(--card);border:2px dashed var(--line)}
+.closet .it.buy em{color:var(--ing-t);font-weight:800}
+.closet .cl-coin{border:0;cursor:pointer;color:var(--ink);transition:transform .16s var(--spring)}
+.closet .cl-coin:active{transform:scale(.94)}
+.closet .gd-chip.shop{background:linear-gradient(135deg,#FF9AC8,#8FD3FF);color:#fff}
+.closet .by{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding-bottom:4px}
+.closet .by-pv{align-self:center;width:150px;height:150px;border-radius:28px;background:var(--ped);display:grid;place-items:center;overflow:hidden}
+.closet .by-pv svg{width:132px;height:132px}
+.closet .by-nm{text-align:center;font-size:20px;font-weight:800;color:var(--ink);margin:2px 0 4px!important}
+.closet .by-row{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:14px;background:var(--soft);font-size:14px;color:var(--sub);font-weight:700}
+.closet .by-row b{display:inline-flex;align-items:center;gap:5px;font:800 16px var(--fn);color:var(--ink)}
+.closet .by-row .ic,.closet .sr-top .ic,.closet .sr-st .ic{width:18px;height:18px;display:inline-grid}
+.closet .by-row .ic svg,.closet .sr-top .ic svg,.closet .sr-st .ic svg{width:100%;height:100%}
+.closet .by-no{font-size:13px!important;color:var(--warn)!important;font-weight:700}
+.closet .by-go{margin-top:4px;height:52px;border:0;border-radius:18px;background:var(--pt);color:#fff;font:800 16px var(--f);cursor:pointer;box-shadow:0 6px 0 var(--pt-d);transition:transform .14s var(--spring)}
+.closet .by-go:active{transform:translateY(3px);box-shadow:0 3px 0 var(--pt-d)}
+.closet .by-go:disabled{background:var(--track);color:var(--sub);box-shadow:none;cursor:default}
+.closet .sr-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.closet .sr-top>div{padding:12px;border-radius:16px;background:var(--soft);display:flex;flex-direction:column;gap:2px}
+.closet .sr-top>div:first-child{background:var(--ing-b)}
+.closet .sr-top small{font-size:11.5px;font-weight:800;color:var(--sub)}
+.closet .sr-top b{display:inline-flex;align-items:center;gap:4px;font:800 22px var(--fn);color:var(--ink)}
+.closet .sr-h{margin:20px 0 10px;font-size:16px;font-weight:800;color:var(--ink)}
+.closet .sr-msg{color:var(--sub)!important;font-size:13.5px!important}
+.closet .sr-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.closet .sr-tabs button{height:32px;padding:0 12px;border:0;border-radius:16px;background:var(--soft);color:var(--sub);font:800 13px var(--f);cursor:pointer}
+.closet .sr-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.closet .sr-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.closet .sr-list li{display:grid;grid-template-columns:28px 36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px;border-radius:16px;background:var(--soft)}
+.closet .sr-list li.me{background:var(--pt-l);box-shadow:inset 0 0 0 2px var(--pt)}
+.closet .sr-rk{font:800 16px var(--fn);color:var(--sub);text-align:center}
+.closet .sr-list li.top1 .sr-rk{color:var(--gold)} .closet .sr-list li.top2 .sr-rk{color:#9AA3B5} .closet .sr-list li.top3 .sr-rk{color:#C98B54}
+.closet .sr-av{width:36px;height:36px;display:grid;place-items:center}
+.closet .sr-av svg{width:36px;height:36px}
+.closet .sr-nm{font-size:14.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.closet .sr-nm em{font-style:normal;font-size:11px;color:var(--pt);background:var(--card);border-radius:7px;padding:1px 6px;margin-left:4px}
+.closet .sr-st{display:inline-flex;align-items:center;gap:4px;font:800 15px var(--fn);color:var(--ink)}
+.closet .sr-note{margin-top:10px!important;font-size:12px!important;color:var(--sub)!important}

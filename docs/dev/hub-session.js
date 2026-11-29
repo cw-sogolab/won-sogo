@@ -10,6 +10,7 @@
  *   HubSession.clear()                                    나가기
  *   HubSession.char(refresh?) → Promise<{ok,data:{state,show,star,items}}>   내 몽글이(서버 charGet, 한 번 받아 둠)
  *   HubSession.setChar(state, show?) → Promise<{ok,data:{state,show}}>      입히기·캐릭터 보기 켜고 끄기(서버 charSet). 성공하면 window 에 'hub:char' 이벤트(detail={state,show})
+ *   HubSession.buy(kind, id) → Promise<charGet 과 같은 모양>   별 상점에서 사기(서버 charBuy). starRank() → 이번 달 별 랭킹(서버 starRank)
  *   서버에 아직 charGet 이 없으면(「알 수 없는 요청」) 기본 몽글이 + 기본(basic) 아이템만 가진 것으로 보여 주고, 바꾼 것은 이 기기에만 기억(data.local=true)
  * 응답은 항상 {ok:true,data} 또는 {ok:false,error}. 네트워크 실패도 {ok:false,error:'인터넷 연결을 확인해 주세요.'}로 돌려줌(예외를 던지지 않음). */
 (function () {
@@ -96,6 +97,15 @@
         });
       });
     },
+    /** 별 상점에서 사기 — 성공하면 받아 둔 몽글이(별·아이템)를 새 값으로 바꾸고 'hub:char' 이벤트(detail={state,show,star}) */
+    buy: function (kind, id) {
+      return call('charBuy', { kind: kind, id: id }, false).then(function (r) {
+        if (r.ok && r.data && r.data.state) { S.ch = r.data; fire('hub:char', { state: S.ch.state, show: S.ch.show, star: S.ch.star }); }
+        return r;
+      });
+    },
+    /** 이번 달 별 랭킹 (내 반마다) */
+    starRank: function () { return call('starRank', {}, false); },
     /** 아이템 이름·등급 목록 (HubMongle.items 가 있으면 그것) */
     items: function () { return itemList(); },
     clear: function () { S.code = ''; S.name = ''; S.tok = ''; S.admin = ''; S.view = null; S.ch = null; S.chP = null; },

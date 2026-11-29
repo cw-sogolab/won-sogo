@@ -13,6 +13,7 @@ const NOW = new Date('2026-11-24T12:00:00+09:00');
 const db = new PGlite();
 await db.exec('create schema storage; create table storage.buckets(id text primary key, name text, public boolean);');
 for (const f of ['001_grades.sql', '002_qna.sql', '003_char.sql']) await db.exec(fs.readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
+await db.exec(fs.readFileSync(new URL('../migrations/004_shop.sql', import.meta.url), 'utf8'));
 const q = async (t, p) => (await db.query(t, p)).rows;
 const tx = async fn => { await db.query('begin'); try { const r = await fn(q); await db.query('commit'); return r; } catch (e) { await db.query('rollback'); throw e; } };
 let seq = 0;

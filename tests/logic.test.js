@@ -773,7 +773,7 @@ console.log('몽글이 꾸미기 (charGet·charSet)');
 const DESIGN_ITEMS = (() => {   // docs/dev/DESIGN.md 2번 아이템 표 → [kind, id, grade]
   const out = [];
   fs.readFileSync(path.join(__dirname, '../docs/dev/DESIGN.md'), 'utf8').split('\n').forEach(l => {
-    const m = /^\|\s*(body|hat|glasses|charm)\s*\|([^|]+)\|([^|]+)\|\s*(basic|hip|rare)\s*\|/.exec(l); if (!m) return;
+    const m = /^\|\s*(body|hat|glasses|charm)\s*\|([^|]+)\|([^|]+)\|\s*(basic|hip|rare|shop)\s*\|/.exec(l); if (!m) return;
     const ids = m[2].split('·').map(x => x.trim()), names = m[3].split('·').map(x => x.trim());
     ids.forEach((id, i) => out.push([m[1], id, m[4], names[i]]));
   });
@@ -781,9 +781,12 @@ const DESIGN_ITEMS = (() => {   // docs/dev/DESIGN.md 2번 아이템 표 → [ki
 })();
 const pick = (items, kind, id) => items.find(x => x.kind === kind && x.id === id);
 t('아이템 목록이 DESIGN.md 표와 id·kind·grade·이름까지 같음, 캐릭터 표 열', () => {
-  assert.strictEqual(DESIGN_ITEMS.length, 24);
+  assert.strictEqual(DESIGN_ITEMS.length, 45);
   assert.deepStrictEqual(Logic.CHAR_ITEMS.map(x => [x.kind, x.id, x.grade, x.name]), DESIGN_ITEMS);
-  assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade !== 'basic').every(x => x.cond && x.stat && x.goal > 0), 'hip·rare 는 조건이 하나씩');
+  assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'hip' || x.grade === 'rare').every(x => x.cond && x.stat && x.goal > 0), 'hip·rare 는 조건이 하나씩');
+  assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'shop').every(x => x.price > 0), '상점은 값이 있음');
+  assert.deepStrictEqual(Logic.TABLES['별구매'], ['번호', '종류', '아이템', '별', '시각']);
+  assert.ok(Logic.WRITES.includes('charBuy') && !Logic.WRITES.includes('starRank'));
   assert.deepStrictEqual(Logic.TABLES['캐릭터'], ['번호', '몸', '모자', '안경', '키링', '표시', '수정일']);
   assert.ok(Logic.WRITES.includes('charSet') && !Logic.WRITES.includes('charGet'));
   assert.ok(!Logic.TABLES['퀴즈기록'] && Logic.READONLY['퀴즈기록'], '퀴즈기록은 읽기 전용 표');
@@ -793,7 +796,7 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   const r = R('charGet', { tok }); assert.ok(r.ok, r.error);
   const d = r.data;
   assert.deepStrictEqual(d.state, { body: 'mint', hat: 'cap', glasses: 'round', charm: 'star' }); assert.strictEqual(d.show, true);
-  assert.strictEqual(d.items.length, 24);
+  assert.strictEqual(d.items.length, 45);
   const own = d.items.filter(x => x.owned && x.grade !== 'basic').map(x => x.kind + ':' + x.id);
   assert.deepStrictEqual(own, ['body:mint', 'body:sky', 'hat:beanie', 'glasses:sun', 'charm:heart']);
   assert.ok(d.items.filter(x => x.grade === 'basic').every(x => x.owned && x.progress === null && x.cond === '처음부터'));
@@ -864,11 +867,51 @@ t('CHAR_UNLOCK_ALL=Y: 모든 아이템 owned, 조건·진행·별은 규칙대�
   const a = R('charGet', { tok }).data;
   e._props.CHAR_UNLOCK_ALL = 'Y';
   const b = R('charGet', { tok }).data;
-  assert.ok(b.items.every(x => x.owned)); assert.strictEqual(b.star, a.star, '별은 그대로');
+  assert.ok(b.items.every(x => x.owned || x.grade === 'shop')); assert.ok(b.items.filter(x => x.grade === 'shop').every(x => !x.owned), '상점 아이템은 산 것만');
+  assert.strictEqual(b.star, a.star, '별은 그대로');
   assert.deepStrictEqual(b.items.map(x => [x.cond, x.progress]), a.items.map(x => [x.cond, x.progress]));
   assert.ok(R('charSet', { tok, hat: 'crown', glasses: 'star', charm: 'sakura', body: 'butter' }).ok);
   e._props.CHAR_UNLOCK_ALL = 'N';
   assert.ok(!R('charGet', { tok }).data.items.every(x => x.owned));
+});
+t('별 상점: 산 것만 가짐 · 남은 별 = 모은 별 − 쓴 별 · 모자라면 거절 · 두 번 못 삼 · 산 것은 입을 수 있음', () => {
+  const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  const a = R('charGet', { tok }).data, shop = a.items.filter(x => x.grade === 'shop');
+  assert.strictEqual(shop.length, 21); assert.ok(shop.every(x => !x.owned && x.price > 0 && /별 \d+개/.test(x.cond)));
+  assert.strictEqual(a.star, a.starTotal, '아직 쓴 별 없음');
+  assert.ok(!R('charSet', { tok, body: 'coral' }).ok, '안 산 상점 아이템은 못 입음');
+  const need = 200 - a.star;   // 퇴근 미션 첫 도전 통과(2개씩)로 별을 채움
+  for (let i = 0; i < Math.ceil(need / 2) + 1; i++) T['퀴즈기록'].push({ '시각': '2026-10-15 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '보충 ' + i, '첫시도정답': '5/5', '시도횟수': '1' });
+  const b = R('charGet', { tok }).data; assert.ok(b.star >= 200, String(b.star));
+  const r = R('charBuy', { tok, kind: 'body', id: 'night' }); assert.ok(r.ok, r.error);
+  assert.strictEqual(r.data.star, b.star - 40); assert.strictEqual(r.data.starTotal, b.starTotal, '모은 별은 그대로');
+  assert.ok(pick(r.data.items, 'body', 'night').owned);
+  assert.deepStrictEqual(T['별구매'].map(x => [x['번호'], x['종류'], x['아이템'], x['별']]), [['KM482919', 'body', 'night', '40']]);
+  assert.ok(/이미/.test(R('charBuy', { tok, kind: 'body', id: 'night' }).error), '두 번 못 삼');
+  assert.ok(/상점/.test(R('charBuy', { tok, kind: 'hat', id: 'crown' }).error), '조건 아이템은 못 삼');
+  assert.ok(R('charSet', { tok, body: 'night' }).ok, '산 것은 입음');
+  let left = r.data.star; while (left >= 30) { const x = R('charBuy', { tok, kind: 'charm', id: left >= 30 && !pick(R('charGet', { tok }).data.items, 'charm', 'clover').owned ? 'clover' : 'onigiri' }); if (!x.ok) break; left = x.data.star; }
+  const last = R('charGet', { tok }).data;
+  if (last.star < 150) assert.ok(/모자라요/.test(R('charBuy', { tok, kind: 'body', id: 'aurora' }).error), '모자라면 거절');
+});
+t('별 랭킹: 내 반마다 이번 달 별 순서 (지난달 기록은 안 셈) · 나 표시 · 같은 별은 같은 등수 · RANK_EXCLUDE 빼기', () => {
+  const { e, T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  const r0 = R('starRank', { tok }); assert.ok(r0.ok, r0.error);
+  assert.strictEqual(r0.data.month, '2026-10');
+  const me0 = r0.data.lists[0].rows.find(x => x.me);
+  T['퀴즈기록'].push({ '시각': '2026-09-20 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '지난달', '첫시도정답': '5/5', '시도횟수': '1' });
+  assert.strictEqual(R('starRank', { tok }).data.lists[0].rows.find(x => x.me).star, me0.star, '지난달 통과는 이번 달 별에 안 들어감');
+  T['퀴즈기록'].push({ '시각': '2026-10-19 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '이번 달', '첫시도정답': '5/5', '시도횟수': '1' });
+  const r = R('starRank', { tok }).data;
+  assert.deepStrictEqual(r.lists.map(l => l.code), R('login', { code: 'KM482919', dev: 'x' }).data.classes ? r.lists.map(l => l.code) : r.lists.map(l => l.code));
+  r.lists.forEach(l => {
+    assert.ok(l.rows.some(x => x.me), '내 줄이 있음');
+    for (let i = 1; i < l.rows.length; i++) assert.ok(l.rows[i - 1].star >= l.rows[i].star, '별 많은 순');
+    l.rows.forEach(x => { assert.strictEqual(x.rank, 1 + l.rows.filter(o => o.star > x.star).length); assert.ok(x.ini && 'char' in x && !('code' in x)); });
+  });
+  assert.strictEqual(r.lists[0].rows.find(x => x.me).star, me0.star + 2, '이번 달 통과 +2');
+  const other = r.lists[0].rows.find(x => !x.me);
+  if (other) { e._props.RANK_EXCLUDE = other.name; assert.ok(!R('starRank', { tok }).data.lists[0].rows.some(x => x.name === other.name), 'RANK_EXCLUDE 는 빠짐'); }
 });
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 

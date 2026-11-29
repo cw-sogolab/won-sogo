@@ -48,7 +48,9 @@ var Logic = (function () {
     '질문': ['질문ID', '번호', '과목', '제목', '내용', '공개', '작성일', '상태', '답변', '답변일', '사진', '답변사진'],
     // 캐릭터: 몽글이 꾸미기 (2026-11-26). 학생마다 한 줄. 몸·모자·안경·키링 = 아이템 id(CHAR_ITEMS), 표시 = Y/N(N 이면 랭킹 등에서 이름 첫 글자 동그라미).
     //   얻은 아이템은 저장하지 않고 쌓인 기록(출석·숙제·퇴근 미션·질문·시험)으로 그때그때 계산. 서버 마이그레이션은 supabase/migrations/003_char.sql
-    '캐릭터': ['번호', '몸', '모자', '안경', '키링', '표시', '수정일']
+    '캐릭터': ['번호', '몸', '모자', '안경', '키링', '표시', '수정일'],
+    // 별구매: 별 상점에서 산 아이템 (2026-11-29). 학생·아이템마다 한 줄. 별 = 그때 쓴 별 수. 남은 별 = 모은 별 − 별 합. 마이그레이션 004_shop.sql
+    '별구매': ['번호', '종류', '아이템', '별', '시각']
   };
   /** 규칙이 읽기만 하는 표 (Logic.TABLES 밖 — 시트 초기 설정·스키마 생성에 안 들어감, 쓰면 오류).
    *  퀴즈기록: 퇴근 미션 결과(quiz.js log 가 씀). 서버 pgstore 는 「시각」을 한국 시각 'YYYY-MM-DD HH:MM' 글자로 바꿔 읽음. Apps Script 에는 없음(읽으면 빈 목록) */
@@ -56,7 +58,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '774a663a76';
+  var VERSION = 'fb153a6fe8';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1222,7 +1224,9 @@ var Logic = (function () {
    *   첫 도전 통과 = 첫시도정답이 n/n. 숙제 기한 내 = 학생이 직접 낸(대리입력 아님) 숙제 중 처음 낸 시각 ≤ 마감(마감을 모르면 기한 내로 셈).
    *   소테스트·월말테스트 = 시험 「종류」 그대로. 학생이 직접 입력하는 「EJU 기출」과 문항 수보다 큰 점수(입력 오타)는 뺌. 월말 점수는 100점 만점 환산(맞은 수/문항 수×100), 한 달에 여러 개면 그 달 평균.
    *   「지난달보다 +10점」 = 월말을 본 달끼리 바로 앞 달과 비교해 가장 많이 오른 점수.
-   * 별(★) = 얻은 아이템 수(기본 제외) × 10 + 퇴근 미션 첫 도전 통과 수 × 2 (확정 아님 — 선생님 확인 전).
+   * 별(★) = 얻은 아이템 수(기본·상점 제외) × 10 + 퇴근 미션 첫 도전 통과 수 × 2 (확정 아님 — 선생님 확인 전). 남은 별 = 모은 별 − 상점에서 쓴 별.
+ * 별 상점(grade 'shop', 2026-11-29): 「별구매」 표에 줄이 있으면 가짐. CHAR_UNLOCK_ALL 과 상관없이 산 것만.
+ * 이번 달 별 = (지금 모은 별) − (이번 달 첫날 전까지의 기록으로 계산한 모은 별). 별 랭킹(starRank)은 이 값으로 반마다 줄 세움.
    * 서버 설정 CHAR_UNLOCK_ALL=Y 면 모든 아이템 owned (시험용) — cond·progress·별은 그대로 규칙대로. */
   var CHAR_KINDS = ['body', 'hat', 'glasses', 'charm'];
   var CHAR_COL = { body: '몸', hat: '모자', glasses: '안경', charm: '키링' };
@@ -1248,8 +1252,17 @@ var Logic = (function () {
     ['charm', 'bolt', '번개', 'hip', '퇴근 미션 연습 100문제', 'pracQ', 100],
     ['charm', 'chain', '체인', 'hip', '출석 30일', 'days', 30],
     ['charm', 'fuji', '후지산', 'rare', '지난달보다 월말 +10점', 'monthUp', 10, 'mockTop3', 1],
-    ['charm', 'sakura', '벚꽃', 'rare', '소테스트 만점 5번', 'smallFull', 5, 'mockTop3', 5]
+    ['charm', 'sakura', '벚꽃', 'rare', '소테스트 만점 5번', 'smallFull', 5, 'mockTop3', 5],
+    // 별 상점 (2026-11-29 — 조건 아이템과 따로, 별로 삼. 값은 가안): [kind, id, 이름, 'shop', 별]
+    //   단색 몸 색 40 · 그라데이션 몸 색 120~150(별로만 살 수 있음) · 동물 귀·리본 등 머리 장식 · 간식 키링
+    ['body', 'coral', '코랄', 'shop', 40], ['body', 'mocha', '모카', 'shop', 40], ['body', 'night', '나이트', 'shop', 40], ['body', 'cream', '크림', 'shop', 40],
+    ['body', 'cherry', '체리', 'shop', 40], ['body', 'matcha', '말차', 'shop', 40], ['body', 'gray', '그레이', 'shop', 40],
+    ['body', 'sunset', '선셋', 'shop', 120], ['body', 'cotton', '솜사탕', 'shop', 120], ['body', 'soda', '레몬소다', 'shop', 120], ['body', 'aurora', '오로라', 'shop', 150],
+    ['hat', 'beret', '베레모', 'shop', 40], ['hat', 'ribbon', '리본', 'shop', 50], ['hat', 'bearear', '곰 귀', 'shop', 60], ['hat', 'catear', '고양이 귀', 'shop', 60], ['hat', 'bunnyear', '토끼 귀', 'shop', 60],
+    ['glasses', 'heart', '하트 안경', 'shop', 50],
+    ['charm', 'clover', '네잎클로버', 'shop', 30], ['charm', 'onigiri', '주먹밥', 'shop', 30], ['charm', 'strawberry', '딸기', 'shop', 30], ['charm', 'taiyaki', '붕어빵', 'shop', 40]
   ].map(function (a) {
+    if (a[3] === 'shop') return { kind: a[0], id: a[1], name: a[2], grade: 'shop', cond: '상점 · 별 ' + a[4] + '개', price: a[4], stat: '', goal: 0, alt: null };
     // a[7]·a[8] = 또 다른 길(실전반: 모의고사 3등 안 횟수, 2026-11-26 사용자 결정). 둘 중 하나만 채우면 얻음
     var alt = a[7] ? { stat: a[7], goal: a[8], cond: '모의고사 3등 안' + (a[8] > 1 ? ' ' + a[8] + '번' : '') } : null;
     return { kind: a[0], id: a[1], name: a[2], grade: a[3], cond: (a[4] || '처음부터') + (alt ? ' · 또는 ' + alt.cond : ''), stat: a[5] || '', goal: a[6] || 0, alt: alt };
@@ -1261,11 +1274,12 @@ var Logic = (function () {
     return rows || [];
   }
   function dayNum(d) { return Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000; }
-  /** 한 학생의 꾸미기 조건 계산값 */
-  function charStats(env, stu) {
+  /** 한 학생의 꾸미기 조건 계산값. cut('YYYY-MM-DD')를 주면 그날 전(cut 미만)까지의 기록만 셈 — 이번 달 별(달 첫날 전과 비교)용 */
+  function charStats(env, stu, cut) {
+    var before = function (v) { if (!cut) return true; var d = normDate(v); return !!d && d < cut; };
     var code = stu.code, days = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, pracQ: 0, hwOnTime: 0, qna: 0, smallFull: 0, monthBest: 0, monthUp: 0, mockTop3: 0 };
     quizRows(env).forEach(function (r) {
-      if (C.normCode(r['번호']) !== code) return;
+      if (C.normCode(r['번호']) !== code || !before(r['시각'])) return;
       var cls = S(r['반']).trim(); if (cls === '원외생') return;
       var m = /(\d+)\s*\/\s*(\d+)/.exec(S(r['첫시도정답'])); if (!m || !+m[2]) return;
       if (cls === '연습' || /^연습 · /.test(S(r['범위']))) { o.pracQ += +m[2]; return; }
@@ -1274,18 +1288,18 @@ var Logic = (function () {
     });
     var log = [];
     try { log = env.readLog ? env.readLog(code) || [] : []; } catch (e) { log = []; }
-    log.forEach(function (r) { if (C.normCode(r['번호']) === code) { var d = normDate(r['시각']); if (d) days[d] = 1; } });
+    log.forEach(function (r) { if (C.normCode(r['번호']) === code && before(r['시각'])) { var d = normDate(r['시각']); if (d) days[d] = 1; } });
     var ds = Object.keys(days).sort(), run = 0, prev = null;
     ds.forEach(function (d) { var n = dayNum(d); run = prev !== null && n - prev === 1 ? run + 1 : 1; prev = n; if (run > o.streak) o.streak = run; });
     o.days = ds.length;
     var hwById = {}; homework(env).forEach(function (h) { hwById[h.id] = h; });
     hwSubs(env).forEach(function (s) {
       var h = hwById[s.hw];
-      if (s.code === code && h && !s.proxy && s.first && !isLate(h, s)) o.hwOnTime++;
+      if (s.code === code && h && !s.proxy && s.first && before(s.first) && !isLate(h, s)) o.hwOnTime++;
     });
-    o.qna = qnaRows(env).filter(function (r) { return S(r['번호']) === code; }).length;
+    o.qna = qnaRows(env).filter(function (r) { return S(r['번호']) === code && before(r['작성일']); }).length;
     var exById = {}, perMonth = {};
-    exams(env).forEach(function (e) { exById[e.id] = e; });
+    exams(env).forEach(function (e) { if (!cut || before(e.date || (e.month ? e.month + '-01' : ''))) exById[e.id] = e; });
     results(env).forEach(function (r) {
       var e = exById[r.exam];
       if (r.code !== code || !e || !e.total || r.score > e.total || /EJU 기출/.test(e.label)) return;
@@ -1316,8 +1330,9 @@ var Logic = (function () {
   function charUnlockAll(env) { return S(env.props.get('CHAR_UNLOCK_ALL')).trim().toUpperCase() === 'Y'; }
   /** [{id,kind,grade,name,owned,cond,progress}] + 규칙으로 얻은 개수(기본 제외) */
   function charItemsFor(env, stu, st) {
-    var all = charUnlockAll(env), earned = 0;
+    var all = charUnlockAll(env), earned = 0, bought = charBought(env, stu.code);
     var items = CHAR_ITEMS.map(function (x) {
+      if (x.grade === 'shop') return { id: x.id, kind: x.kind, grade: 'shop', name: x.name, owned: !!bought.has[x.kind + ':' + x.id], cond: x.cond, price: x.price, progress: null };
       var got = x.grade === 'basic' || st[x.stat] >= x.goal || !!(x.alt && st[x.alt.stat] >= x.alt.goal);
       if (got && x.grade !== 'basic') earned++;
       // 진행도: 두 길 중 더 많이 찬 쪽
@@ -1327,6 +1342,15 @@ var Logic = (function () {
     });
     return { items: items, earned: earned };
   }
+  /** 별 상점에서 산 것: {has:{'kind:id':1}, spent:<쓴 별 합>} */
+  function charBought(env, code) {
+    var rows, o = { has: {}, spent: 0 }; try { rows = env.store.all('별구매'); } catch (e) { return o; }
+    rows.forEach(function (r) { if (C.normCode(r['번호']) !== code) return; o.has[S(r['종류']).trim() + ':' + S(r['아이템']).trim()] = 1; o.spent += num(r['별']); });
+    return o;
+  }
+  /** 모은 별(쓴 것 빼기 전) */
+  function starOf(env, stu, st) { return charItemsFor(env, stu, st).earned * 10 + st.passN * 2; }
+  function monthFirst(env) { return C.dateOf(env.now()).slice(0, 8) + '01'; }
   function charRow(env, code) {
     var rows; try { rows = env.store.all('캐릭터'); } catch (e) { return null; }
     return rows.filter(function (r) { return C.normCode(r['번호']) === code; })[0] || null;
@@ -1338,8 +1362,46 @@ var Logic = (function () {
   }
   /** 학생: 내 캐릭터 · 표시 여부 · 별 · 아이템 목록(얻었는지·조건·진행) */
   function charGet(env, p) {
-    var stu = studentFor(env, p), row = charRow(env, stu.code), st = charStats(env, stu), it = charItemsFor(env, stu, st);
-    return ok({ state: charStateOf(row), show: !row || S(row['표시']).trim() !== 'N', star: it.earned * 10 + st.passN * 2, items: it.items });
+    var stu = studentFor(env, p);
+    return ok(charData(env, stu));
+  }
+  function charData(env, stu) {
+    var row = charRow(env, stu.code), st = charStats(env, stu), it = charItemsFor(env, stu, st), total = it.earned * 10 + st.passN * 2;
+    var month = total - starOf(env, stu, charStats(env, stu, monthFirst(env)));
+    return { state: charStateOf(row), show: !row || S(row['표시']).trim() !== 'N', star: Math.max(0, total - charBought(env, stu.code).spent), starTotal: total, starMonth: Math.max(0, month), items: it.items };
+  }
+  /** 학생: 별 상점에서 사기 {kind,id} → charGet 과 같은 모양. 남은 별이 모자라면 오류 */
+  function charBuy(env, p) {
+    var stu = studentFor(env, p), k = S(p.kind).trim(), id = S(p.id).trim(), x = charItem(k, id);
+    if (!x || x.grade !== 'shop') return fail('상점에서 살 수 없는 아이템이에요.');
+    var b = charBought(env, stu.code);
+    if (b.has[k + ':' + id]) return fail('이미 가진 아이템이에요.');
+    var left = starOf(env, stu, charStats(env, stu)) - b.spent;
+    if (left < x.price) return fail('별이 ' + (x.price - left) + '개 모자라요.');
+    env.store.append('별구매', { '번호': stu.code, '종류': k, '아이템': id, '별': String(x.price), '시각': stamp(env) });
+    return ok(charData(env, stu));
+  }
+  /** 학생: 이번 달 별 랭킹 — 내 반마다 반 학생(차단·RANK_EXCLUDE 빼고)의 이번 달 별. 이름은 퇴근 미션 랭킹처럼 이름 그대로, 캐릭터를 끈 학생은 char null */
+  function starRank(env, p) {
+    var stu = studentFor(env, p), cut = monthFirst(env), skip = {};
+    S(env.props.get('RANK_EXCLUDE')).split(',').forEach(function (n) { n = n.replace(/\s+/g, ''); if (n) skip[n] = 1; });
+    var cinfo = {}; classes(env).forEach(function (c) { cinfo[c.code] = c; });
+    var memoStar = {};
+    function monthStar(s) {
+      if (memoStar[s.code] === undefined) memoStar[s.code] = Math.max(0, starOf(env, s, charStats(env, s)) - starOf(env, s, charStats(env, s, cut)));
+      return memoStar[s.code];
+    }
+    var chars = {}; try { env.store.all('캐릭터').forEach(function (r) { chars[C.normCode(r['번호'])] = r; }); } catch (e) { /* */ }
+    var lists = stu.classes.filter(function (c) { return cinfo[c] ? cinfo[c].active : true; }).map(function (cc) {
+      var mates = students(env).filter(function (s) { return s.active && s.classes.indexOf(cc) >= 0 && (s.code === stu.code || !skip[s.name.replace(/\s+/g, '')]); });
+      var rows = mates.map(function (s) {
+        var r = chars[s.code], show = !r || S(r['표시']).trim() !== 'N';
+        return { name: s.name, ini: s.name.charAt(0), star: monthStar(s), me: s.code === stu.code, char: show ? charStateOf(r) : null };
+      }).sort(function (a, b) { return b.star - a.star || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+      rows.forEach(function (r) { r.rank = 1 + rows.filter(function (o) { return o.star > r.star; }).length; });
+      return { code: cc, name: cinfo[cc] ? cinfo[cc].name : cc, rows: rows };
+    });
+    return ok({ month: cut.slice(0, 7), lists: lists });
   }
   /** 학생: 입기·끄기 저장. 빠진 칸은 지금 것 그대로. 새로 입는 아이템은 얻은 것만(지금 입고 있는 것은 그대로 둘 수 있음) */
   function charSet(env, p) {
@@ -1367,7 +1429,7 @@ var Logic = (function () {
   }
 
   var STUDENT = { login: login, hwPhoto: hwPhoto, hwFinish: hwFinish, practiceList: practiceList, practiceSubmit: practiceSubmit,
-    curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet };
+    curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank };
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
     hwPhotos: hwPhotos, ocrRoster: ocrRoster, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, accessLog: accessLog, photo: photo,
@@ -1401,7 +1463,7 @@ var Logic = (function () {
 
   /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용) */
   var WRITES = ['hwPhoto', 'hwFinish', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
-    'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet'];
+    'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy'];
 
   return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats };
 })();
