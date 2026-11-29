@@ -113,7 +113,7 @@ var D = {
       books: [['WON BASE', '과목별 5권 · 강마다 필기 · 일문일답 · 확인 문제']],
       hw: '주간 일문일답 — 문제집 쪽을 사진 찍어 올리기',
       test: '소테스트 · 월말테스트 (한국어)' },
-    { k: 'k2', name: '단풀반', sub: '단원별 문제풀이', lang: ['ja', '일본어'],
+    { k: 'k2', name: '단풀반', sub: '심화 개념 및 문제 풀이', lang: ['ja', '일본어'],
       books: [['WON UNIT', '과목별 5권 · 회차별 OX · 기본 · 심화']],
       hw: '과목별 EJU 기출 — 「성적노트」에 답 입력',
       test: '월말테스트 (일본어)' },
@@ -143,8 +143,7 @@ function A() {
   [['언어', function (x) { return lang(x.lang); }],
    ['교재', function (x) { return '<div class="stack">' + x.books.map(bk).join('') + '</div>'; }],
    ['과제', function (x) { return x.hw || BL; }],
-   ['시험', function (x) { return x.test || BL; }],
-   ['기간', function () { return BL; }]].forEach(function (r) {
+   ['시험', function (x) { return x.test || BL; }]].forEach(function (r) {
     h += '<div class="rl">' + r[0] + '</div>' + s.map(function (x) { return '<div data-l="' + r[0] + '">' + r[1](x) + '</div>'; }).join('');
   });
   h += '</div>';
@@ -152,20 +151,19 @@ function A() {
   h += '<div class="sp-t"><b>특강</b><span>단계와 따로 열리는 4개 특강</span></div><div class="sp">' + D.special.map(function (x) {
     return '<div><h3>' + x.n + '<em>特講</em></h3>' + lang(x.lang) + bk(x.book) + '</div>';
   }).join('') + '</div>';
-  return '<div class="sheet" id="sheetA">' + head() + h + '<p class="note">기간 · 수업 횟수와 연간 흐름은 선생님이 정해 주시면 채워요.</p></div>';
+  return '<div class="sheet" id="sheetA">' + head() + h + '</div>';
 }
 function B() {
   var h = '<div class="flow"><span class="go a">›</span><span class="go b">›</span>' + D.stages.map(function (x, i) {
     return '<div class="st ' + x.k + '"><div class="st-h"><span class="no">' + (i + 1) + '</span><div><b>' + x.name + '</b><span>' + x.sub + '</span></div>' + lang(x.lang) + '</div>' +
       '<div class="row"><i>교재</i><div style="display:flex;flex-direction:column;gap:8px">' + x.books.map(bk).join('') + '</div></div>' +
       '<div class="row"><i>과제</i><div>' + (x.hw || BL) + '</div></div>' +
-      '<div class="row"><i>시험</i><div>' + (x.test || BL) + '</div></div>' +
-      '<div class="row"><i>기간</i><div>' + BL + '</div></div></div>';
+      '<div class="row"><i>시험</i><div>' + (x.test || BL) + '</div></div></div>';
   }).join('') + '</div>';
   h += '<div class="spb"><div class="lb"><b>특강</b><span>4개 · 단계와 따로</span></div>' + D.special.map(function (x) {
     return '<div><h3>' + x.n + '</h3>' + lang(x.lang) + bk(x.book) + '</div>';
   }).join('') + '</div>';
-  return '<div class="sheet" id="sheetB">' + head() + h + '<p class="note">기간 · 수업 횟수와 연간 흐름은 선생님이 정해 주시면 채워요.</p></div>';
+  return '<div class="sheet" id="sheetB">' + head() + h + '</div>';
 }
 /* 휴대폰 A: 표를 반마다 묶어 보이게 — 칸 순서를 반 기준으로 다시 놓음 */
 function fixMobileA() {

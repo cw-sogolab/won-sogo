@@ -117,7 +117,7 @@ function mk() {
   if (LIVE) { HubSession.init({ code: Q.get('code') || 'KM482919', env: 'dev', apiUrl: Q.get('api') || cfg.dev }); return HubSession; }
   return fake;
 }
-function go() { HubCurriculum.mount(document.getElementById('root'), { session: mk(), today: Q.get('today') || '2026-11-11', onAuthError: function (m) { console.warn('auth error:', m); } }); }
+function go() { HubCurriculum.mount(document.getElementById('root'), { session: mk(), today: Q.get('today') || '2026-11-11', onAuthError: function (m) { console.warn('auth error:', m); }, open: function (w) { location.href = '../course/test.html' + (Q.get('theme') ? '?theme=' + Q.get('theme') : ''); } }); }
 if (Q.get('w')) { document.getElementById('wrap').style.cssText = 'width:' + Q.get('w') + 'px;overflow-x:auto'; }
 go();
 /* 가로 넘침 검사 결과를 data-overflow 에 적어 둠 (?w=390 으로 폭을 좁혀 볼 때) */

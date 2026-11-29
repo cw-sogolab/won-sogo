@@ -1,5 +1,6 @@
 /* 허브 안 「수업」 탭 (HubCurriculum) — 2026-11-24, 새 디자인(sian-final ⑦ 수업 맵) 2026-11-26.
- *   HubCurriculum.mount(rootEl, { session, today?, onAuthError? }) / HubCurriculum.unmount()
+ *   HubCurriculum.mount(rootEl, { session, today?, onAuthError?, open? }) / HubCurriculum.unmount()
+ *   open(what)  허브의 따로 된 화면 열기 — 'course' = 현채원T 전체 커리큘럼(course/). 없으면 그 버튼을 안 그림
  *   session  hub-session.js 의 HubSession (또는 같은 모양: call(action, payload) → Promise<{ok,data,error,needLogin}>)
  *   today    'YYYY-MM-DD' — 「오늘」을 바꿔 보고 싶을 때만 (시험·시연용)
  *   onAuthError(msg)  서버가 다시 로그인하라고 할 때 허브가 로그인 화면으로 돌리게 부름 (선택)
@@ -100,7 +101,8 @@
     return '<header class="cur-top"><div class="cur-top-t"><p class="cur-hi" id="cur-hi">안녕하세요</p><h1 class="cur-title">수업</h1><p class="cur-sum" id="cur-sum"></p></div>' +
       '<button type="button" class="cur-link" id="cur-refresh">새로고침</button></header>' +
       '<div id="cur-chipbox"></div>' +
-      '<section class="cur-sec cur-mapsec" id="cur-map" aria-label="수업 맵"><div id="cur-mapbody">' + SKELETON_MAP + '</div></section>';
+      '<section class="cur-sec cur-mapsec" id="cur-map" aria-label="수업 맵"><div id="cur-mapbody">' + SKELETON_MAP + '</div></section>' +
+      (opts && opts.open ? '<button type="button" class="cur-card cur-course" id="cur-course"><span class="cur-course-t"><small>개념반 · 단풀반 · 실전반 · 특강</small><b>현채원T 전체 커리큘럼</b><span>반마다 교재 · 언어 · 과제 · 시험을 한눈에</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '');
   }
   var SKELETON_MAP = '<div class="cur-card cur-skelmap"><i class="a"></i><i class="b"></i><i class="c"></i></div>';
   var SKELETON_PLAN = '<p class="cur-loadmsg" role="status">수업 일정을 불러오는 중…</p>';
@@ -326,6 +328,7 @@
     root.classList.add('cur');
     root.innerHTML = topHtml() + planShell(SKELETON_PLAN);
     $('#cur-refresh').onclick = function () { load(); };
+    var cb = $('#cur-course'); if (cb) cb.onclick = function () { opts.open('course'); };
     on(window, 'hub:char', function (e) {
       var d = e && e.detail; if (!d) return;
       charSt = { state: d.state || (charSt && charSt.state) || null, show: d.show !== undefined ? d.show : (charSt ? charSt.show : true) }; refreshChars();

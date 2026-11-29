@@ -28,18 +28,19 @@
 <!-- 옛 토큰(app.css — 아직 그 이름을 쓰는 모듈용)을 먼저 두고 바로 위에 디자인 토큰 ds.css 를 얹음(같은 이름은 ds 가 이김).
      아래 <style> 첫 규칙이 옛 이름을 ds 토큰에 이어 붙여, 옛 모듈도 data-theme 를 따라가게 함 -->
 <link rel="stylesheet" href="assets/app.css">
-<link rel="stylesheet" href="assets/ds.css?v=20261129d">
+<link rel="stylesheet" href="assets/ds.css?v=20261129e">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261129d">
-<link rel="stylesheet" href="grades-native/gr.css?v=20261129d">
-<link rel="stylesheet" href="home/home.css?v=20261129d">
-<link rel="stylesheet" href="closet/closet.css?v=20261129d">
-<link rel="stylesheet" href="settings/settings.css?v=20261129d">
-<link rel="stylesheet" href="curriculum/cur.css?v=20261129d">
-<link rel="stylesheet" href="qna/qna.css?v=20261129d">
-<link rel="stylesheet" href="grades-admin/ga.css?v=20261129d">
+<link rel="stylesheet" href="qz/quiz.css?v=20261129e">
+<link rel="stylesheet" href="grades-native/gr.css?v=20261129e">
+<link rel="stylesheet" href="home/home.css?v=20261129e">
+<link rel="stylesheet" href="closet/closet.css?v=20261129e">
+<link rel="stylesheet" href="settings/settings.css?v=20261129e">
+<link rel="stylesheet" href="course/course.css?v=20261129e">
+<link rel="stylesheet" href="curriculum/cur.css?v=20261129e">
+<link rel="stylesheet" href="qna/qna.css?v=20261129e">
+<link rel="stylesheet" href="grades-admin/ga.css?v=20261129e">
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -157,6 +158,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   <section class="hub-pane" id="p-home" hidden></section>
   <section class="hub-pane" id="p-closet" hidden></section>
   <section class="hub-pane" id="p-settings" hidden></section>
+  <section class="hub-pane" id="p-course" hidden></section>
   <section class="hub-pane" id="p-a" hidden></section>
   <iframe class="hub-frame" id="f-a" title="" hidden></iframe>
   <section class="hub-pane qz" id="p-b" hidden>
@@ -171,8 +173,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <!-- 옛 마스코트(아직 쓰는 모듈용) · 몽글이 · 허브 아이콘 -->
 <script src="assets/mascots.js"></script>
 <script>HubMascots.mount();</script>
-<script src="assets/mongle.js?v=20261129d"></script>
-<script src="home/icons.js?v=20261129d"></script>
+<script src="assets/mongle.js?v=20261129e"></script>
+<script src="home/icons.js?v=20261129e"></script>
 <script>
   HubIcons.mount();
   if (window.HubMongle) {
@@ -183,17 +185,17 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </script>
 <script src="../assets/config.js"></script>
 <script src="assets/core.js"></script>
-<script src="hub-session.js?v=20261129d"></script>
+<script src="hub-session.js?v=20261129e"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261129d';
+  var V = '20261129e';
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL.dev) || '';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';
   var KEY = 'hub-dev.sid';
   var teacher = /^#(teacher|admin)$/.test(location.hash);
   var sid = '', myName = '', cur = null, loaded = {};
-  var PANES = ['p-home', 'p-closet', 'p-settings', 'p-a', 'f-a', 'p-b', 'p-c', 'p-d'];
+  var PANES = ['p-home', 'p-closet', 'p-settings', 'p-course', 'p-a', 'f-a', 'p-b', 'p-c', 'p-d'];
 
   /* ── 탭 정의: pane = 그려질 칸 id, icon = 시안 탭 아이콘. id 는 예전 그대로(주소 #quiz 등) ── */
   var STUDENT = [
@@ -211,7 +213,9 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   /* 홈에서 들어가는 화면(허브 소유) — 탭은 홈에 불이 켜진 채로. 열 때마다 새로 그림 */
   var SUB = {
     closet: { pane: 'p-closet', parent: 'home', label: '꾸미기', mount: function (el) { return loadOnce('closet/closet.js?v=' + V).then(function () { HubCloset.mount(el, { session: HubSession, back: function () { show('home'); } }); }); } },
-    settings: { pane: 'p-settings', parent: 'home', label: '설정', mount: function (el) { return loadOnce('settings/settings.js?v=' + V).then(function () { HubSettings.mount(el, { session: HubSession, theme: window.HubTheme, back: function () { show('home'); }, open: openSub, leave: leave }); }); } }
+    settings: { pane: 'p-settings', parent: 'home', label: '설정', mount: function (el) { return loadOnce('settings/settings.js?v=' + V).then(function () { HubSettings.mount(el, { session: HubSession, theme: window.HubTheme, back: function () { show('home'); }, open: openSub, leave: leave }); }); } },
+    // 「수업」 탭에서 들어가는 전체 커리큘럼(고정 내용) — 탭은 수업에 불이 켜진 채로
+    course: { pane: 'p-course', parent: 'curriculum', label: '전체 커리큘럼', mount: function (el) { return loadOnce('course/course.js?v=' + V).then(function () { HubCourse.mount(el, { back: function () { show('curriculum'); } }); }); } }
   };
   var TABS = teacher ? TEACHER : STUDENT;
   if (!teacher) document.body.classList.add('hub-stu');
@@ -236,7 +240,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     return loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').catch(function () {})
       .then(function () { return loadScript('qz/data.js?v=' + V); }).then(function () { return loadScript('qz/quiz.js?v=' + V); });
   }
-  function mountCurriculum(el) { return loadScript('curriculum/cur.js?v=' + V).then(function () { HubCurriculum.mount(el, { session: HubSession }); }, function () { soon(el, '수업'); }); }
+  function mountCurriculum(el) { return loadScript('curriculum/cur.js?v=' + V).then(function () { HubCurriculum.mount(el, { session: HubSession, open: openSub }); }, function () { soon(el, '수업'); }); }
   function mountQna(el) { return loadScript('qna/qna.js?v=' + V).then(function () { HubQna.mount(el, { session: HubSession }); }, function () { soon(el, '질문'); }); }
   function relogin() { HubSession.clear(); $('#h-top').hidden = true; PANES.forEach(function (p) { $('#' + p).hidden = true; }); loaded = {}; $('#h-gate').hidden = false; $('#h-pwerr').textContent = '로그인이 풀렸어요. 다시 입력해 주세요.'; $('#h-pw').value = ''; $('#h-pw').focus(); }
   function mountGradesAdmin(el) {

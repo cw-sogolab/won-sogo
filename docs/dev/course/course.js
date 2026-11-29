@@ -1,0 +1,84 @@
+/* 「현채원T 전체 커리큘럼」 화면 (HubCourse) — 2026-11-29, 선생님이 고른 시안 A(표 한 장, docs/dev/v2/course-sian.html).
+ *   HubCourse.mount(rootEl, { back() })   back: 「수업」 탭으로 돌아가기(허브가 줌)
+ *   HubCourse.unmount()
+ * 학생 화면 「수업」 탭에서 들어가는 따로 된 쪽(허브 주소 #course). 서버를 부르지 않는 고정 내용.
+ * 내용은 선생님 확인 전 — 모르는 칸은 null → [ ]. 연간 흐름(월별 계획)은 선생님이 주시면 넣음(임의로 넣지 않음).
+ * 넓으면 표(반을 옆으로 나란히), 좁으면 반마다 묶은 카드 — 둘 다 그려 두고 CSS 컨테이너 쿼리로 하나만 보임. CSS 는 course.css (전부 .crs 아래). */
+(function () {
+  'use strict';
+  var D = {
+    stages: [
+      { k: 'k1', name: '개념반', sub: '개념 쌓기', lang: ['ko', '한국어'],
+        books: [['WON BASE', '과목별 5권 · 강마다 필기 · 일문일답 · 확인 문제']],
+        hw: '주간 일문일답 — 문제집 쪽을 사진 찍어 올리기',
+        test: '소테스트 · 월말테스트 (한국어)' },
+      { k: 'k2', name: '단풀반', sub: '심화 개념 및 문제 풀이', lang: ['ja', '일본어'],
+        books: [['WON UNIT', '과목별 5권 · 회차별 OX · 기본 · 심화']],
+        hw: '과목별 EJU 기출 — 「성적노트」에 답 입력',
+        test: '월말테스트 (일본어)' },
+      { k: 'k3', name: '실전반', sub: '실전 대비', lang: ['ja', '일본어'],
+        books: [['WON STEP', '전과목 한 권 · STEP 1-3 · Final'], ['I WON', '모의고사 10회'], ['WON PICK', '단원별 문제은행']],
+        hw: null,
+        test: '모의고사 · EJU 기출 — 환산점수 · 등수' }
+    ],
+    special: [
+      { n: '지도', book: ['WON PAGE', '세계지리 · 日本 자료집'], lang: ['mix', '한국어 + 일본어 지명'] },
+      { n: '연표', book: ['WON PAGE', '세계연표 자료집'], lang: ['mix', '한국어 + 일본어 용어'] },
+      { n: '계산', book: ['WON WAY', '계산 파트'], lang: ['ja', '일본어'] },
+      { n: '도표', book: ['WON WAY', '도표 파트'], lang: ['ja', '일본어'] }
+    ]
+  };
+  var ROWS = [
+    ['언어', function (x) { return lang(x.lang); }],
+    ['교재', function (x) { return '<div class="crs-stack">' + x.books.map(bk).join('') + '</div>'; }],
+    ['과제', function (x) { return x.hw ? esc(x.hw) : BL; }],
+    ['시험', function (x) { return x.test ? esc(x.test) : BL; }]
+  ];
+  var BL = '<span class="crs-blank" title="아직 정해지지 않았어요">[ ]</span>';
+  var root = null, onClick = null;
+  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lang(l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }
+  function bk(b) { return '<div class="crs-bk"><b><i aria-hidden="true">W</i>' + esc(b[0]) + '</b><span>' + esc(b[1]) + '</span></div>'; }
+
+  function table() {
+    var s = D.stages, h = '<div class="crs-mx" role="table" aria-label="반별 언어 · 교재 · 과제 · 시험"><div class="crs-c0" role="columnheader"></div>' + s.map(function (x, i) {
+      return '<div class="crs-h ' + x.k + '" role="columnheader"><b>' + (i + 1) + '. ' + esc(x.name) + '</b><span>' + esc(x.sub) + '</span></div>';
+    }).join('');
+    ROWS.forEach(function (r) {
+      h += '<div class="crs-rl" role="rowheader">' + r[0] + '</div>' + s.map(function (x) { return '<div class="crs-td" role="cell">' + r[1](x) + '</div>'; }).join('');
+    });
+    return h + '</div>';
+  }
+  function cards() {   // 좁은 화면: 반마다 묶음
+    return '<div class="crs-cards">' + D.stages.map(function (x, i) {
+      return '<section class="crs-card ' + x.k + '"><div class="crs-h ' + x.k + '"><b>' + (i + 1) + '. ' + esc(x.name) + '</b><span>' + esc(x.sub) + '</span></div><dl>' +
+        ROWS.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1](x) + '</dd></div>'; }).join('') + '</dl></section>';
+    }).join('') + '</div>';
+  }
+  function special() {
+    return '<div class="crs-sp-t"><h2>특강</h2><span>단계와 따로 열리는 4개 특강</span></div><div class="crs-sp">' + D.special.map(function (x) {
+      return '<div><h3>' + esc(x.n) + '<em>特講</em></h3>' + lang(x.lang) + bk(x.book) + '</div>';
+    }).join('') + '</div>';
+  }
+  function html() {
+    return '<div class="crs-bar"><button type="button" class="crs-back" data-back aria-label="수업으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>수업</span></div>' +
+      '<article class="crs-sheet"><header class="crs-top"><div><small>WON SOGO · 종합과목</small><h1>현채원T 전체 커리큘럼</h1></div>' +
+      '<div class="crs-subj"><span>정치</span><span>경제</span><span>현대사회</span><span>역사</span><span>지리</span></div></header>' +
+      table() + cards() + special() +
+      '</article>';
+  }
+  function mount(rootEl, o) {
+    if (root) unmount();
+    root = rootEl; o = o || {};
+    root.classList.add('crs');
+    root.innerHTML = html();
+    onClick = function (e) { var b = e.target.closest && e.target.closest('[data-back]'); if (b && o.back) o.back(); };
+    root.addEventListener('click', onClick);
+    try { root.scrollTop = 0; window.scrollTo(0, 0); } catch (e) { /* */ }
+  }
+  function unmount() {
+    if (!root) return;
+    root.removeEventListener('click', onClick); root.innerHTML = ''; root.classList.remove('crs'); root = null; onClick = null;
+  }
+  window.HubCourse = { mount: mount, unmount: unmount };
+})();
