@@ -1391,9 +1391,13 @@ function renderRank(){   // 랭킹 (2026-11-29 선생님: J 포스터가 이상�
       L = {...(L0||{n:0,top:[]})}; L.top=(L.top||[]).filter(x=>okName(String(x.name).trim())).slice(0,5);
       const big = x => board==="qty"? `${x.q}<em>문제</em>` : `${x.acc}<em>%</em>`;
       const sub = x => board==="qty"? `정답률 ${x.acc}%` : (prac? `${x.q}문제` : `${x.c}회 · ${x.q}문제`);
-      const rows = L.top.length ? L.top.map((x,i)=>{
-        const mine=rkIsMe(x);
-        return `<div class="rr r${i+1}${mine?" me":""}"><span class="n">${i+1}</span><div class="ch">${rkAv(x, i===0?44:36, i===0)}</div><div class="who"><b>${esc(x.name)}${mine?" <i>나</i>":""}</b><small>${sub(x)}</small></div><span class="v">${big(x)}</span></div>`; }).join("")
+      // 시안 B(2026-11-30 선생님 선택): 1위는 큰 카드(색종이), 2~5위는 목록
+      const CF = ["#C6F432","#FF6AD5","#FFD35A","#8FD3FF","#fff"];
+      const hero = x => { const mine=rkIsMe(x);
+        return `<div class="rk-hero${mine?" me":""}"><div class="cf" aria-hidden="true">${Array.from({length:14},(_,i)=>`<i style="left:${6+i*7}%;background:${CF[i%5]};animation-delay:${(-(i*0.37)%2.6).toFixed(2)}s"></i>`).join("")}</div>
+          <div class="ch">${rkAv(x, 92, true)}</div><div class="tx"><span class="tag">${perTxt} 1위</span><b>${esc(x.name)}${mine?" <i>나</i>":""}</b><span class="v">${big(x)}</span><small>${sub(x)}</small></div></div>`; };
+      const rows = L.top.length ? hero(L.top[0]) + L.top.slice(1).map((x,k)=>{ const i=k+1, mine=rkIsMe(x);
+        return `<div class="rr r${i+1}${mine?" me":""}"><span class="n">${i+1}</span><div class="ch">${rkAv(x, 36, false)}</div><div class="who"><b>${esc(x.name)}${mine?" <i>나</i>":""}</b><small>${sub(x)}</small></div><span class="v">${big(x)}</span></div>`; }).join("")
         : `<div class="rkb-empty">${myMg(64,"base","")}<b>아직 도전자가 없어요</b><span>첫 1위가 되어 보세요.</span></div>`;
       const cond = board==="qty"? "" : prac? `${min.prac||50}문제 이상` : `${RK.per==="week"? (min.clsWeek||1) : (min.clsMonth||3)}회 이상`;
       const mi = L.top.findIndex(rkIsMe), known = !!((S && S.name) || (me && me.nm) || entry.name);
