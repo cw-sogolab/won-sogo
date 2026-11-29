@@ -875,7 +875,7 @@ const BUILD = {
     return {...c, tag:"지도", prompt:`지도에 <span style="color:var(--map-hl)">빨간색</span>으로 표시된 곳은?`, map:[p.n], explain:prefExplain(p)}; },
   prefRegion(p, r){ const others=shuffle(REG.map((_,i)=>i).filter(i=>i!==p.r), r).sort((a,b)=>Math.abs(a-p.r)-Math.abs(b-p.r)).slice(0,3);
     const c=mk(p.r, others, r, i=>({main:REG[i].ja, sub:REG[i].ko, ja:true}));
-    return {...c, tag:"지방 구분", prompt:`<span class="big ja">${esc(p.ja)}</span>어느 지방에 속할까?`, explain:prefExplain(p), mapAfter:[p.n]}; },
+    return {...c, tag:"지방 구분", prompt:`<span class="big ja">${esc(p.ja)}</span>어느 지방에 속할까요?`, explain:prefExplain(p), mapAfter:[p.n]}; },
   regionMap(p, r){ const ids=PREFS.filter(q=>q.r===p.r).map(q=>q.n);
     const others=shuffle(REG.map((_,i)=>i).filter(i=>i!==p.r), r).slice(0,3);
     const c=mk(p.r, others, r, i=>({main:REG[i].ja, sub:REG[i].ko, ja:true}));
@@ -957,7 +957,7 @@ const BUILD = {
     const ans = all.findIndex(p=>p[0]===x.lat&&p[1]===x.lon);
     const pts = all.map((p,i)=>({lat:p[0], lon:p[1], lab:L[i]}));
     return {choices:all.map((p,i)=>({main:L[i], sub:""})), answer:ans, tag:"위도·경도",
-      prompt:`<b>${esc(llTxt(x.lat,x.lon))}</b>에 해당하는 점은 A~D 중 어느 것일까?`, svg:llSVG(x, pts, true), svgAfter:llSVG(x, pts),
+      prompt:`<b>${esc(llTxt(x.lat,x.lon))}</b>에 해당하는 점은 A~D 중 어느 것일까요?`, svg:llSVG(x, pts, true), svgAfter:llSVG(x, pts),
       explain:`정답 <b>${L[ans]}</b> — ${esc(x.ko)} (${esc(llTxt(x.lat,x.lon))})<br><span class="muted">${esc(x.note)}</span><br><span class="muted">${all.map((p,i)=>i===ans?"":`${L[i]}: ${llTxt(p[0],p[1])}`).filter(Boolean).join(" / ")}</span>`};
   },
   countryMap(c, r){
@@ -974,7 +974,7 @@ const BUILD = {
     if(c.cap===c.ko) return BUILD.countryCapital(c, r);
     const w = nearCountries(c, 3, x=>x.cap);
     const k = mk(c, w, r, ctryLabel);
-    return {...k, tag:"수도", prompt:`<span class="big">${esc(c.cap)}</span>어느 나라의 수도일까?`, svgAfter:worldSVG(c.iso), explain:ctryExplain(c)};
+    return {...k, tag:"수도", prompt:`<span class="big">${esc(c.cap)}</span>어느 나라의 수도일까요?`, svgAfter:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   countryHint(f, r){
     const c = f.base || f, h = f.fh || c.hint;
@@ -1019,7 +1019,7 @@ const BUILD = {
   wlMouth(x, r){
     const others = shuffle([...new Set(WLAND.filter(y=>y.t==="하천" && y.mouth && y.mouth!==x.mouth).map(y=>y.mouth))], r).slice(0,3);
     const c = mk(x.mouth, others, r, m=>({main:m}));
-    return {...c, tag:"하천 · 하구", prompt:`<span class="big">${esc(x.ko)}</span>어느 바다로 흘러들까?`, svgAfter:x.xy?wfeatSVG(x):null,
+    return {...c, tag:"하천 · 하구", prompt:`<span class="big">${esc(x.ko)}</span>어느 바다로 흘러들까요?`, svgAfter:x.xy?wfeatSVG(x):null,
       explain:wlExplain(x)+`<br><span class="muted">${WLAND.filter(y=>y.t==="하천" && others.includes(y.mouth)).map(y=>`${esc(y.ko)} → ${esc(y.mouth)}`).join(" / ")}</span>`};
   },
   wlLink(x, r){

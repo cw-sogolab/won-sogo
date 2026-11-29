@@ -158,12 +158,11 @@
 @media (prefers-reduced-motion:no-preference){.qz .choice.wrong.just{animation:qz-shake .42s ease-in-out}}
 @keyframes qz-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 
-/* 피드백 (아래에서 올라오는 판) — 「정답!」에만 핑크 톱니 배지(J) */
+/* 피드백 (아래에서 올라오는 판) — 정답이면 초록 체크(원 → 체크 순서로 그려짐) */
 .qz .fbsheet{display:flex;flex-direction:column;gap:12px;padding:16px 16px 18px;border-radius:28px;background:var(--card);box-shadow:0 -12px 30px -14px rgba(76,62,160,.3),var(--sh)}
 @media (prefers-reduced-motion:no-preference){.qz .fbsheet{animation:qz-up .55s cubic-bezier(.2,.95,.3,1.12) both}}
 @keyframes qz-up{0%{transform:translateY(40px);opacity:0}100%{transform:none;opacity:1}}
 .qz .fb{display:flex;align-items:flex-start;gap:10px;font-size:14px;color:var(--body);line-height:1.55}
-.qz .fb .gear{width:58px;height:58px;flex:none;display:block;overflow:visible;margin-top:-4px}
 .qz .fb .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .qz .fb .head{display:block;font-size:17px;font-weight:800;line-height:1.35;letter-spacing:-.02em}
 .qz .fb.ok .head{color:var(--ok)}
@@ -171,12 +170,19 @@
 .qz .fb .lock{font-size:12.5px;font-weight:700;color:var(--sub);background:var(--soft);border-radius:12px;padding:8px 10px}
 .qz .fb .lock b{font-family:var(--fn);color:var(--warn)}
 .qz .fb .ch{width:42px;flex:none;margin-top:-4px}
-.qz .gear .gf{fill:var(--j-pink)} .qz .gear text{fill:var(--j-ink);font-family:var(--f-han)}
+.qz .okmark{width:40px;height:40px;flex:none;display:block;overflow:visible;margin-top:-2px}
+.qz .okmark .ok-bg{fill:var(--ok-bg)}
+.qz .okmark .ok-ring{fill:none;stroke:var(--ok);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:132;stroke-dashoffset:0}
+.qz .okmark .ok-tick{fill:none;stroke:var(--ok);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:26;stroke-dashoffset:0}
 @media (prefers-reduced-motion:no-preference){
-  .qz .gear .spin{transform-box:fill-box;transform-origin:center;animation:qz-spin 12s linear infinite}
-  .qz .gear .gpop{transform-box:fill-box;transform-origin:center;animation:qz-gpop .6s cubic-bezier(.3,1.6,.5,1) .15s both}}
-@keyframes qz-spin{to{transform:rotate(360deg)}}
-@keyframes qz-gpop{0%{transform:scale(0) rotate(-40deg)}100%{transform:none}}
+  .qz .okmark{animation:qz-okpop .45s cubic-bezier(.3,1.5,.5,1) .1s both}
+  .qz .okmark .ok-ring{animation:qz-okdraw .5s cubic-bezier(.6,0,.3,1) .15s both}
+  .qz .okmark .ok-tick{animation:qz-oktick .3s cubic-bezier(.5,0,.3,1) .55s both}
+  .qz .okmark .ok-bg{transform-box:fill-box;transform-origin:center;animation:qz-okhalo .9s ease-out .7s both}}
+@keyframes qz-okpop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+@keyframes qz-okdraw{0%{stroke-dashoffset:132}100%{stroke-dashoffset:0}}
+@keyframes qz-oktick{0%{stroke-dashoffset:26}100%{stroke-dashoffset:0}}
+@keyframes qz-okhalo{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
 
 /* 지도·그래프 */
 .qz .mapbox{background:var(--sea);border-radius:22px;padding:10px;display:flex;justify-content:center}

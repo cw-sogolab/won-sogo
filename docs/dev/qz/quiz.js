@@ -25,7 +25,7 @@ function loadMyChar(){
 }
 window.addEventListener("hub:char", e=>{ const d=(e && e.detail)||{}; MYCH={state:d.state||MYCH.state, show:d.show!==false}; reCh(); });
 const GEAR_D = "M50 8A11.5 11.5 0 0 1 71 13.6A11.5 11.5 0 0 1 86.4 29A11.5 11.5 0 0 1 92 50A11.5 11.5 0 0 1 86.4 71A11.5 11.5 0 0 1 71 86.4A11.5 11.5 0 0 1 50 92A11.5 11.5 0 0 1 29 86.4A11.5 11.5 0 0 1 13.6 71A11.5 11.5 0 0 1 8 50A11.5 11.5 0 0 1 13.6 29A11.5 11.5 0 0 1 29 13.6A11.5 11.5 0 0 1 50 8Z";   // 시안 #scal (viewBox 100)
-const gearSVG = (txt, fs=17) => `<svg class="gear" viewBox="0 0 72 72" role="img" aria-label="${esc(txt)}"><g class="gpop"><g class="spin"><path class="gf" transform="scale(.72)" d="${GEAR_D}"/></g><text x="36" y="42" text-anchor="middle" font-size="${fs}" transform="rotate(-10 36 36)">${esc(txt)}</text></g></svg>`;
+const okSVG = () => `<svg class="okmark" viewBox="0 0 48 48" role="img" aria-label="정답"><circle class="ok-bg" cx="24" cy="24" r="21"/><circle class="ok-ring" cx="24" cy="24" r="21" transform="rotate(-90 24 24)"/><path class="ok-tick" d="M15.5 24.5l6 6L33 19"/></svg>`;
 const CROWN_SVG = `<svg class="crown" viewBox="0 0 40 30" aria-hidden="true"><path class="cw" d="M5 27L3 9l9.5 7.5L20 3l7.5 13.5L37 9l-2 18z"/><circle class="cd" cx="20" cy="19" r="3.4"/></svg>`;
 const HOUSE_SVG = `<svg class="ichouse" viewBox="0 0 24 24" aria-hidden="true"><rect class="base" x="5.5" y="11.4" width="13" height="10.6" rx="3"/><rect class="wall" x="5.5" y="10" width="13" height="10.8" rx="3"/><path class="roof" d="M4 11.2L12 4.2L20 11.2Z" style="stroke:var(--peach);stroke-width:2.6;stroke-linejoin:round"/><rect class="door" x="10.2" y="14.2" width="3.6" height="6.6" rx="1.5"/></svg>`;
 const J_AST = (x, y, s, cls="") => `<g transform="translate(${x} ${y}) scale(${(s/24).toFixed(4)})"><path class="ast ${cls}" d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke-width="4" stroke-linecap="round" fill="none"/></g>`;
@@ -474,7 +474,7 @@ const BUILD = {
     return {...c, tag:"지도", prompt:`지도에 <span style="color:var(--map-hl)">빨간색</span>으로 표시된 곳은?`, map:[p.n], explain:prefExplain(p)}; },
   prefRegion(p, r){ const others=shuffle(REG.map((_,i)=>i).filter(i=>i!==p.r), r).sort((a,b)=>Math.abs(a-p.r)-Math.abs(b-p.r)).slice(0,3);
     const c=mk(p.r, others, r, i=>({main:REG[i].ja, sub:REG[i].ko, ja:true}));
-    return {...c, tag:"지방 구분", prompt:`<span class="big ja">${esc(p.ja)}</span>어느 지방에 속할까?`, explain:prefExplain(p), mapAfter:[p.n]}; },
+    return {...c, tag:"지방 구분", prompt:`<span class="big ja">${esc(p.ja)}</span>어느 지방에 속할까요?`, explain:prefExplain(p), mapAfter:[p.n]}; },
   regionMap(p, r){ const ids=PREFS.filter(q=>q.r===p.r).map(q=>q.n);
     const others=shuffle(REG.map((_,i)=>i).filter(i=>i!==p.r), r).slice(0,3);
     const c=mk(p.r, others, r, i=>({main:REG[i].ja, sub:REG[i].ko, ja:true}));
@@ -556,7 +556,7 @@ const BUILD = {
     const ans = all.findIndex(p=>p[0]===x.lat&&p[1]===x.lon);
     const pts = all.map((p,i)=>({lat:p[0], lon:p[1], lab:L[i]}));
     return {choices:all.map((p,i)=>({main:L[i], sub:""})), answer:ans, tag:"위도·경도",
-      prompt:`<b>${esc(llTxt(x.lat,x.lon))}</b>에 해당하는 점은 A~D 중 어느 것일까?`, svg:llSVG(x, pts, true), svgAfter:llSVG(x, pts),
+      prompt:`<b>${esc(llTxt(x.lat,x.lon))}</b>에 해당하는 점은 A~D 중 어느 것일까요?`, svg:llSVG(x, pts, true), svgAfter:llSVG(x, pts),
       explain:`정답 <b>${L[ans]}</b> — ${esc(x.ko)} (${esc(llTxt(x.lat,x.lon))})<br><span class="muted">${esc(x.note)}</span><br><span class="muted">${all.map((p,i)=>i===ans?"":`${L[i]}: ${llTxt(p[0],p[1])}`).filter(Boolean).join(" / ")}</span>`};
   },
   countryMap(c, r){
@@ -573,7 +573,7 @@ const BUILD = {
     if(c.cap===c.ko) return BUILD.countryCapital(c, r);
     const w = nearCountries(c, 3, x=>x.cap);
     const k = mk(c, w, r, ctryLabel);
-    return {...k, tag:"수도", prompt:`<span class="big">${esc(c.cap)}</span>어느 나라의 수도일까?`, svgAfter:worldSVG(c.iso), explain:ctryExplain(c)};
+    return {...k, tag:"수도", prompt:`<span class="big">${esc(c.cap)}</span>어느 나라의 수도일까요?`, svgAfter:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   countryHint(f, r){
     const c = f.base || f, h = f.fh || c.hint;
@@ -618,7 +618,7 @@ const BUILD = {
   wlMouth(x, r){
     const others = shuffle([...new Set(WLAND.filter(y=>y.t==="하천" && y.mouth && y.mouth!==x.mouth).map(y=>y.mouth))], r).slice(0,3);
     const c = mk(x.mouth, others, r, m=>({main:m}));
-    return {...c, tag:"하천 · 하구", prompt:`<span class="big">${esc(x.ko)}</span>어느 바다로 흘러들까?`, svgAfter:x.xy?wfeatSVG(x):null,
+    return {...c, tag:"하천 · 하구", prompt:`<span class="big">${esc(x.ko)}</span>어느 바다로 흘러들까요?`, svgAfter:x.xy?wfeatSVG(x):null,
       explain:wlExplain(x)+`<br><span class="muted">${WLAND.filter(y=>y.t==="하천" && others.includes(y.mouth)).map(y=>`${esc(y.ko)} → ${esc(y.mouth)}`).join(" / ")}</span>`};
   },
   wlLink(x, r){
@@ -1096,7 +1096,7 @@ function renderQuiz(){
   let fb="";
   if(S.answered){
     const ok=S.lastOk, firstTry = S.round===1 && S.firstOk.has(S.queue[S.pos]);
-    fb = `<section class="fbsheet"><div class="fb ${ok?"ok":"ng"}">${ok? gearSVG("정답!") : ""}
+    fb = `<section class="fbsheet"><div class="fb ${ok?"ok":"ng"}">${ok? okSVG() : ""}
         <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div>${q.explain}</div>${S.locked?`<span class="lock" id="lock">두 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">5</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
         ${ok? `<div class="ch">${myMg(42,"happy","m-check-happy")}</div>` : ""}</div>
       <button class="btn" id="next" ${S.locked?"disabled":""}>${ok?"다음":"확인했어요"}</button></section>`;
