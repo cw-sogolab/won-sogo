@@ -1369,7 +1369,7 @@ function rkAv(x, size, crown){   // 랭킹 줄 캐릭터: 그 학생 몽글이(t
   if(x.char!==null && HM()){ const st = x.char || null; return mg(crown? {...(st||{}), hat:"crown"} : st, size, {expr:crown?"happy":"base", anim:false, shadow:false}); }
   return mg(null, size, {show:false, initial:ini}) + (crown? CROWN_SVG : "");
 }
-function renderRank(){   // 랭킹 = 보상 순간(J): T●P 5 포스터. 정렬·조건·공개 범위(TOP 5)는 서버 그대로
+function renderRank(){   // 랭킹 (2026-11-29 선생님: J 포스터가 이상해서 B 스타일 목록으로 — 별 랭킹과 같은 모양). 정렬·조건·공개 범위(TOP 5)는 서버 그대로
   const prac = RK.kind==="prac", board = prac? RK.board : "acc";
   const perTxt = RK.per==="week"? "이번 주" : "이번 달";
   const title = perTxt+" "+(prac? (board==="qty"? "갓생러" : "혼자 연습") : "퇴근 미션");
@@ -1377,23 +1377,24 @@ function renderRank(){   // 랭킹 = 보상 순간(J): T●P 5 포스터. 정렬
   const sinceTxt = since? `${+since.slice(5,7)}/${+since.slice(8,10)}~` : perTxt;
   const boardSeg = prac? `<div class="seg rk-boards" role="tablist" aria-label="랭킹 종류">${[["acc","스나이퍼","첫 시도 정답률"],["qty","갓생러","푼 문제 수"]].map(([k,t,d])=>`<button data-rboard="${k}" aria-pressed="${k===board}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>` : "";
   const perSeg=`<div class="seg" role="group" aria-label="기간">${[["week","이번 주"],["month","이번 달"]].map(([k,t])=>`<button data-rper="${k}" aria-pressed="${k===RK.per}">${t}</button>`).join("")}</div>`;
-  const clsSeg= prac? "" : `<div class="seg" role="group" aria-label="반">${["전체", ...Object.keys(CONFIG.classes)].map(c=>`<button data-rcls="${esc(c)}" aria-pressed="${c===RK.cls}">${esc(c)}</button>`).join("")}</div>`;
+  const clsSeg = "";   // 반 탭 없음 — 반은 하나로 합침(2026-11-29 선생님). 랭킹은 항상 「전체」
+  if(!prac) RK.cls = "전체";
   let body, L=null;
-  if(RK.err==="none") body=`<div class="jmsg">랭킹은 곧 열려요!</div>`;
-  else if(RK.err) body=`<div class="jmsg">랭킹을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.<button class="linkbtn" id="rk-retry">다시 불러오기</button></div>`;
-  else if(!RK.data) body=`<div class="jmsg">불러오는 중…</div>`;
+  if(RK.err==="none") body=`<div class="rkb-msg">랭킹은 곧 열려요!</div>`;
+  else if(RK.err) body=`<div class="rkb-msg">랭킹을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.<button class="linkbtn" id="rk-retry">다시 불러오기</button></div>`;
+  else if(!RK.data) body=`<div class="rkb-msg">불러오는 중…</div>`;
   else {
     const key = prac? `prac|${RK.per}${board==="qty"?"|qty":""}` : `cls|${RK.cls}|${RK.per}`;
     const L0 = RK.data.lists[key], min=RK.data.min||{};
-    if(!L0 && board==="qty") body=`<div class="jmsg">갓생러 랭킹은 곧 열려요!</div>`;
+    if(!L0 && board==="qty") body=`<div class="rkb-msg">갓생러 랭킹은 곧 열려요!</div>`;
     else {
       L = {...(L0||{n:0,top:[]})}; L.top=(L.top||[]).filter(x=>okName(String(x.name).trim())).slice(0,5);
       const big = x => board==="qty"? `${x.q}<em>문제</em>` : `${x.acc}<em>%</em>`;
       const sub = x => board==="qty"? `정답률 ${x.acc}%` : (prac? `${x.q}문제` : `${x.c}회 · ${x.q}문제`);
-      const rows=[0,1,2,3,4].map(i=>{ const x=L.top[i];
-        if(!x) return `<div class="rr empty"><span class="n">${i+1}</span><div class="who"><b>도전자를 기다려요</b></div></div>`;
-        const mine=rkIsMe(x), first=i===0;
-        return `<div class="rr${first?" first":""}${mine?" me":""}"><span class="n">${i+1}</span><div class="ch">${rkAv(x, first?48:38, first)}</div><div class="who"><b>${esc(x.name)}${mine?" <i>나</i>":""}</b><small>${sub(x)}</small></div><span class="v">${big(x)}</span></div>`; }).join("");
+      const rows = L.top.length ? L.top.map((x,i)=>{
+        const mine=rkIsMe(x);
+        return `<div class="rr r${i+1}${mine?" me":""}"><span class="n">${i+1}</span><div class="ch">${rkAv(x, i===0?44:36, i===0)}</div><div class="who"><b>${esc(x.name)}${mine?" <i>나</i>":""}</b><small>${sub(x)}</small></div><span class="v">${big(x)}</span></div>`; }).join("")
+        : `<div class="rkb-empty">${myMg(64,"base","")}<b>아직 도전자가 없어요</b><span>첫 1위가 되어 보세요.</span></div>`;
       const cond = board==="qty"? "" : prac? `${min.prac||50}문제 이상` : `${RK.per==="week"? (min.clsWeek||1) : (min.clsMonth||3)}회 이상`;
       const mi = L.top.findIndex(rkIsMe), known = !!((S && S.name) || (me && me.nm) || entry.name);
       let myTxt = "";
@@ -1401,31 +1402,18 @@ function renderRank(){   // 랭킹 = 보상 순간(J): T●P 5 포스터. 정렬
       else if(mi>0){ const a=L.top[mi-1], b=L.top[mi];
         myTxt = board==="qty"? `${mi}위와 ${a.q-b.q}문제 차이.` : (a.acc===b.acc? `${mi}위와 정답률이 같아요.<br>푼 문제 수로 갈려요.` : `${mi}위와 정답률 ${Math.round((a.acc-b.acc)*10)/10}%p 차이.`); }
       else myTxt = `아직 TOP 5 밖이에요.${cond? `<br>${cond} 푼 사람이 올라요.` : ""}`;
-      const myrk = known? `<div class="myrk"><div class="ch">${myMg(42,"base","")}</div><div><small>내 순위</small><b>${mi>=0? (mi+1)+"위" : "—"}</b></div><p>${myTxt}</p></div>` : "";
+      const myrk = known? `<div class="myrk"><div class="ch">${myMg(40,"base","")}</div><div class="mk"><small>내 순위</small><b>${mi>=0? (mi+1)+"위" : "—"}</b></div><p>${myTxt}</p></div>` : "";
       body=`<div class="rk-list">${rows}</div>${myrk}
         <div class="rk-meta">${cond?`<span>${cond} 푼 사람</span>`:""}<span>${fmtTime(new Date(RK.at)).slice(0,5)} 업데이트</span></div>`;
     }
   }
-  const x0 = L && L.top[0];
-  const och = x0? rkAv(x0, 134, true) : `<div class="inib">?</div>`;
   const backTxt = RK.back==="practice"? "연습하러 가기" : RK.back==="entry"? "오늘 퇴근 미션으로" : "돌아가기";
-  return `<div class="jw">
-    <div class="jtb"><button class="x" id="rk-back" aria-label="돌아가기"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2L4 6l4 4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button><span class="tab">${prac?"연습 랭킹":"랭킹"}</span><span class="pill">${esc(sinceTxt)}</span></div>
-    <div class="poster rk">
-      <svg viewBox="0 0 340 196" role="img" aria-label="${esc(title)} TOP 5">
-        <text class="han fill-w" x="22" y="34" font-size="22">${esc(title)}</text>
-        <rect class="fill-p" x="200" y="44" width="22" height="9" rx="4.5" transform="rotate(-20 211 48)"/>
-        ${J_AST(230,52,16,"l")}
-        <text class="an fill-w" x="27" y="168" font-size="112" textLength="44.3" lengthAdjust="spacingAndGlyphs">T</text>
-        <text class="an fill-w" x="183" y="168" font-size="112" textLength="52.9" lengthAdjust="spacingAndGlyphs">P</text>
-        <text class="an fill-l" x="249" y="168" font-size="112" textLength="55.3" lengthAdjust="spacingAndGlyphs">5</text>
-        <path class="st-k" d="M18 186C80 178 150 192 220 182S290 180 322 186" fill="none" stroke-width="6" stroke-linecap="round"/>
-        ${J_GEAR(306,40,-10,56,`<text class="han fill-k" text-anchor="middle" y="7" font-size="19">1위</text>`)}
-      </svg>
-      <div class="ch">${och}</div>
-    </div>
-    ${boardSeg}${perSeg}${clsSeg}${body}
-    <button class="jbtn lime" id="rk-back2">${backTxt}</button>
+  return `<div class="rkb">
+    <div class="rkb-bar"><button class="rkb-x" id="rk-back" aria-label="돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="rkb-t"><small>${prac?"연습 랭킹":"퇴근 미션 랭킹"}</small><h1>${esc(title)}</h1></div><span class="rkb-pill">${esc(sinceTxt)}</span></div>
+    <div class="rkb-ctl">${boardSeg}${perSeg}${clsSeg}</div>
+    ${body}
+    <button class="btn" id="rk-back2">${backTxt}</button>
   </div>`;
 }
 function bindRank(){
@@ -1749,7 +1737,7 @@ function render(){
   $("#nav-student").setAttribute("aria-pressed", view!=="teacher");
   $("#nav-teacher").setAttribute("aria-pressed", view==="teacher");
   const app=$("#app");
-  { const pane=app.closest(".qz"); if(pane) pane.classList.toggle("qz-j", (view==="ticket" && !!S) || view==="rank"); }   // 보상 순간(J): 판 전체를 인디고로
+  { const pane=app.closest(".qz"); if(pane) pane.classList.toggle("qz-j", view==="ticket" && !!S); }   // 보상 순간(J): 판 전체를 인디고로
   $("#nav-teacher").hidden = !(tUnlocked() || view==="teacher");
   $(".nav").hidden = $("#nav-teacher").hidden;
   if(view==="pin"){ app.innerHTML=renderPin(); bindPin(); }
