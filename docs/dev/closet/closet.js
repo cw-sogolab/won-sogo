@@ -1,6 +1,7 @@
 /* 꾸미기 — 시안 sian-final ⑥: 미리 보기 · 색/모자/안경/키링 · 전체·희귀·힙 · 잠긴 아이템은 자물쇠+조건(+진행도).
  *   HubCloset.mount(rootEl, { session, back() })   back: 뒤로 가기(허브가 홈으로 돌려 줌)
  *   가진 아이템을 누르면 바로 입고(HubMongle.pop) 서버에 저장(HubSession.setChar — 빠르게 여러 번 누르면 마지막 것만 한 번).
+ *   위쪽 「사용설명서」 버튼 → 사용법 시트(입히기 · 잠긴 아이템 · 등급 · 얻는 방법 · 별 · 캐릭터 끄기). 2026-11-29.
  *   잠긴 아이템은 입지 않고 조건만 알려 줌(서버도 「아직 얻지 못한 아이템이에요」로 막음). CSS 는 closet.css (.closet 아래). */
 (function () {
   'use strict';
@@ -82,8 +83,51 @@
     clearTimeout(tMood); tMood = setTimeout(function () { if (!root) return; expr = 'base'; drawPv(); }, 1300);
     save();
   }
+  /* ── 사용설명서 (꾸미기 위쪽 「사용설명서」 버튼) — 힙·희귀 목록은 서버가 준 조건(cond) 그대로 ── */
+  function guideList(grade) {
+    var KN = { body: '색', hat: '모자', glasses: '안경', charm: '키링' };
+    var list = KINDS.reduce(function (a, k) { return a.concat(itemsFor(k[0]).filter(function (x) { return x.grade === grade; })); }, []);
+    if (!list.length) return '';
+    return '<ul class="gd-items">' + list.map(function (x) {
+      return '<li><b>' + esc(x.name) + '</b><small>' + KN[x.kind] + '</small><span>' + (x.cond ? esc(x.cond) : '—') + '</span>' + (x.owned ? '<i class="gd-got">얻음</i>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function guideHtml() {
+    var star = !CH.local && typeof CH.star === 'number';
+    return '<div class="cl-gd" role="dialog" aria-modal="true" aria-labelledby="cl-gd-t"><div class="gd-scrim" data-gd-close></div>' +
+      '<div class="gd-sheet"><div class="gd-h"><h2 id="cl-gd-t">꾸미기 사용설명서</h2><button type="button" class="gd-x" data-gd-close aria-label="닫기">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>' +
+      '<div class="gd-body">' +
+        '<section><h3><span class="gd-n">1</span>입히기</h3><p>위에서 <b>색 · 모자 · 안경 · 키링</b> 칸을 고르고, 가진 아이템을 누르면 바로 입어요. 고른 것은 자동으로 저장돼요.</p></section>' +
+        '<section><h3><span class="gd-n">2</span>잠긴 아이템</h3><p>자물쇠가 있는 아이템은 아직 얻지 못한 거예요. 아래에 얻는 조건이 적혀 있고, 막대는 지금까지 채운 만큼이에요.</p></section>' +
+        '<section><h3><span class="gd-n">3</span>아이템 등급</h3><div class="gd-grades">' +
+          '<div><i class="gd-chip basic">기본</i><p>처음부터 가지고 있어요.</p></div>' +
+          '<div><i class="gd-chip hip">힙</i><p><b>성실하게</b> — 출석 · 숙제 기한 · 퇴근 미션을 꾸준히 하면 열려요.</p></div>' +
+          '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 테스트 점수로 열려요. 실전반은 모의고사 3등 안에 들어도 얻어요.</p></div></div></section>' +
+        '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><p class="gd-sub">힙</p>' + guideList('hip') + '<p class="gd-sub">희귀</p>' + guideList('rare') + '</section>' +
+        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p>지금까지 모은 별이에요. <b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>로 쌓여요.</p></section>' : '') +
+        '<section><h3><span class="gd-n">' + (star ? 6 : 5) + '</span>캐릭터 끄기</h3><p>설정의 「캐릭터 보기」를 끄면 랭킹 같은 다른 화면에서는 이름 첫 글자로 보여요. 꾸미기에서는 그대로 보이고, 모은 아이템도 남아요.</p></section>' +
+      '</div></div></div>';
+  }
+  var lastFocus = null;
+  function openGuide() {
+    if (root.querySelector('.cl-gd')) return;
+    lastFocus = document.activeElement;
+    root.insertAdjacentHTML('beforeend', guideHtml());
+    var x = root.querySelector('.gd-x'); if (x) x.focus();
+    document.addEventListener('keydown', onKey);
+  }
+  function closeGuide() {
+    var g = root && root.querySelector('.cl-gd'); if (!g) return;
+    g.remove(); document.removeEventListener('keydown', onKey);
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function onKey(e) { if (e.key === 'Escape') closeGuide(); }
   function onClick(e) {
+    if (e.target.closest && e.target.closest('[data-gd-close]')) { closeGuide(); return; }
     var t = e.target.closest && e.target.closest('button'); if (!t || !root.contains(t)) return;
+    if (t.dataset.guide !== undefined) { openGuide(); return; }
+    if (t.closest('.cl-gd')) return;
     if (t.dataset.back !== undefined) { if (O.back) O.back(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; drawCtl(); drawGrid(); return; }
     if (t.dataset.g !== undefined) { gf = t.dataset.g; drawCtl(); drawGrid(); return; }
@@ -94,6 +138,7 @@
     var show = CH.show !== false;
     root.innerHTML = '<div class="cl-in">' +
       '<div class="cl-bar"><button class="gearb ink" type="button" data-back aria-label="뒤로">' + ic('back') + '</button><h1 class="ttl">꾸미기</h1>' +
+        '<button type="button" class="cl-help" data-guide aria-haspopup="dialog"><span aria-hidden="true">?</span>사용설명서</button>' +
         (!CH.local && typeof CH.star === 'number' ? '<span class="coin" aria-label="별 ' + CH.star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + CH.star + '</span></span>' : '<span style="width:36px"></span>') + '</div>' +
       '<div class="cl-cols"><div class="cl-left"><div class="cl-pv card"><span class="hint' + (show ? '' : ' off') + '">' + (show ? '미리 보기' : '캐릭터 끔 · 여기서만 보여요') + '</span><div class="ped"></div><div class="ch"></div></div>' +
         (CH.local ? '<p class="cl-note">지금은 기본 아이템만 입을 수 있어요. 고른 것은 이 기기에 기억해요.</p>' : '') + '</div>' +
@@ -118,6 +163,7 @@
     gen++; clearTimeout(tSave); clearTimeout(tToast); clearTimeout(tMood);
     if (pending && st && O.session) { pending = false; O.session.setChar(Object.assign({}, st)); }   // 나가기 직전에 고른 것도 저장
     if (root) { root.removeEventListener('click', onClick); root.innerHTML = ''; root.classList.remove('closet', 'hub-ui'); }
+    document.removeEventListener('keydown', onKey);
     window.removeEventListener('hub:char', onChar); root = null;
   }
   window.HubCloset = { mount: mount, unmount: unmount };

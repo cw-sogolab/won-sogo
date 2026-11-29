@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HubCloset 테스트</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/ds.css"><link rel="stylesheet" href="../home/home.css"><link rel="stylesheet" href="closet.css">
+<style>body{margin:0;background:var(--bg);font-family:var(--f)} #root{height:100vh}</style>
+</head>
+<body>
+<!-- 가짜 데이터로 꾸미기 화면 보기: ?theme=dark · ?guide (사용설명서 바로 열기) -->
+<div id="root"></div>
+<script src="../assets/mongle.js"></script><script src="../home/icons.js"></script>
+<script>
+var Q = new URLSearchParams(location.search);
+if (Q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+var COND = { mint: '3일 연속 출석', sky: '7일 연속 출석', beanie: '퇴근 미션 10회', headphone: '퇴근 미션 30회', hood: '숙제 기한 내 10번', bucket: '숙제 기한 내 30번', sun: '퇴근 미션 첫 도전 통과 5번', square: '퇴근 미션 첫 도전 통과 20번', heart: 'QnA 첫 질문', bolt: '연습 100문제', chain: '출석 30일',
+  butter: '소테스트 만점 · 또는 모의고사 3등 안', crown: '월말테스트 95% 이상 · 또는 모의고사 3등 안', star: '월말테스트 80% 이상 · 또는 모의고사 3등 안', fuji: '지난달보다 월말 +10점 · 또는 모의고사 3등 안', sakura: '소테스트 만점 5번 · 또는 모의고사 3등 안 5번' };
+var items = HubMongle.items.map(function (x, i) { return { id: x.id, kind: x.kind, grade: x.grade, owned: x.grade === 'basic' || i % 3 === 0, cond: x.grade === 'basic' ? '' : (COND[x.id] || ''), progress: x.grade === 'basic' ? null : { now: 1, goal: 3 } }; });
+window.HubSession = { items: function () { return HubMongle.items; }, char: function () { return Promise.resolve({ ok: true, data: { state: { body: 'lavender', hat: 'cap' }, show: true, star: 34, items: items } }); }, setChar: function (s) { return Promise.resolve({ ok: true, data: { state: s } }); } };
+</script>
+<script src="closet.js"></script>
+<script>
+HubCloset.mount(document.getElementById('root'), { session: HubSession, back: function () { history.back(); } });
+if (Q.has('guide')) setTimeout(function () { var b = document.querySelector('[data-guide]'); if (b) b.click(); }, 300);
+</script>
+</body>
+</html>
