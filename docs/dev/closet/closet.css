@@ -111,3 +111,5 @@
   .closet .gd-items li{grid-template-columns:auto minmax(0,1fr) auto}
   .closet .gd-items small{display:none}
 }
+.closet .gd-soon li{grid-template-columns:auto minmax(0,1fr) auto}
+.closet .gd-tag{font-style:normal;font-size:11.5px;font-weight:800;color:var(--ing-t);background:var(--ing-b);border-radius:8px;padding:2px 7px;white-space:nowrap}

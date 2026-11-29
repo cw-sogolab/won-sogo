@@ -105,7 +105,11 @@
           '<div><i class="gd-chip hip">힙</i><p><b>성실하게</b> — 출석 · 숙제 기한 · 퇴근 미션을 꾸준히 하면 열려요.</p></div>' +
           '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 테스트 점수로 열려요. 실전반은 모의고사 3등 안에 들어도 얻어요.</p></div></div></section>' +
         '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><p class="gd-sub">힙</p>' + guideList('hip') + '<p class="gd-sub">희귀</p>' + guideList('rare') + '</section>' +
-        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p>지금까지 모은 별이에요. <b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>로 쌓여요.</p></section>' : '') +
+        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p>지금까지 모은 별이에요. <b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>로 쌓여요.</p>' +
+          '<p class="gd-sub">별로 할 수 있는 것</p><ul class="gd-items gd-soon">' +
+            '<li><b>별 상점</b><span>모은 별로 일부 아이템이나 몸 색을 사요. 조건으로 얻는 아이템과는 따로예요.</span><i class="gd-tag">준비 중</i></li>' +
+            '<li><b>별 랭킹</b><span>우리 반에서 이번 달 별을 많이 모은 순서를 봐요.</span><i class="gd-tag">준비 중</i></li>' +
+          '</ul></section>' : '') +
         '<section><h3><span class="gd-n">' + (star ? 6 : 5) + '</span>캐릭터 끄기</h3><p>설정의 「캐릭터 보기」를 끄면 랭킹 같은 다른 화면에서는 이름 첫 글자로 보여요. 꾸미기에서는 그대로 보이고, 모은 아이템도 남아요.</p></section>' +
       '</div></div></div>';
   }
