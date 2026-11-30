@@ -227,6 +227,7 @@ t('숙제 등록·사진 제출·마무리·확인', () => {
   assert.ok(!H('hwFinish', { code: c, hw: hw.id, count: 40 }).ok, '사진 없이 마무리 불가');
   assert.ok(H('hwPhoto', { code: c, hw: hw.id, order: 1, mime: 'image/jpeg', b64: '/9j/AAAA' }).ok);
   const p2 = H('hwPhoto', { code: c, hw: hw.id, order: 2, mime: 'image/jpeg', b64: '/9j/AAAA' }); assert.ok(p2.ok); assert.strictEqual(p2.data.check, null, '사진 확인 기능 없음');
+  const noCnt = H('hwFinish', { code: c, hw: hw.id, count: '' }); assert.ok(!noCnt.ok && /맞은 개수/.test(noCnt.error), '맞은 개수 없이 마무리 불가(사진·개수 둘 다 필수)');
   const fin = H('hwFinish', { code: c, hw: hw.id, count: 40 }); assert.ok(fin.ok, fin.error);
   const mine = fin.data.classes.filter(x => x.code === 'GN-HM')[0].hw[0]; assert.ok(mine.done); assert.strictEqual(mine.photos, 2);
   assert.ok(H('setChecked', { token, hw: hw.id, code: c, checked: true }).ok);
