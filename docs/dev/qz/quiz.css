@@ -351,7 +351,7 @@
 .qz .setgroup{display:flex;flex-direction:column;gap:6px}
 .qz .setgroup h3{font-size:13px;font-weight:800;display:flex;align-items:center;gap:8px}
 .qz .setgroup h3::before{content:"";width:8px;height:8px;border-radius:3px;background:var(--c)}
-.qz .setopt{display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px 12px;cursor:pointer;background:var(--soft);box-shadow:inset 0 0 0 2px transparent}
+.qz .setopt{margin:0;display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px 12px;cursor:pointer;background:var(--soft);box-shadow:inset 0 0 0 2px transparent}
 .qz .setopt input{accent-color:var(--pt)}
 .qz .setopt .nm{font-weight:700;font-size:14px}
 .qz .setopt .ct{margin-left:auto;font:800 12px var(--fn);color:var(--sub)}
