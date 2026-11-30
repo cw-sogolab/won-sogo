@@ -19,7 +19,7 @@
   /* 아이템 목록 (DESIGN.md 2번 표와 같음) — 몽글이 파일(HubMongle.items)이 아직 없을 때 쓰는 대체 */
   var ITEMS = [
     ['body', 'lavender', '라벤더', 'basic'], ['body', 'peach', '피치', 'basic'], ['body', 'mint', '민트', 'hip'], ['body', 'sky', '스카이', 'hip'], ['body', 'butter', '버터', 'rare'],
-    ['hat', 'none', '없음', 'basic'], ['hat', 'cap', '캡', 'basic'], ['hat', 'beanie', '비니', 'hip'], ['hat', 'headphone', '헤드폰', 'hip'], ['hat', 'hood', '후드', 'hip'], ['hat', 'bucket', '버킷햇', 'hip'], ['hat', 'crown', '왕관', 'rare'],
+    ['hat', 'none', '없음', 'basic'], ['hat', 'cap', '캡', 'basic'], ['hat', 'beanie', '비니', 'hip'], ['hat', 'headphone', '헤드폰', 'hip'], ['hat', 'hood', '후드', 'hip'], ['hat', 'bucket', '버킷햇', 'hip'], ['hat', 'crown', '왕관', 'rare'], ['hat', 'beretstar', '별 베레모', 'rare'],
     ['glasses', 'none', '없음', 'basic'], ['glasses', 'round', '동글 안경', 'basic'], ['glasses', 'sun', '선글라스', 'hip'], ['glasses', 'square', '네모 안경', 'hip'], ['glasses', 'star', '별 안경', 'rare'],
     ['charm', 'none', '없음', 'basic'], ['charm', 'star', '별 키링', 'basic'], ['charm', 'heart', '하트 키링', 'hip'], ['charm', 'bolt', '번개 키링', 'hip'], ['charm', 'chain', '체인 키링', 'hip'], ['charm', 'fuji', '후지산 키링', 'rare'], ['charm', 'sakura', '벚꽃 키링', 'rare']
   ].map(function (x) { return { kind: x[0], id: x[1], name: x[2], grade: x[3] }; });

@@ -72,18 +72,31 @@
   }
   /* 때에 맞춘 인사말 (2026-11-30) */
   function greet() { var h = new Date().getHours(); return h >= 5 && h < 11 ? '좋은 아침이에요' : h >= 11 && h < 18 ? '안녕하세요' : '좋은 저녁이에요'; }
+  /** 이번 주 할 일 (2026-11-30 선생님: 「오늘 할 일」 → 「이번 주 할 일」): 이번 주(월~일) 남은 수업 날의 퇴근 미션 + 이번 주 마감 숙제.
+   *  지난 주 이전에 마감이 지난 숙제는 넣지 않음(아래 「숙제」 칸의 「마감 지남」). 수업 요일은 반의 요일시간(예: 「화목 20:20」)에서 읽음 */
   function todoItems(view, done) {
-    var cls = (view && view.classes || []).filter(function (c) { return c.current; }), t = ymd(new Date()), out = [];
-    if (done || classToday(view)) out.push({ label: '퇴근 미션', sub: done ? '마침' : '수업 끝', done: done, go: 'quiz' });   // 수업 없는 날은 할 일에 안 넣음
+    var cls = (view && view.classes || []).filter(function (c) { return c.current; }), now = new Date(), t = ymd(now), out = [];
+    var DOW = '일월화수목금토', dw = now.getDay(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (dw + 6) % 7), days = [], i;
+    for (i = 0; i < 7; i++) days.push(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i));
+    var md = function (d) { return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW.charAt(d.getDay()) + ')'; };
+    var wk = {}; cls.forEach(function (c) { String(c.time || c.name || '').replace(/[^일월화수목금토]/g, '').split('').forEach(function (ch) { wk[DOW.indexOf(ch)] = 1; }); });
+    days.forEach(function (d) {
+      var k = ymd(d); if (k < t) return;
+      var on = k === t ? (done || classToday(view)) : !!wk[d.getDay()];
+      if (on) out.push({ label: '퇴근 미션', sub: k === t ? (done ? '마침' : '오늘 수업 끝') : md(d), done: k === t && !!done, go: 'quiz', at: k + ' 99' });
+    });
+    var w0 = ymd(days[0]), w6 = ymd(days[6]);
     cls.forEach(function (c) {
       (c.hw || []).forEach(function (h) {
         if (h.practice || h.done) return;
-        var d = String(h.due || '').slice(0, 10);
-        if (h.overdue || d === t) out.push({ label: '숙제 · ' + h.label, sub: h.overdue ? '마감 지남' : '오늘까지', done: false, late: !!h.overdue, go: 'grades' });
+        var d = String(h.due || '').slice(0, 10); if (!d || d < w0 || d > w6) return;
+        var dd = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+        out.push({ label: '숙제 · ' + h.label, sub: h.overdue ? '마감 지남' : d === t ? '오늘까지' : md(dd) + '까지', done: false, late: !!h.overdue, go: 'grades', at: d + ' ' + String(h.due || '').slice(11, 16) });
       });
     });
-    return out;
+    return out.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
   }
+
   function nextItem(ch) {
     if (!ch || !ch.items) return null;
     var best = null, names = {};
@@ -140,8 +153,8 @@
       (cls.length ? '<div class="hm-cls" aria-label="내 반">' + cls.map(function (c) { return '<span>' + esc(c.name || ((c.kind || '') + '반 ' + (c.time || ''))) + '</span>'; }).join('') + '</div>' : '') + '</div><div class="acts">' +
       (star !== null ? '<span class="coin" aria-label="별 ' + star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + star + '</span></span>' : '')  + '</div></div>';   // 설정은 위쪽 내 동그라미(허브)에서 — 겹치는 톱니는 뺌(2026-11-30)
 
-    var sayTxt = left ? '오늘 할 일 <b class="num">' + left + '</b>개 남음' : '오늘 할 일 끝';
-    var todoHtml = '<div class="todo"><small>오늘 할 일</small><div class="big"><span class="num">' + left + '</span><em>개 남음</em></div><ul>' +
+    var sayTxt = left ? '이번 주 할 일 <b class="num">' + left + '</b>개 남음' : '이번 주 할 일 끝';
+    var todoHtml = '<div class="todo"><small>이번 주 할 일</small><div class="big"><span class="num">' + left + '</span><em>개 남음</em></div><ul>' +
       todo.slice(0, 3).map(function (x) {
         return '<li class="' + (x.done ? 'done' : (x === todo.filter(function (y) { return !y.done; })[0] ? 'now' : '')) + (x.late ? ' late' : '') + '" data-go="' + x.go + '"><i class="dot ' + (x.done ? 'done' : 'yet') + '">' +
           (x.done ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') +

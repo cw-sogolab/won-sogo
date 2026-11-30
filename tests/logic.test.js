@@ -782,7 +782,7 @@ const DESIGN_ITEMS = (() => {   // docs/dev/DESIGN.md 2번 아이템 표 → [ki
 })();
 const pick = (items, kind, id) => items.find(x => x.kind === kind && x.id === id);
 t('아이템 목록이 DESIGN.md 표와 id·kind·grade·이름까지 같음, 캐릭터 표 열', () => {
-  assert.strictEqual(DESIGN_ITEMS.length, 62);
+  assert.strictEqual(DESIGN_ITEMS.length, 74);
   assert.deepStrictEqual(Logic.CHAR_ITEMS.map(x => [x.kind, x.id, x.grade, x.name]), DESIGN_ITEMS);
   assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'hip' || x.grade === 'rare').every(x => x.cond && x.stat && x.goal > 0), 'hip·rare 는 조건이 하나씩');
   assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'shop').every(x => x.price > 0), '상점은 값이 있음');
@@ -797,7 +797,7 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   const r = R('charGet', { tok }); assert.ok(r.ok, r.error);
   const d = r.data;
   assert.deepStrictEqual(d.state, { body: 'mint', hat: 'cap', glasses: 'round', charm: 'star', bg: 'none', hand: 'none' }); assert.strictEqual(d.show, true);
-  assert.strictEqual(d.items.length, 62);
+  assert.strictEqual(d.items.length, 74);
   const own = d.items.filter(x => x.owned && x.grade !== 'basic').map(x => x.kind + ':' + x.id);
   assert.deepStrictEqual(own, ['body:mint', 'body:sky', 'hat:beanie', 'glasses:sun', 'charm:heart', 'bg:desk']);   // 공부방 배경 = 출석 14일
   assert.ok(d.items.filter(x => x.grade === 'basic').every(x => x.owned && x.progress === null && x.cond === '처음부터'));
@@ -809,7 +809,7 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   assert.deepStrictEqual(pick(d.items, 'hat', 'hood').progress, { now: 2, goal: 10 }, '숙제 기한 내 2번(H1·H2)');
   assert.deepStrictEqual(pick(d.items, 'glasses', 'star').progress, { now: 0, goal: 1 }, '희귀는 성적 달성 횟수');
   assert.strictEqual(pick(d.items, 'glasses', 'star').cond, '월말테스트 반 3등 안 1번', '개념·단풀만 듣는 학생은 월말 조건으로 풀어 씀');
-  assert.strictEqual(d.star, 6 * 10 + 6 * 2, '별 = 얻은 아이템 6 × 10 + 첫 시도 20문제 6번 × 2');
+  assert.strictEqual(d.star, 6 * 10 + 6 * 2 + 6 * 1, '별 = 얻은 아이템 6 × 10 + 첫 시도 20개 6번 × 2 + 16개 6번 × 1');
   const b = R('charGet', { tok: tokOf('BD774119') }).data;   // 퇴근 미션 3번(만점 2번) + 늦게 낸 숙제 2개
   assert.deepStrictEqual(pick(b.items, 'hat', 'beanie').progress, { now: 3, goal: 10 }); assert.deepStrictEqual(pick(b.items, 'hat', 'hood').progress, { now: 0, goal: 10 }, '늦게 낸 숙제는 안 셈');
   assert.deepStrictEqual(b.state, { body: 'lavender', hat: 'cap', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' });
@@ -836,7 +836,7 @@ t('charGet: 희귀 = 성적 달성 횟수마다 하나씩 — 개념·단풀 월
   ex('F', 'DP-SS', '월말테스트', '현사 월말'); add('F', 38, [38, 35, 30]);        // 공동 1등 → 2번
   d = R('charGet', { tok }).data;
   assert.ok(pick(d.items, 'body', 'butter').owned && !pick(d.items, 'charm', 'fuji').owned);
-  assert.deepStrictEqual(Logic.CHAR_ITEMS.filter(x => x.grade === 'rare').map(x => x.goal).sort(), [1, 2, 3, 4, 5, 6, 7], '희귀 7개 = 1~7번');
+  assert.deepStrictEqual(Logic.CHAR_ITEMS.filter(x => x.grade === 'rare').map(x => x.goal).sort(), [1, 2, 3, 4, 5, 6, 7, 8], '희귀 8개 = 1~8번');
 });
 t('charSet: 얻은 것만 입기·없는 아이템 거절·빠진 칸 유지·끄기/켜기 저장·입고 있던 것은 그대로 둘 수 있음', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
@@ -881,7 +881,7 @@ t('CHAR_UNLOCK_ALL=Y: 모든 아이템 owned, 조건·진행·별은 규칙대�
 t('별 상점: 산 것만 가짐 · 남은 별 = 모은 별 − 쓴 별 · 모자라면 거절 · 두 번 못 삼 · 산 것은 입을 수 있음', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   const a = R('charGet', { tok }).data, shop = a.items.filter(x => x.grade === 'shop');
-  assert.strictEqual(shop.length, 31); assert.ok(shop.every(x => !x.owned && x.price > 0 && /별 \d+개/.test(x.cond)));
+  assert.strictEqual(shop.length, 42); assert.ok(shop.every(x => !x.owned && x.price > 0 && /별 \d+개/.test(x.cond)));
   assert.strictEqual(a.star, a.starTotal, '아직 쓴 별 없음');
   assert.ok(!R('charSet', { tok, body: 'coral' }).ok, '안 산 상점 아이템은 못 입음');
   const need = 200 - a.star;   // 퇴근 미션 첫 도전 통과(2개씩)로 별을 채움
@@ -970,12 +970,12 @@ t('보안 점검(2026-11-30): 같은 날 같은 범위는 첫 기록만 별 · �
   T['퀴즈기록'].push(row('2026-10-18 18:05', '20/20')); T['퀴즈기록'].push(row('2026-10-18 18:09', '30/30'));
   assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '같은 날 같은 범위를 또 풀어도 그대로');
   T['퀴즈기록'].push(row('2026-10-19 18:00', '13/20')); T['퀴즈기록'].push(row('2026-10-19 18:10', '20/20'));
-  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '그날 첫 기록이 20개 미만이면 다시 풀어 맞혀도 별 없음');
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 3, '그날 첫 기록(13개 = 1)만 — 다시 풀어 20개 맞혀도 그대로');
   const row2 = (t, set, f) => Object.assign(row(t, f), { '범위': set });
   T['퀴즈기록'].push(row2('2026-10-17 18:00', '30문제 세트', '30/30'));
-  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 5, '30문제 = 별 3');
-  T['퀴즈기록'].push(row2('2026-10-16 18:00', '30문제 세트', '25/30')); T['퀴즈기록'].push(row2('2026-10-15 18:00', '20문제 세트', '19/20')); T['퀴즈기록'].push(row2('2026-10-14 18:00', '10문제 세트', '10/10'));
-  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 7, '25개 = 별 2 · 19개 = 0 · 10문제 다 맞혀도 0');
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 6, '30문제 = 별 3');
+  T['퀴즈기록'].push(row2('2026-10-16 18:00', '30문제 세트', '25/30')); T['퀴즈기록'].push(row2('2026-10-15 18:00', '20문제 세트', '19/20')); T['퀴즈기록'].push(row2('2026-10-14 18:00', '10문제 세트', '10/10')); T['퀴즈기록'].push(row2('2026-10-13 18:00', '15문제 세트', '9/15'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 10, '25개 = 2 · 19개 = 1 · 10개 = 1 · 9개 = 0');
   const a = R('login', { code: 'KM482919', dev: 'dp' }).data.tok;
   assert.strictEqual(R('login', { code: 'KM482919', dev: 'dp', auto: 1, poll: 1, tok: a }).data.tok, a, '자동 갱신은 같은 열쇠');
   assert.notStrictEqual(R('login', { code: 'KM482919', dev: 'dp', auto: 1, poll: 1, tok: 'no-such' }).data.tok, 'no-such', '모르는 열쇠면 새로 발급');

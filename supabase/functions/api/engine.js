@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '40ba826554';
+  var VERSION = '11d8409eed';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1597,7 +1597,8 @@ var Logic = (function () {
     ['hat', 'headphone', '헤드폰', 'hip', '퇴근 미션 30회 참가', 'quizN', 30],
     ['hat', 'hood', '후드', 'hip', '숙제 기한 내 10번', 'hwOnTime', 10],
     ['hat', 'bucket', '버킷햇', 'hip', '숙제 기한 내 30번', 'hwOnTime', 30],
-    ['hat', 'crown', '왕관', 'rare', '성적 달성 7번', 'rareWin', 7],
+    ['hat', 'crown', '왕관', 'rare', '성적 달성 8번', 'rareWin', 8],
+    ['hat', 'beretstar', '별 베레모', 'rare', '성적 달성 3번', 'rareWin', 3],   // 2026-11-30 선생님 추가 — 희귀 순서: 별 안경1·버터2·별 베레모3·후지산4·벚꽃5·트로피6·벚꽃길7·왕관8
     ['glasses', 'none', '없음', 'basic'], ['glasses', 'round', '동글 안경', 'basic'],
     ['glasses', 'sun', '선글라스', 'hip', '퇴근 미션 첫 도전 통과 5번', 'passN', 5],
     ['glasses', 'square', '네모 안경', 'hip', '퇴근 미션 첫 도전 통과 20번', 'passN', 20],
@@ -1606,24 +1607,26 @@ var Logic = (function () {
     ['charm', 'heart', '하트', 'hip', 'QnA 첫 질문', 'qna', 1],
     ['charm', 'bolt', '번개', 'hip', '퇴근 미션 연습 100문제', 'pracQ', 100],
     ['charm', 'chain', '체인', 'hip', '출석 30일', 'days', 30],
-    ['charm', 'fuji', '후지산', 'rare', '성적 달성 3번', 'rareWin', 3],
-    ['charm', 'sakura', '벚꽃', 'rare', '성적 달성 4번', 'rareWin', 4],
+    ['charm', 'fuji', '후지산', 'rare', '성적 달성 4번', 'rareWin', 4],
+    ['charm', 'sakura', '벚꽃', 'rare', '성적 달성 5번', 'rareWin', 5],
     // 별 상점 (2026-11-29 — 조건 아이템과 따로, 별로 삼. 값은 가안): [kind, id, 이름, 'shop', 별]
     //   단색 몸 색 40 · 그라데이션 몸 색 120~150(별로만 살 수 있음) · 동물 귀·리본 등 머리 장식 · 간식 키링
     ['body', 'coral', '코랄', 'shop', 40], ['body', 'mocha', '모카', 'shop', 40], ['body', 'night', '나이트', 'shop', 40], ['body', 'cream', '크림', 'shop', 40],
     ['body', 'cherry', '체리', 'shop', 40], ['body', 'matcha', '말차', 'shop', 40], ['body', 'gray', '그레이', 'shop', 40],
     ['body', 'sunset', '선셋', 'shop', 120], ['body', 'cotton', '솜사탕', 'shop', 120], ['body', 'soda', '레몬소다', 'shop', 120], ['body', 'aurora', '오로라', 'shop', 150],
     ['hat', 'beret', '베레모', 'shop', 40], ['hat', 'ribbon', '리본', 'shop', 50], ['hat', 'bearear', '곰 귀', 'shop', 60], ['hat', 'catear', '고양이 귀', 'shop', 60], ['hat', 'bunnyear', '토끼 귀', 'shop', 60],
-    ['glasses', 'heart', '하트 안경', 'shop', 50],
+    ['glasses', 'heart', '하트 안경', 'shop', 50], ['glasses', 'monocle', '모노클', 'shop', 60], ['glasses', 'goggle', '스키 고글', 'shop', 60], ['glasses', 'threed', '3D 안경', 'shop', 40], ['glasses', 'cateye', '캣아이 안경', 'shop', 50],
     ['charm', 'clover', '네잎클로버', 'shop', 30], ['charm', 'onigiri', '주먹밥', 'shop', 30], ['charm', 'strawberry', '딸기', 'shop', 30], ['charm', 'taiyaki', '붕어빵', 'shop', 40],
     // 배경(bg)·소지품(hand) — 2026-11-30 추가. 조건·값은 가안
     ['bg', 'none', '없음', 'basic'],
     ['bg', 'desk', '공부방', 'hip', '출석 14일', 'days', 14],
-    ['bg', 'sakura', '벚꽃길', 'rare', '성적 달성 6번', 'rareWin', 6],
+    ['bg', 'sakura', '벚꽃길', 'rare', '성적 달성 7번', 'rareWin', 7],
     ['bg', 'sky', '푸른 하늘', 'shop', 40], ['bg', 'night', '밤하늘', 'shop', 60], ['bg', 'beach', '바닷가', 'shop', 60], ['bg', 'torii', '도리이', 'shop', 80], ['bg', 'tokyo', '도쿄 야경', 'shop', 100],
+    ['bg', 'bamboo', '대나무숲', 'shop', 80], ['bg', 'goldengate', '금문교', 'shop', 100], ['bg', 'eiffel', '에펠탑', 'shop', 100], ['bg', 'greenwich', '그리니치 천문대', 'shop', 80],
+    ['bg', 'liberty', '자유의 여신상', 'shop', 100], ['bg', 'akamon', '아카몬', 'shop', 80], ['bg', 'ranch', '홋카이도 목장', 'shop', 80],
     ['hand', 'none', '없음', 'basic'], ['hand', 'pencil', '연필', 'basic'],
     ['hand', 'book', '책', 'hip', '숙제 기한 내 20번', 'hwOnTime', 20],
-    ['hand', 'trophy', '트로피', 'rare', '성적 달성 5번', 'rareWin', 5],
+    ['hand', 'trophy', '트로피', 'rare', '성적 달성 6번', 'rareWin', 6],
     ['hand', 'balloon', '풍선', 'shop', 30], ['hand', 'icecream', '아이스크림', 'shop', 30], ['hand', 'bubbletea', '버블티', 'shop', 40], ['hand', 'passport', '여권', 'shop', 50], ['hand', 'lightstick', '응원봉', 'shop', 50]
   ].map(function (a) {
     if (a[3] === 'shop') return { kind: a[0], id: a[1], name: a[2], grade: 'shop', cond: '상점 · 별 ' + a[4] + '개', price: a[4], stat: '', goal: 0, alt: null };
@@ -1724,8 +1727,8 @@ var Logic = (function () {
     return o;
   }
   /** 모은 별(쓴 것 빼기 전) */
-  /** 퇴근 미션 한 번의 별 (2026-11-30 선생님): 첫 시도에 맞힌 문제가 20개부터 10개마다 1개 — 20~29개 = 2, 30~39개 = 3 … (20개 미만은 0). 같은 날 같은 범위는 첫 기록만 */
-  function quizStar(first) { return first >= 20 ? Math.floor(first / 10) : 0; }
+  /** 퇴근 미션 한 번의 별 (2026-11-30 선생님): 첫 시도에 맞힌 문제 10개마다 1개 — 10~19개 = 1, 20~29개 = 2, 30~39개 = 3 … (10개 미만은 0). 같은 날 같은 범위는 첫 기록만 */
+  function quizStar(first) { return first >= 10 ? Math.floor(first / 10) : 0; }
   function starOf(env, stu, st, cut) { return charItemsFor(env, stu, st).earned * 10 + st.passStar + fullMonths(env, stu, cut) * CHAR_FULL_STAR; }
   function monthFirst(env) { return C.dateOf(env.now()).slice(0, 8) + '01'; }
   function charRow(env, code) {

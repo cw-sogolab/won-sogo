@@ -31,7 +31,7 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 | body | butter | 버터 | rare |
 | hat | none · cap | 없음 · 캡 | basic |
 | hat | beanie · headphone · hood · bucket | 비니 · 헤드폰 · 후드 · 버킷햇 | hip |
-| hat | crown | 왕관 | rare |
+| hat | crown · beretstar | 왕관 · 별 베레모 | rare |
 | glasses | none · round | 없음 · 동글 안경 | basic |
 | glasses | sun · square | 선글라스 · 네모 안경 | hip |
 | glasses | star | 별 안경 | rare |
@@ -41,12 +41,12 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 | body | coral · mocha · night · cream · cherry · matcha · gray | 코랄 · 모카 · 나이트 · 크림 · 체리 · 말차 · 그레이 | shop |
 | body | sunset · cotton · soda · aurora | 선셋 · 솜사탕 · 레몬소다 · 오로라 | shop |
 | hat | beret · ribbon · bearear · catear · bunnyear | 베레모 · 리본 · 곰 귀 · 고양이 귀 · 토끼 귀 | shop |
-| glasses | heart | 하트 안경 | shop |
+| glasses | heart · monocle · goggle · threed · cateye | 하트 안경 · 모노클 · 스키 고글 · 3D 안경 · 캣아이 안경 | shop |
 | charm | clover · onigiri · strawberry · taiyaki | 네잎클로버 · 주먹밥 · 딸기 · 붕어빵 | shop |
 | bg | none | 없음 | basic |
 | bg | desk | 공부방 | hip |
 | bg | sakura | 벚꽃길 | rare |
-| bg | sky · night · beach · torii · tokyo | 푸른 하늘 · 밤하늘 · 바닷가 · 도리이 · 도쿄 야경 | shop |
+| bg | sky · night · beach · torii · tokyo · bamboo · goldengate · eiffel · greenwich · liberty · akamon · ranch | 푸른 하늘 · 밤하늘 · 바닷가 · 도리이 · 도쿄 야경 · 대나무숲 · 금문교 · 에펠탑 · 그리니치 천문대 · 자유의 여신상 · 아카몬 · 홋카이도 목장 | shop |
 | hand | none · pencil | 없음 · 연필 | basic |
 | hand | book | 책 | hip |
 | hand | trophy | 트로피 | rare |

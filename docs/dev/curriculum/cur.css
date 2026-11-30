@@ -257,6 +257,12 @@
 .cur .cur-course-t b{font-size:19px;font-weight:800;letter-spacing:-.02em}
 .cur .cur-course-t span{font-size:13.5px;color:var(--body);font-weight:600}
 .cur .cur-course svg{width:22px;height:22px;flex:none;color:var(--sub)}
+/* 전체 커리큘럼 카드에 색 (2026-11-30 선생님): 개념·단풀·실전 세 색 띠 + 연한 그라데이션 */
+.cur .cur-course{position:relative;overflow:hidden;background:linear-gradient(120deg,var(--pt-l),var(--card) 62%)}
+.cur .cur-course::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(#5B5BFF 0 33%,#13A36E 33% 66%,#F0590E 66%)}
+.cur .cur-course-t small{color:var(--pt)}
+.cur .cur-course svg{color:var(--pt)}
+[data-theme="dark"] .cur .cur-course{background:linear-gradient(120deg,#2B2A5E,var(--card) 62%)}
 
 /* 결석 칸 · 출석 안내 (2026-11-30) */
 .cur .cur-nd.miss{color:var(--no-t);background:var(--no-ball);box-shadow:0 6px 0 var(--no-ball-s),0 14px 16px -6px rgba(76,62,160,.22)}

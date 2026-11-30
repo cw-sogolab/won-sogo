@@ -125,10 +125,10 @@
           '<div><i class="gd-chip shop">상점</i><p><b>별로 사기</b> — 모은 별로 사요. 그라데이션 색은 상점에서만 살 수 있어요.</p></div></div></section>' +
         '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><div class="gd-kinds">' + guideKinds() + '</div></section>' +
         (star ? '<section><h3><span class="gd-n">5</span>별</h3>' +
-          '<p class="gd-sub">이렇게 모아요</p><ul class="gd-earn">' + [[10, '조건을 채워<br><b>힙·희귀 아이템</b> 얻기'], ['2~', '<b>퇴근 미션</b> 첫 시도에<br>20문제 이상 맞히기'], [20, '한 달 수업<br><b>완강</b>']].map(function (w) {
+          '<p class="gd-sub">이렇게 모아요</p><ul class="gd-earn">' + [[10, '조건을 채워<br><b>힙·희귀 아이템</b> 얻기'], ['1~', '<b>퇴근 미션</b> 첫 시도에<br>10문제 맞힐 때마다'], [20, '한 달 수업<br><b>완강</b>']].map(function (w) {
             return '<li><span class="pl"><i class="ic">' + ic('coin') + '</i><b class="num">+' + w[0] + '</b></span><span>' + w[1] + '</span></li>';
           }).join('') + '</ul>' +
-          '<p class="gd-note">퇴근 미션 별 = 첫 시도에 맞힌 문제가 20개면 2개, 30개면 3개 (같은 날 같은 범위는 처음 한 번만)</p>' +
+          '<p class="gd-note">퇴근 미션 별 = 첫 시도에 맞힌 문제 10개마다 1개 (15개면 1개, 20개면 2개, 30개면 3개) (같은 날 같은 범위는 처음 한 번만)</p>' +
           '<p class="gd-note">완강 = 한 반의 한 달 수업 날마다 퇴근 미션을 낸 것</p>' +
           '<p class="gd-sub">이렇게 써요</p><div class="gd-use">' +
             '<div><h4>별 상점</h4><ul><li>「상점」 칸의 아이템을 별로 사요</li><li>색 · 그라데이션 색 · 동물 귀 · 리본 · 키링 · 배경 · 소지품</li><li>사면 바로 입혀지고, 별은 <b>돌려받지 않아요</b></li></ul></div>' +
@@ -165,7 +165,7 @@
       // 모자랄 때 (2026-11-30): 모은 만큼 막대 + 더 필요한 수 + 모으는 방법별 몇 번이면 되는지
       : '<div class="by-need"><div class="by-need-top"><span class="by-more"><b class="num">' + need + '</b>개 더 모으면 돼요</span><span class="by-cnt">' + coin + '<b class="num">' + left + '</b><em class="num">/ ' + x.price + '</em></span></div>' +
           '<div class="by-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + x.price + '" aria-valuenow="' + left + '" aria-label="모은 별"><i style="width:' + pct + '%"></i></div></div>' +
-        '<p class="by-how-t">한 가지 방법으로만 모은다면</p><ul class="by-how">' + [['quiz', 2, '퇴근 미션 20문제 첫 시도에 다 맞히기', '번'], ['item', 10, '힙·희귀 아이템 조건 달성', '개'], ['full', 20, '한 달 완강', '번']].map(function (w) {
+        '<p class="by-how-t">한 가지 방법으로만 모은다면</p><ul class="by-how">' + [['quiz', 2, '퇴근 미션 20문제를 첫 시도에 맞히기', '번'], ['item', 10, '힙·희귀 아이템 조건 달성', '개'], ['full', 20, '한 달 완강', '번']].map(function (w) {
           return '<li class="' + w[0] + '"><span class="pl">' + coin + '<b class="num">+' + w[1] + '</b></span><span class="tx">' + w[2] + '</span><span class="n"><b class="num">' + Math.ceil(need / w[1]) + '</b>' + w[3] + '</span></li>';
         }).join('') + '</ul><button type="button" class="by-go sub" data-gd-close>확인</button>';
     openSheet(sheet('별 상점', '<div class="by"><div class="by-pv">' + pv + '</div><p class="by-nm">' + esc(x.name) + '</p>' + money + '</div>', 'buy'));

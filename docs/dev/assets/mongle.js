@@ -44,15 +44,16 @@
     /* 별 상점(shop, 2026-11-29): 단색 7 + 그라데이션 4 */
     ['coral', 'body', 'shop', '코랄'], ['mocha', 'body', 'shop', '모카'], ['night', 'body', 'shop', '나이트'], ['cream', 'body', 'shop', '크림'], ['cherry', 'body', 'shop', '체리'], ['matcha', 'body', 'shop', '말차'], ['gray', 'body', 'shop', '그레이'],
     ['sunset', 'body', 'shop', '선셋'], ['cotton', 'body', 'shop', '솜사탕'], ['soda', 'body', 'shop', '레몬소다'], ['aurora', 'body', 'shop', '오로라'],
-    ['none', 'hat', 'basic', '없음'], ['cap', 'hat', 'basic', '캡'], ['beanie', 'hat', 'hip', '비니'], ['headphone', 'hat', 'hip', '헤드폰'], ['hood', 'hat', 'hip', '후드'], ['bucket', 'hat', 'hip', '버킷햇'], ['crown', 'hat', 'rare', '왕관'],
+    ['none', 'hat', 'basic', '없음'], ['cap', 'hat', 'basic', '캡'], ['beanie', 'hat', 'hip', '비니'], ['headphone', 'hat', 'hip', '헤드폰'], ['hood', 'hat', 'hip', '후드'], ['bucket', 'hat', 'hip', '버킷햇'], ['crown', 'hat', 'rare', '왕관'], ['beretstar', 'hat', 'rare', '별 베레모'],
     ['beret', 'hat', 'shop', '베레모'], ['ribbon', 'hat', 'shop', '리본'], ['bearear', 'hat', 'shop', '곰 귀'], ['catear', 'hat', 'shop', '고양이 귀'], ['bunnyear', 'hat', 'shop', '토끼 귀'],
     ['none', 'glasses', 'basic', '없음'], ['round', 'glasses', 'basic', '동글 안경'], ['sun', 'glasses', 'hip', '선글라스'], ['square', 'glasses', 'hip', '네모 안경'], ['star', 'glasses', 'rare', '별 안경'],
-    ['heart', 'glasses', 'shop', '하트 안경'],
+    ['heart', 'glasses', 'shop', '하트 안경'], ['monocle', 'glasses', 'shop', '모노클'], ['goggle', 'glasses', 'shop', '스키 고글'], ['threed', 'glasses', 'shop', '3D 안경'], ['cateye', 'glasses', 'shop', '캣아이 안경'],
     ['none', 'charm', 'basic', '없음'], ['star', 'charm', 'basic', '별 키링'], ['heart', 'charm', 'hip', '하트'], ['bolt', 'charm', 'hip', '번개'], ['chain', 'charm', 'hip', '체인'], ['fuji', 'charm', 'rare', '후지산'], ['sakura', 'charm', 'rare', '벚꽃'],
     ['clover', 'charm', 'shop', '네잎클로버'], ['onigiri', 'charm', 'shop', '주먹밥'], ['strawberry', 'charm', 'shop', '딸기'], ['taiyaki', 'charm', 'shop', '붕어빵'],
     /* 배경·소지품 (2026-11-30). id 는 종류 안에서만 고유(bg sakura·night·sky ≠ charm sakura · body night·sky) */
     ['none', 'bg', 'basic', '없음'], ['desk', 'bg', 'hip', '공부방'], ['sakura', 'bg', 'rare', '벚꽃길'],
     ['sky', 'bg', 'shop', '푸른 하늘'], ['night', 'bg', 'shop', '밤하늘'], ['beach', 'bg', 'shop', '바닷가'], ['torii', 'bg', 'shop', '도리이'], ['tokyo', 'bg', 'shop', '도쿄 야경'],
+    ['bamboo', 'bg', 'shop', '대나무숲'], ['goldengate', 'bg', 'shop', '금문교'], ['eiffel', 'bg', 'shop', '에펠탑'], ['greenwich', 'bg', 'shop', '그리니치 천문대'], ['liberty', 'bg', 'shop', '자유의 여신상'], ['akamon', 'bg', 'shop', '아카몬'], ['ranch', 'bg', 'shop', '홋카이도 목장'],
     ['none', 'hand', 'basic', '없음'], ['pencil', 'hand', 'basic', '연필'], ['book', 'hand', 'hip', '책'], ['trophy', 'hand', 'rare', '트로피'],
     ['balloon', 'hand', 'shop', '풍선'], ['icecream', 'hand', 'shop', '아이스크림'], ['bubbletea', 'hand', 'shop', '버블티'], ['passport', 'hand', 'shop', '여권'], ['lightstick', 'hand', 'shop', '응원봉']
   ].map(function (r) { return Object.freeze({ id: r[0], kind: r[1], grade: r[2], name: r[3] }); });
@@ -161,7 +162,8 @@
       clay('fInM', '#2B1F6B', 0.28, 3, 2.5, 4, 0.5) + clay('fInT', '#2B1F6B', 0.28, 1.2, 1, 1.5, 0.55) +
       blur('fBlur', 3, 30) + blur('fSoft', 1.8, 30) + blur('fRim', 4.5, 20) +
       /* 별 상점 아이템 색 (2026-11-29) */
-      lin('gBeret', '#FF7E8E', '#B9294A') + lin('gPinkD', '#FF8DB6', '#D23C76') +
+      lin('gBeret', '#FF7E8E', '#B9294A') + lin('gBeretN', '#6273D4', '#1E2768') +
+      lin('gGogFr', '#8FE0FF', '#2E8BD6') + lin('gGogStrap', '#6FD0FF', '#2A78C8') + stops('gGogLens', [[0, '#FFE48A', 0.92], [0.45, '#FF9A6E', 0.88], [1, '#B07CFF', 0.9]], 'x1="0" y1="0" x2="1" y2="1"') + lin('gCatEye', '#9A66E0', '#3E1F7A') + lin('gPinkD', '#FF8DB6', '#D23C76') +
       lin('gBear', '#DDAA7E', '#94592F') + lin('gBearD', '#B07A4C', '#6F4122') + lin('gEarIn', '#FFD0DE', '#F589AE') +
       lin('gCat', '#F2F0F7', '#A9A5BC') + lin('gCatD', '#A9A5BC', '#6E6A84') + lin('gBunny', '#FFFFFF', '#E3DDF1') +
       stops('gHeartLens', [[0, '#FFC2DA', 0.62], [1, '#FF6FA6', 0.5]]) + lin('gHeartFr', '#FF8FBA', '#D9306F') +
@@ -318,6 +320,17 @@
         '<path d="M60 44C80 36 104 34 124 35" stroke="#fff" stroke-opacity=".4" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
         hl(78, 50, 22, 8, -12, 0.62) + dot(62, 58, 2.6, 0.75) + '</g>';
     },
+    /* 별 베레모(희귀, 2026-11-30): 남색 펠트 + 금 테두리 + 금별 배지 */
+    beretstar: function (c) {
+      return ol('<path d="' + BERET + '"' + BERET_T + '/>') +
+        '<g' + BERET_T + '>' +
+        '<path d="M112 31Q111 21 118 17" stroke="#1F2766" stroke-width="' + sw(c, 5.5) + '" stroke-linecap="round" fill="none"/>' +
+        '<path d="' + BERET + '" fill="url(#@gBeretN)"' + fl(c, 'L') + '/>' +
+        '<path d="M44 80C70 90 150 91 178 80" stroke="url(#@gMetal)" stroke-width="' + sw(c, 3.6) + '" fill="none" stroke-linecap="round"/>' +
+        '<path d="M60 44C80 36 104 34 124 35" stroke="#fff" stroke-opacity=".32" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+        '<path d="' + starPath(150, 57, 13, 6) + '" fill="url(#@gMetal)" stroke="#A86A00" stroke-opacity=".6" stroke-width="1.4" stroke-linejoin="round"' + fl(c, 'S') + '/>' +
+        hl(78, 50, 22, 8, -12, 0.45) + dot(146, 52, 2, 0.9) + '</g>' + glint(c, 168, 38, 6);
+    },
     /* 리본: 머리 위 큰 나비 리본 */
     ribbon: function (c) {
       return '<g' + BOW_T + '>' +
@@ -358,6 +371,8 @@
         '<path d="M48 80C58 62 80 54 104 53" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>';
     }
   };
+  var GOG = 'M62 118H158Q170 118 170 130V142Q170 156 156 156H128Q118 156 114 148Q110 142 106 148Q102 156 92 156H64Q50 156 50 142V130Q50 118 62 118Z';
+  var CATL = 'M58 124Q56 114 50 110Q66 112 80 117Q100 120 104 132Q104 152 84 153Q62 153 58 136Z', MIRROR = ' transform="translate(220 0) scale(-1 1)"';
   var GLASSES = {
     round: function (c) {
       return '<circle cx="83" cy="136" r="22" fill="url(#@gLens)"/><circle cx="137" cy="136" r="22" fill="url(#@gLens)"/>' +
@@ -396,6 +411,37 @@
         '<g fill="none" stroke="url(#@gHeartFr)" stroke-width="' + sw(c, 3.2) + '" stroke-linejoin="round"' + fl(c, 'S') + '><path d="' + HEART_GL + '" transform="rotate(-6 83 137)"/><path d="' + HEART_GR + '" transform="rotate(6 137 137)"/></g>' +
         '<path d="M105 129Q110 125 115 129" stroke="url(#@gHeartFr)" stroke-width="' + sw(c, 3.2) + '" fill="none" stroke-linecap="round"/>' +
         '<path d="M66 128q2-7 8-9M120 128q2-7 8-9" stroke="#fff" stroke-width="2.8" stroke-linecap="round" fill="none" opacity=".85"/>' + dot(94, 148, 1.6, 0.7) + dot(148, 148, 1.6, 0.7);
+    },
+    /* ── 2026-11-30 추가 (별 상점) ── */
+    /* 모노클: 오른쪽 눈 금테 한 알 + 늘어진 금줄 */
+    monocle: function (c) {
+      return '<circle cx="137" cy="136" r="21" fill="url(#@gLens)"/>' +
+        '<circle cx="137" cy="136" r="22" fill="none" stroke="#A86A00" stroke-opacity=".7" stroke-width="' + sw(c, 6.5) + '"/>' +
+        '<circle cx="137" cy="136" r="22" fill="none" stroke="url(#@gMetal)" stroke-width="' + sw(c, 4.4) + '"' + fl(c, 'S') + '/>' +
+        '<path d="M157 146C167 160 169 176 161 192" stroke="url(#@gMetal)" stroke-width="' + sw(c, 2.4) + '" fill="none" stroke-linecap="round" stroke-dasharray="1.2 3.4"/>' +
+        '<path d="M124 127q3-7 10-9" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/>' + dot(150, 150, 1.8, 0.7) + glint(c, 158, 114, 5);
+    },
+    /* 스키 고글: 두 눈을 덮는 넓은 렌즈(노을빛 반사) + 하늘색 테 + 끈 */
+    goggle: function (c) {
+      return '<path d="M30 132H52M168 132H190" stroke="#2B6FB0" stroke-width="' + sw(c, 9) + '" stroke-linecap="round"/><path d="M30 132H52M168 132H190" stroke="url(#@gGogStrap)" stroke-width="' + sw(c, 6.4) + '" stroke-linecap="round"/>' +
+        ol('<path d="' + GOG + '"/>') + '<path d="' + GOG + '" fill="url(#@gGogLens)"/>' +
+        '<path d="' + GOG + '" fill="none" stroke="url(#@gGogFr)" stroke-width="' + sw(c, 5.5) + '" stroke-linejoin="round"' + fl(c, 'S') + '/>' +
+        '<path d="M66 126L84 148M80 124L94 142M126 126L144 148" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".55" fill="none"/>' + glint(c, 160, 114, 5);
+    },
+    /* 3D 안경: 흰 종이 테 + 빨강·파랑 렌즈 */
+    threed: function (c) {
+      return ol('<rect x="56" y="119" width="50" height="34" rx="5"/><rect x="114" y="119" width="50" height="34" rx="5"/>') +
+        '<rect x="56" y="119" width="50" height="34" rx="5" fill="#FF4D5E" fill-opacity=".74"/><rect x="114" y="119" width="50" height="34" rx="5" fill="#33C7F0" fill-opacity=".74"/>' +
+        '<g fill="none" stroke="#FDFBF6" stroke-width="' + sw(c, 6) + '" stroke-linejoin="round"' + fl(c, 'S') + '><rect x="56" y="119" width="50" height="34" rx="5"/><rect x="114" y="119" width="50" height="34" rx="5"/><path d="M106 130H114"/></g>' +
+        '<g fill="none" stroke="#C9C2B4" stroke-width="1.1"><rect x="52.5" y="115.5" width="57" height="41" rx="7"/><rect x="110.5" y="115.5" width="57" height="41" rx="7"/></g>' +
+        '<path d="M64 128l8 10M122 128l8 10" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6" fill="none"/>';
+    },
+    /* 캣아이 안경: 바깥 위로 치켜 올라간 보라 테 + 끝 반짝이 */
+    cateye: function (c) {
+      return '<path d="' + CATL + '" fill="url(#@gLens)"/><path d="' + CATL + '"' + MIRROR + ' fill="url(#@gLens)"/>' +
+        '<g fill="none" stroke="#2A1250" stroke-opacity=".45" stroke-width="' + sw(c, 7) + '" stroke-linejoin="round"><path d="' + CATL + '"/><path d="' + CATL + '"' + MIRROR + '/></g>' +
+        '<g fill="none" stroke="url(#@gCatEye)" stroke-width="' + sw(c, 4.8) + '" stroke-linejoin="round"' + fl(c, 'S') + '><path d="' + CATL + '"/><path d="' + CATL + '"' + MIRROR + '/><path d="M104 131Q110 126 116 131"/></g>' +
+        '<path d="M66 128q3-7 10-9M122 128q3-7 10-9" stroke="#fff" stroke-width="2.8" stroke-linecap="round" fill="none" opacity=".85"/>' + dot(52, 111, 2.4, 0.95) + dot(168, 111, 2.4, 0.95);
     }
   };
   var CHARM = {
@@ -481,7 +527,7 @@
       crown: '<rect x="57" y="70" width="106" height="18" rx="9"/>',
       headphone: '<rect x="10" y="100" width="28" height="52" rx="13"/><rect x="182" y="100" width="28" height="52" rx="13"/>',
       bucket: '<path d="' + BUCKET_BRIM + '"/>',
-      beret: '<path d="' + BERET + '"' + BERET_T + '/>',
+      beret: '<path d="' + BERET + '"' + BERET_T + '/>', beretstar: '<path d="' + BERET + '"' + BERET_T + '/>',
       ribbon: '<ellipse cx="110" cy="58" rx="12" ry="10"/>',
       bearear: '<path d="' + HBAND + '" fill="none" stroke-width="7"/>',
       catear: '<path d="' + HBAND + '" fill="none" stroke-width="7"/>',
@@ -492,7 +538,11 @@
       sun: '<rect x="57" y="120" width="50" height="34" rx="15"/><rect x="113" y="120" width="50" height="34" rx="15"/>',
       square: '<rect x="59" y="119" width="46" height="35" rx="9" fill="none" stroke-width="6"/><rect x="115" y="119" width="46" height="35" rx="9" fill="none" stroke-width="6"/>',
       star: '<path d="' + STAR_GL + '" transform="rotate(-8 83 136)" fill="none" stroke-width="6"/><path d="' + STAR_GR + '" transform="rotate(8 137 136)" fill="none" stroke-width="6"/>',
-      heart: '<path d="' + HEART_GL + '" transform="rotate(-6 83 137)" fill="none" stroke-width="5"/><path d="' + HEART_GR + '" transform="rotate(6 137 137)" fill="none" stroke-width="5"/>'
+      heart: '<path d="' + HEART_GL + '" transform="rotate(-6 83 137)" fill="none" stroke-width="5"/><path d="' + HEART_GR + '" transform="rotate(6 137 137)" fill="none" stroke-width="5"/>',
+      monocle: '<circle cx="137" cy="136" r="22" fill="none" stroke-width="6"/>',
+      goggle: '<path d="' + GOG + '"/>',
+      threed: '<rect x="56" y="119" width="50" height="34" rx="5"/><rect x="114" y="119" width="50" height="34" rx="5"/>',
+      cateye: '<path d="' + CATL + '" fill="none" stroke-width="5"/><path d="' + CATL + '"' + MIRROR + ' fill="none" stroke-width="5"/>'
     }
   };
   function cast(c, kind, k) {
@@ -693,6 +743,8 @@
   var PETAL = 'M0 -5C3.2 -4 4 1.5 0 5C-4 1.5 -3.2 -4 0 -5Z';
   var TOWER = 'M-1.6 -150H1.6L3 -128L6 -96H8.5V-88H7L13 -52H16.5V-42H15C17 -22 26 -8 35 0H23C18 -11 10 -19 0 -19C-10 -19 -18 -11 -23 0H-35C-26 -8 -17 -22 -15 -42H-16.5V-52H-13L-7 -88H-8.5V-96H-6L-3 -128Z';
   var DARKBG = { night: 1, tokyo: 1 };
+  /* 길: 가운데 아래 캐릭터 발밑에서 앞으로 넓어지는 흙·돌길 (y0 = 길 시작 높이) */
+  function path0(M, y0) { return 'M' + (M - 18) + ' ' + y0 + 'H' + (M + 18) + 'C' + (M + 34) + ' ' + (y0 + 20) + ' ' + (M + 76) + ' 226 ' + (M + 118) + ' 240H' + (M - 118) + 'C' + (M - 76) + ' 226 ' + (M - 34) + ' ' + (y0 + 20) + ' ' + (M - 18) + ' ' + y0 + 'Z'; }
 
   /* 각 함수는 [defs, 그림] 을 돌려줌 */
   var SCENE = {
@@ -864,6 +916,167 @@
         LN('M' + fx(w * 0.04) + ' 200h26M' + fx(w * 0.14) + ' 212h16M' + fx(w * 0.06) + ' 226h20M' + fx(w * 0.8) + ' 200h30M' + fx(w * 0.88) + ' 214h18M' + fx(w * 0.76) + ' 228h22', '#FFC98A', 1.6, 0.3) +
         E(M, 168, 128, 80, U('h2'))
       ];
+    },
+    /* ── 2026-11-30 추가 배경(별 상점): 가운데 아래(캐릭터 자리)는 비우고 상징물은 옆으로 ── */
+    /* 대나무숲: 연둣빛 하늘 + 양옆 굵은 대나무(마디·잎) + 뒤쪽 흐린 대나무 + 햇살 + 돌길 */
+    bamboo: function (w) {
+      var M = w / 2, k = w < 300 ? 0.74 : 1, i, far = '', n = Math.round(w / 26);
+      function stalk(x, wd, col) {
+        var o = R(x - wd / 2, -4, wd, 248, fx(wd / 2), col) + R(x - wd / 2 + wd * 0.2, -4, wd * 0.16, 248, 1, '#fff', ' opacity=".2"'), y;
+        for (y = 18 + (Math.abs(x) * 7) % 22; y < 236; y += 34) o += R(x - wd / 2 - 1.2, y, wd + 2.4, 3.4, 1.7, '#2F7D45', ' opacity=".5"') + R(x - wd / 2 - 1.2, y - 1.6, wd + 2.4, 1.6, 0.8, '#fff', ' opacity=".35"');
+        return o;
+      }
+      function leaves(x, y, sc, f) {
+        return '<g transform="translate(' + x + ' ' + y + ') scale(' + fx(sc * f) + ' ' + sc + ')" fill="' + U('lf') + '">' +
+          '<ellipse cx="16" cy="-3" rx="17" ry="3.6" transform="rotate(-16 16 -3)"/><ellipse cx="17" cy="6" rx="15" ry="3.2" transform="rotate(14 17 6)"/><ellipse cx="11" cy="-12" rx="13" ry="3" transform="rotate(-44 11 -12)"/><ellipse cx="6" cy="10" rx="11" ry="2.8" transform="rotate(40 6 10)"/></g>';
+      }
+      for (i = 0; i < n; i++) far += R(fx(w * (i + 0.5) / n - 3), -4, 6 + (i % 3) * 1.5, 248, 3, i % 2 ? '#B9E6A8' : '#A3DB97');
+      var L = stalk(12, 16, U('st')) + stalk(46, 12, U('s2')) + stalk(80, 9, U('st')) + leaves(46, 62, 1.1, 1) + leaves(80, 30, 0.9, 1) + leaves(12, 104, 1, 1) + leaves(80, 132, 0.8, 1) + leaves(46, 150, 0.9, -1),
+        Rt = stalk(-12, 16, U('st')) + stalk(-48, 12, U('s2')) + stalk(-84, 9, U('st')) + leaves(-48, 56, 1.1, -1) + leaves(-84, 96, 0.9, -1) + leaves(-12, 128, 1, -1) + leaves(-48, 158, 0.8, 1);
+      return [
+        lg('a', [[0, '#E2F5C4'], [0.6, '#F3FBE2'], [1, '#FFFBEA']]) + lg('st', [[0, '#7FD08A'], [0.5, '#4DB36A'], [1, '#2E8A4E']], 'x1="0" y1="0" x2="1" y2="0"') +
+        lg('s2', [[0, '#9ADF9E'], [1, '#4CAF68']], 'x1="0" y1="0" x2="1" y2="0"') + lg('lf', [[0, '#8FDB86'], [1, '#3E9E5A']]) + lg('g', [[0, '#C9E9A6'], [1, '#9CD487']]) + lg('p', [[0, '#F4EFE2'], [1, '#D9D0BE']]) +
+        fd('h', '#FFFDE8', 0.8) + '<filter id="$bl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>',
+        R(0, 0, w, 240, 0, U('a')) + '<g filter="' + U('bl') + '" opacity=".75">' + far + '</g>' +
+        Pa('M' + fx(M - 30) + ' 0L' + fx(M - 90) + ' 240H' + fx(M - 40) + 'Z', '#FFFDE0', ' opacity=".35"') + Pa('M' + fx(M + 20) + ' 0L' + fx(M + 70) + ' 240H' + fx(M + 120) + 'Z', '#FFFDE0', ' opacity=".25"') +
+        C(M, 40, 120, U('h')) + Pa('M0 184Q' + M + ' 174 ' + w + ' 184V240H0Z', U('g')) + Pa(path0(M, 178), U('p')) +
+        E(M - 40, 214, 7, 3, '#BDB4A2', ' opacity=".6"') + E(M + 46, 226, 8, 3.4, '#BDB4A2', ' opacity=".6"') +
+        sL(k, 0, L) + sR(w, k, 0, Rt)
+      ];
+    },
+    /* 금문교: 해 질 녘 하늘 + 바다 + 붉은 현수교(탑 둘·주케이블·현수선) + 낮은 안개 + 언덕 */
+    goldengate: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1, i, hs = '', t, x, y;
+      var tR = sq ? w - 46 : w - 78, tL = sq ? 30 : 66, top = sq ? 46 : 40, tLt = sq ? 92 : 84, dk = 140;
+      function tower(xc, tp, wd) {
+        var b = dk + 12, h = b - tp;
+        return R(xc - wd, tp, wd * 0.62, h, 2, U('br')) + R(xc + wd * 0.38, tp, wd * 0.62, h, 2, U('br')) +
+          R(xc - wd, tp + h * 0.08, wd * 2, wd * 0.5, 1.5, U('br')) + R(xc - wd, tp + h * 0.36, wd * 2, wd * 0.5, 1.5, U('br')) + R(xc - wd, tp + h * 0.62, wd * 2, wd * 0.45, 1.5, U('br')) +
+          R(xc - wd + 1.4, tp + 2, wd * 0.18, h - 4, 1, '#fff', ' opacity=".28"') + R(xc - wd - 1.5, tp - 3, wd * 0.62 + 3, 4, 1.5, '#A8301F') + R(xc + wd * 0.38 - 1.5, tp - 3, wd * 0.62 + 3, 4, 1.5, '#A8301F');
+      }
+      var cy = dk - 6, P1 = [(tL + tR) / 2, 2 * cy - (tLt + top) / 2];
+      for (i = 1; i < 16; i++) { t = i / 16; x = (1 - t) * (1 - t) * tL + 2 * (1 - t) * t * P1[0] + t * t * tR; y = (1 - t) * (1 - t) * tLt + 2 * (1 - t) * t * P1[1] + t * t * top; hs += 'M' + fx(x) + ' ' + fx(y) + 'V' + dk; }
+      var cab = 'M' + tL + ' ' + tLt + 'Q' + fx(P1[0]) + ' ' + fx(P1[1]) + ' ' + tR + ' ' + top,
+        side = 'M' + tR + ' ' + top + 'Q' + fx(tR + (w - tR) * 0.5) + ' ' + (dk - 30) + ' ' + (w + 6) + ' ' + (dk - 4) + 'M' + tL + ' ' + tLt + 'Q' + fx(tL * 0.5) + ' ' + (dk - 18) + ' -6 ' + (dk - 2);
+      return [
+        lg('a', [[0, '#7FB8F2'], [0.5, '#FFC9A8'], [1, '#FFE6C9']]) + lg('s', [[0, '#5AA2D6'], [1, '#9AD2EE']]) + lg('br', [[0, '#F0613D'], [1, '#B83322']], 'x1="0" y1="0" x2="1" y2="0"') +
+        lg('g', [[0, '#B9DE9C'], [1, '#86C77D']]) + lg('p', [[0, '#F7EFE0'], [1, '#E2D3BC']]) + CLOUD_G + fd('h', '#FFF3DC', 0.8) + fd('sg', '#FFE3A8', 0.9),
+        R(0, 0, w, 240, 0, U('a')) + sL(k, 0, C(40, 118, 60, U('sg')) + C(40, 118, 16, '#FFF2C8')) + E(M, 130, 160, 70, U('h'), ' opacity=".6"') +
+        Pa('M0 146Q' + fx(w * 0.18) + ' 124 ' + fx(w * 0.36) + ' 142T' + fx(w * 0.74) + ' 136T' + w + ' 144V152H0Z', '#9BB0C6', ' opacity=".75"') +
+        R(0, 148, w, 44, 0, U('s')) + LN('M' + fx(w * 0.1) + ' 166h16M' + fx(w * 0.3) + ' 176h12M' + fx(w * 0.7) + ' 170h18M' + fx(w * 0.88) + ' 180h12', '#fff', 1.6, 0.5) +
+        tower(tL, tLt, sq ? 5 : 6) + tower(tR, top, sq ? 7 : 9) +
+        LN(hs, '#E2553A', 0.9, 0.8) + LN(cab, '#C9422C', sq ? 2.2 : 2.8) + LN(side, '#C9422C', sq ? 2 : 2.6) +
+        R(-4, dk, w + 8, 6, 0, '#D64A31') + R(-4, dk + 6, w + 8, 4, 0, '#8E2A1C') + LN('M-4 ' + (dk + 1.4) + 'H' + (w + 4), '#fff', 1.2, 0.4) +
+        sL(k, 0, cloud(30, dk + 14, 0.55)) + sR(w, k, 0, cloud(-30, dk + 18, 0.5)) +
+        Pa('M0 192Q' + M + ' 172 ' + w + ' 192V240H0Z', U('g')) + Pa(path0(M, 184), U('p'))
+      ];
+    },
+    /* 에펠탑: 아침 하늘 + 오른쪽 철탑(격자) + 왼쪽 가로수 + 잔디·길 */
+    eiffel: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1;
+      var EF = 'M-36 0C-26 -28 -16 -58 -9 -96L-5 -146L-2 -172H2L5 -146L9 -96C16 -58 26 -28 36 0H24C17 -16 8 -24 0 -24C-8 -24 -17 -16 -24 0Z';
+      var tw = E(0, -70, 60, 96, U('tg')) + Pa(EF, U('tw')) +
+        '<g clip-path="' + U('tc') + '">' + LN('M-30 -6L22 -40M30 -6L-22 -40M-22 -40L12 -70M22 -40L-12 -70M-12 -70L7 -96M12 -70L-7 -96M-8 -100L4 -130M8 -100L-4 -130M-5 -134L2 -160M5 -134L-2 -160', '#4E3628', 1.1, 0.5) + R(-40, -180, 14, 180, 0, '#fff', ' opacity=".16"') + '</g>' +
+        R(-21, -64, 42, 5.5, 1.5, '#5A4031') + R(-12.5, -104, 25, 4.5, 1.5, '#5A4031') + R(-6, -150, 12, 4, 1.2, '#5A4031') + LN('M0 -172V-186', '#5A4031', 1.6) + C(0, -187, 1.6, '#FF7A6A');
+      var trees = puffs([[10, 168, 18], [40, 172, 16], [70, 176, 14], [100, 180, 11]], U('t2')) + puffs([[22, 160, 14], [54, 166, 12], [84, 172, 10]], U('t1'));
+      return [
+        lg('a', [[0, '#9CCEFF'], [0.55, '#FFE0EA'], [1, '#FFF4E4']]) + lg('tw', [[0, '#B48A6E'], [1, '#6E4C3B']], 'x1="0" y1="0" x2="1" y2="0"') + fd('tg', '#FFE9D6', 0.6) +
+        rg('t1', [[0, '#C9F0A8'], [1, '#62B866']]) + rg('t2', [[0, '#A9E39A'], [1, '#4A9E5E']]) + lg('g', [[0, '#C5E9A2'], [1, '#93D087']]) + lg('p', [[0, '#F6EEDD'], [1, '#E2D2B6']]) + CLOUD_G + fd('h', '#ffffff', 0.6) +
+        '<clipPath id="$tc"><path d="' + EF + '"/></clipPath>',
+        R(0, 0, w, 240, 0, U('a')) + C(30, 10, 130, U('h')) + sL(k, 0, cloud(70, 52, 0.7)) + sR(w, k, 0, cloud(-150, 40, 0.45)) +
+        Pa('M0 176Q' + fx(w * 0.3) + ' 160 ' + fx(w * 0.6) + ' 172T' + w + ' 168V200H0Z', '#D3ECC2') +
+        '<g transform="translate(' + (sq ? w - 44 : w - 86) + ' 190) scale(' + (sq ? 0.86 : 1) + ')">' + tw + '</g>' + sL(k, 190, trees) +
+        Pa('M0 188Q' + M + ' 178 ' + w + ' 188V240H0Z', U('g')) + Pa(path0(M, 182), U('p')) + E(M, 150, 130, 84, U('h'), ' opacity=".5"')
+      ];
+    },
+    /* 그리니치 천문대: 맑은 하늘 + 오른쪽 언덕 위 붉은 벽돌 천문대(돔·시보 공) + 바닥에 금빛 본초 자오선 */
+    greenwich: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1;
+      var obs = R(-46, -46, 92, 46, 3, U('bk')) + R(-46, -50, 92, 6, 2, '#F4EEE2') + R(-46, -4, 92, 4, 0, '#D9CDB8') +
+        R(-36, -38, 12, 20, 6, '#3E4D6E') + R(-6, -38, 12, 20, 6, '#3E4D6E') + R(24, -38, 12, 20, 6, '#3E4D6E') + R(-36, -38, 12, 6, 3, '#fff', ' opacity=".25"') +
+        R(-22, -76, 44, 28, 3, U('bk')) + R(-22, -80, 44, 5, 2, '#F4EEE2') + R(-8, -70, 16, 18, 8, '#3E4D6E') +
+        Pa('M-18 -80A18 18 0 0 1 18 -80Z', U('dm')) + LN('M-12 -84A14 14 0 0 1 4 -95', '#fff', 1.6, 0.5) + R(-1.2, -102, 2.4, 6, 1, '#7C8AA8') +
+        LN('M34 -50V-92', '#6B6F86', 2) + C(34, -96, 6, U('ball')) + C(32, -98, 1.8, '#fff', ' opacity=".7"');
+      var trees = puffs([[8, 150, 22], [40, 160, 16], [70, 168, 12]], U('t2')) + puffs([[22, 142, 15], [54, 154, 11]], U('t1'));
+      return [
+        lg('a', [[0, '#8EC8FF'], [1, '#E8F6FF']]) + CLOUD_G + lg('bk', [[0, '#D9735A'], [1, '#A9473A']]) + lg('dm', [[0, '#DDE8EF'], [1, '#8FA6B8']]) + rg('ball', [[0, '#FF9A8A'], [1, '#D43A2C']]) +
+        rg('t1', [[0, '#C9F0A8'], [1, '#62B866']]) + rg('t2', [[0, '#A9E39A'], [1, '#4A9E5E']]) + lg('hl', [[0, '#A8DE8E'], [1, '#6FBF6E']]) + lg('g', [[0, '#C1E8A0'], [1, '#8DCB80']]) + lg('p', [[0, '#F6F0E3'], [1, '#E0D5C2']]) + fd('h', '#ffffff', 0.6),
+        R(0, 0, w, 240, 0, U('a')) + C(26, 6, 120, U('h')) + sL(k, 0, cloud(60, 50, 0.7)) + sR(w, k, 0, cloud(-40, 30, 0.45)) +
+        Pa('M' + fx(w * 0.45) + ' 200C' + fx(w * 0.62) + ' 150 ' + fx(w * 0.78) + ' 128 ' + (w + 4) + ' 124V200Z', U('hl')) +
+        '<g transform="translate(' + (sq ? w - 50 : w - 92) + ' 138) scale(' + (sq ? 0.72 : 1) + ')">' + obs + '</g>' + sL(k, 186, trees) +
+        Pa('M0 188Q' + M + ' 176 ' + w + ' 190V240H0Z', U('g')) + Pa(path0(M, 182), U('p')) +
+        LN('M' + fx(M + 6) + ' 182L' + fx(M - 26) + ' 240', '#E9B23C', 3.2) + LN('M' + fx(M + 6) + ' 182L' + fx(M - 26) + ' 240', '#FFF3C4', 1.2, 0.8) +
+        E(M, 150, 130, 84, U('h'), ' opacity=".5"')
+      ];
+    },
+    /* 자유의 여신상: 항구 하늘 + 바다 + 오른쪽 섬 위 받침대·청록 여신상(횃불) + 왼쪽 먼 빌딩 + 갈매기 */
+    liberty: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1, i, sky = '';
+      var hs = [[0, 22], [10, 34], [18, 26], [28, 46], [38, 30], [48, 40], [58, 24], [68, 32], [78, 20]];
+      for (i = 0; i < hs.length; i++) sky += R(4 + hs[i][0], 150 - hs[i][1], 9, hs[i][1], 1, '#AFC3D9');
+      var st = Pa('M-30 0L-24 -34H24L30 0Z', U('pd')) + R(-26, -40, 52, 7, 2, '#E7DCC6') + R(-20, -66, 40, 27, 2, U('pd')) + R(-24, -70, 48, 5, 2, '#E7DCC6') +
+        Pa('M-14 -70L-11 -112C-11 -120 -6 -124 0 -124C6 -124 11 -120 11 -112L14 -70Z', U('cu')) + LN('M-6 -74L-4 -110M2 -74L3 -108', '#3E8A76', 1.2, 0.5) +
+        Pa('M-12 -98L-20 -104L-17 -82Z', U('cu')) + R(-24, -106, 9, 13, 1.5, '#5FA894') +
+        LN('M9 -114L16 -150', U('cu'), 6.5) + R(12.5, -156, 8, 6, 1.5, '#4E9883') + C(16.5, -162, 8, U('fg')) + Pa('M16.5 -172C11 -164 13 -158 16.5 -157C20 -158 22 -164 16.5 -172Z', U('fl')) +
+        C(0, -128, 7.5, U('cu')) + Pa('M-9 -132L-14 -142L-6 -135L-4 -146L0 -136L4 -146L6 -135L14 -142L9 -132Z', '#5FA894') + C(-2.5, -130, 1.6, '#fff', ' opacity=".5"');
+      function gull(x, y, g) { return LN('M' + fx(x - 6 * g) + ' ' + y + 'Q' + fx(x - 3 * g) + ' ' + fx(y - 4 * g) + ' ' + x + ' ' + y + 'Q' + fx(x + 3 * g) + ' ' + fx(y - 4 * g) + ' ' + fx(x + 6 * g) + ' ' + y, '#5E6B86', 1.6); }
+      return [
+        lg('a', [[0, '#7DBEF5'], [1, '#E6F4FF']]) + CLOUD_G + lg('s', [[0, '#4A97D0'], [1, '#88CBEB']]) + lg('pd', [[0, '#F1E7D2'], [1, '#C9B898']]) + lg('cu', [[0, '#9FE0CC'], [1, '#4E9C86']], 'x1="0" y1="0" x2="1" y2="0"') +
+        lg('fl', [[0, '#FFF3A0'], [1, '#FFB12E']]) + fd('fg', '#FFD66B', 0.7) + lg('g', [[0, '#BFE5A3'], [1, '#8BCB82']]) + lg('p', [[0, '#F6F0E3'], [1, '#E0D5C2']]) + fd('h', '#ffffff', 0.6),
+        R(0, 0, w, 240, 0, U('a')) + C(30, 6, 130, U('h')) + sR(w, k, 0, cloud(-140, 40, 0.5)) + sL(k, 0, cloud(80, 46, 0.6)) + sL(k, 150, sky) +
+        R(0, 148, w, 44, 0, U('s')) + LN('M' + fx(w * 0.12) + ' 164h16M' + fx(w * 0.36) + ' 176h12M' + fx(w * 0.62) + ' 168h14M' + fx(w * 0.86) + ' 182h12', '#fff', 1.6, 0.5) +
+        '<g transform="translate(' + (sq ? w - 46 : w - 84) + ' 176) scale(' + (sq ? 0.74 : 0.92) + ')">' + E(0, 2, 44, 8, '#7FB27A') + st + '</g>' +
+        gull(fx(w * 0.3), 60, 1) + gull(fx(w * 0.38), 74, 0.7) + gull(fx(w * 0.6), 52, 0.8) +
+        Pa('M0 194Q' + M + ' 182 ' + w + ' 194V240H0Z', U('g')) + Pa(path0(M, 188), U('p')) + E(M, 150, 130, 84, U('h'), ' opacity=".45"')
+      ];
+    },
+    /* 아카몬(도쿄대 붉은 문): 가을 하늘 + 왼쪽 주홍 문(검은 기와지붕) + 노란 은행나무 + 돌바닥 + 은행잎 */
+    akamon: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1, i, lv = '';
+      var gate = R(-62, -8, 124, 8, 2, '#BFB6A8') +
+        R(-58, -70, 34, 62, 2, U('rd')) + R(24, -70, 34, 62, 2, U('rd')) + R(-24, -70, 48, 62, 0, '#3A2B30') + R(-20, -64, 40, 56, 2, U('dr')) + LN('M0 -64V-8', '#6E2A20', 1.4, 0.6) +
+        R(-58, -76, 116, 8, 1.5, '#E25A3A') + R(-60, -70, 4, 62, 1, '#A8321F') + R(56, -70, 4, 62, 1, '#A8321F') +
+        R(-54, -60, 26, 3, 1, '#F2C14E', ' opacity=".8"') + R(28, -60, 26, 3, 1, '#F2C14E', ' opacity=".8"') +
+        Pa('M-74 -76Q-60 -80 -52 -96H52Q60 -80 74 -76Q60 -72 0 -72Q-60 -72 -74 -76Z', U('rf')) +
+        Pa('M-44 -96Q0 -104 44 -96L36 -106Q0 -112 -36 -106Z', U('rf')) + R(-38, -110, 76, 4, 2, '#2A2730') +
+        LN('M-66 -77Q0 -73 66 -77', '#fff', 1.2, 0.3) + LN('M-40 -99Q0 -105 40 -99', '#fff', 1, 0.25);
+      function gk(x, y, g) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + g + ')">' + LN('M0 0V-40', '#8A6A50', 6) + puffs([[0, -58, 26], [-20, -44, 18], [20, -46, 18], [0, -84, 18]], U('gk')) + puffs([[-6, -64, 14], [10, -78, 10]], U('g2')) + '</g>'; }
+      var P = [[0.3, 200, 20], [0.42, 222, -30], [0.6, 208, 50], [0.7, 228, -10], [0.2, 230, 70], [0.82, 214, 30], [0.5, 236, -50]];
+      for (i = 0; i < P.length; i++) lv += '<path d="M0 0C-4 -2 -6 -6 -5 -9L0 -4L5 -9C6 -6 4 -2 0 0Z" transform="translate(' + fx(w * P[i][0]) + ' ' + P[i][1] + ') rotate(' + P[i][2] + ') scale(1.2)" fill="#F5C33B" opacity=".9"/>';
+      return [
+        lg('a', [[0, '#A9D6FF'], [1, '#FFF4DE']]) + CLOUD_G + lg('rd', [[0, '#F56E48'], [1, '#C93D27']], 'x1="0" y1="0" x2="1" y2="0"') + lg('dr', [[0, '#D9563A'], [1, '#A8321F']]) + lg('rf', [[0, '#4A4652'], [1, '#22202A']]) +
+        rg('gk', [[0, '#FFF1A6'], [0.6, '#FFD54A'], [1, '#E8A51C']]) + rg('g2', [[0, '#FFF8CC'], [1, '#FFD96A']]) + lg('g', [[0, '#E6DCCB'], [1, '#C9BCA6']]) + lg('p', [[0, '#F4EEE3'], [1, '#DCD2C1']]) + fd('h', '#ffffff', 0.6),
+        R(0, 0, w, 240, 0, U('a')) + C(30, 6, 130, U('h')) + sR(w, k, 0, cloud(-70, 46, 0.6)) +
+        sR(w, k, 190, gk(-36, 190, 1) + gk(-90, 196, 0.72)) +
+        '<g transform="translate(' + (sq ? 54 : 84) + ' 190) scale(' + (sq ? 0.7 : 1) + ')">' + gate + '</g>' + sL(k, 190, gk(4, 196, 0.6)) +
+        R(0, 188, w, 52, 0, U('g')) + LN('M0 206H' + w + 'M0 224H' + w, '#B5A892', 1, 0.4) + Pa(path0(M, 188), U('p')) +
+        lv + E(M, 150, 130, 84, U('h'), ' opacity=".45"')
+      ];
+    },
+    /* 홋카이도 목장: 파란 하늘 + 눈 덮인 먼 산 + 초록 목초지 + 오른쪽 붉은 헛간·사일로 + 흰 울타리 + 젖소 */
+    ranch: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1;
+      var barn = Pa('M-34 0V-40L-22 -60H22L34 -40V0Z', U('rb')) + Pa('M-38 -38L-24 -62H24L38 -38L34 -40L22 -58H-22L-34 -40Z', '#F4F1EA') +
+        R(-14, -34, 28, 34, 1, '#7A2418') + LN('M-14 -34L14 0M14 -34L-14 0', '#F4F1EA', 2.2) + R(-14, -34, 28, 34, 1, 'none', ' stroke="#F4F1EA" stroke-width="2.2"') +
+        R(-6, -52, 12, 8, 1, '#F4F1EA') + R(-30, -30, 9, 9, 1, '#F4F1EA') + R(21, -30, 9, 9, 1, '#F4F1EA') +
+        R(38, -70, 18, 70, 9, U('si')) + Pa('M38 -61A9 9 0 0 1 56 -61Z', '#8C94A8') + LN('M40 -50H54M40 -36H54M40 -22H54', '#7F879A', 1, 0.5);
+      function fence(x0, x1, y) { var o = LN('M' + x0 + ' ' + (y - 10) + 'H' + x1 + 'M' + x0 + ' ' + (y - 4) + 'H' + x1, '#FFFFFF', 2.4), x; for (x = x0; x <= x1; x += 16) o += R(x - 1.6, y - 14, 3.2, 15, 1, '#FFFFFF') + R(x - 1.6, y - 14, 3.2, 3, 1, '#C9C3B8'); return o; }
+      function cow(x, y, g) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + g + ')">' + E(0, 0, 9, 5.2, '#FFFFFF', ' stroke="#3A3A44" stroke-width=".8"') + E(-3, -1, 3, 2.2, '#2E2E38') + E(4, 1.5, 2.4, 1.8, '#2E2E38') + E(9.6, -2.6, 3.4, 2.6, '#FFFFFF', ' stroke="#3A3A44" stroke-width=".8"') + R(-6, 3.5, 1.6, 4, 0.6, '#3A3A44') + R(4.5, 3.5, 1.6, 4, 0.6, '#3A3A44') + '</g>'; }
+      function snow(cx, cy, s) { return Pa('M' + fx(cx - s) + ' ' + fx(cy + s * 0.7) + 'L' + cx + ' ' + cy + 'L' + fx(cx + s) + ' ' + fx(cy + s * 0.7) + 'L' + fx(cx + s * 0.4) + ' ' + fx(cy + s * 0.5) + 'L' + fx(cx - s * 0.2) + ' ' + fx(cy + s * 0.9) + 'Z', '#FFFFFF'); }
+      return [
+        lg('a', [[0, '#5AA9F2'], [0.6, '#A8D8FF'], [1, '#E2F4FF']]) + CLOUD_G + lg('mt', [[0, '#9AA6D6'], [1, '#7884BE']]) + lg('f1', [[0, '#BDE89C'], [1, '#8CD078']]) + lg('f2', [[0, '#A6E08A'], [1, '#5DB866']]) +
+        lg('rb', [[0, '#E2553F'], [1, '#A8301F']], 'x1="0" y1="0" x2="1" y2="0"') + lg('si', [[0, '#D7DCE8'], [1, '#9AA3B8']], 'x1="0" y1="0" x2="1" y2="0"') + lg('p', [[0, '#F3ECDB'], [1, '#DCCFB6']]) + fd('h', '#ffffff', 0.6),
+        R(0, 0, w, 240, 0, U('a')) + C(26, 6, 130, U('h')) + sL(k, 0, cloud(70, 44, 0.8)) + sR(w, k, 0, cloud(-120, 30, 0.5)) +
+        Pa('M0 140L' + fx(w * 0.14) + ' 96L' + fx(w * 0.26) + ' 118L' + fx(w * 0.42) + ' 82L' + fx(w * 0.6) + ' 124L' + fx(w * 0.78) + ' 100L' + w + ' 132V150H0Z', U('mt')) +
+        snow(fx(w * 0.14), 96, 10) + snow(fx(w * 0.42), 82, 14) + snow(fx(w * 0.78), 100, 10) +
+        Pa('M0 150Q' + fx(w * 0.3) + ' 128 ' + fx(w * 0.6) + ' 146T' + w + ' 140V200H0Z', U('f1')) +
+        cow(fx(w * 0.3), 150, 0.9) + cow(fx(w * 0.38), 156, 0.75) +
+        '<g transform="translate(' + (sq ? w - 50 : w - 84) + ' 170) scale(' + (sq ? 0.72 : 1) + ')">' + barn + '</g>' +
+        Pa('M0 184Q' + M + ' 172 ' + w + ' 186V240H0Z', U('f2')) +
+        sL(k, 190, fence(6, 104, 190)) + sR(w, k, 190, fence(-104, -6, 192)) + Pa(path0(M, 182), U('p')) +
+        sL(k, 216, flower(24, 214) + flower(56, 224, '#FFF3A6')) + sR(w, k, 216, flower(-26, 216, '#FFF3A6') + flower(-60, 226)) +
+        E(M, 150, 130, 84, U('h'), ' opacity=".45"')
+      ];
     }
   };
   /* 그림 안 배경 판 바닥 그림자: 공용 gGround 는 사이트 다크 모드를 따라가므로 배경마다 고정색으로 따로 */
@@ -1024,8 +1237,9 @@
   /* 꾸미기 칸용 아이템 그림 (정사각) */
   var BOX = {
     hat: { cap: [40, 12, 148, 88], beanie: [34, 0, 152, 104], crown: [44, 12, 132, 82], headphone: [4, 30, 212, 128], hood: [16, 10, 188, 186], bucket: [14, 24, 192, 96],
-      beret: [26, 10, 172, 88], ribbon: [50, 20, 120, 72], bearear: [28, 30, 164, 84], catear: [28, 16, 164, 96], bunnyear: [28, 0, 164, 112] },
-    glasses: { round: [54, 108, 112, 58], sun: [52, 114, 116, 46], square: [52, 112, 116, 48], star: [48, 100, 124, 72], heart: [54, 112, 112, 50] },
+      beret: [26, 10, 172, 88], beretstar: [26, 10, 172, 88], ribbon: [50, 20, 120, 72], bearear: [28, 30, 164, 84], catear: [28, 16, 164, 96], bunnyear: [28, 0, 164, 112] },
+    glasses: { round: [54, 108, 112, 58], sun: [52, 114, 116, 46], square: [52, 112, 116, 48], star: [48, 100, 124, 72], heart: [54, 112, 112, 50],
+      monocle: [110, 108, 62, 88], goggle: [28, 112, 164, 48], threed: [50, 113, 120, 46], cateye: [46, 106, 128, 52] },
     charm: { star: [164, 152, 52, 62], heart: [164, 152, 52, 62], bolt: [164, 152, 52, 62], chain: [166, 152, 44, 80], fuji: [164, 152, 52, 66], sakura: [164, 152, 52, 66],
       clover: [164, 152, 52, 66], onigiri: [164, 152, 52, 66], strawberry: [164, 152, 52, 66], taiyaki: [164, 152, 54, 64] },
     /* 소지품: 손 기준 좌표(HAND), 아이콘 기울기(HANDP[2])를 준 뒤의 상자 */

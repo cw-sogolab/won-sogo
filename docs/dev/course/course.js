@@ -12,7 +12,7 @@
         books: [['WON BASE', '과목별 5권 · 강마다 필기 · 일문일답 · 확인 문제', ['base-pol', 'base-eco', 'base-soc', 'base-his', 'base-geo']]],
         hw: '주간 일문일답',
         test: '소테스트 · 월말테스트 (한국어)' },
-      { k: 'k2', name: '단풀반', sub: '심화 개념 및 문제 풀이', lang: [['ja', '일본어']],
+      { k: 'k2', name: '단풀반', sub: '심화 개념 및 문제 풀이', lang: [['ko', '한국어'], ['ja', '일본어']],
         books: [['WON UNIT', '과목별 5권 · OX · 기본 · 심화', ['unit-pol', 'unit-eco', 'unit-soc', 'unit-his', 'unit-geo']]],
         hw: 'EJU 기출문제',
         test: '월말테스트 (일본어)' },
@@ -78,7 +78,7 @@
     root.innerHTML = html();
     onClick = function (e) {
       var c = e.target.closest && e.target.closest('[data-cover]');
-      if (c) { root.insertAdjacentHTML('beforeend', '<button type="button" class="crs-big" data-close aria-label="닫기"><img src="' + BASE + c.getAttribute('data-cover') + '.jpg" alt="교재 표지"></button>'); return; }
+      if (c) { root.insertAdjacentHTML('beforeend', '<button type="button" class="crs-big" data-close aria-label="닫기"><img src="' + BASE + c.getAttribute('data-cover') + '-lg.jpg" alt="교재 표지"></button>');   // 크게 보기는 가로 900px 그림 return; }
       var x = e.target.closest && e.target.closest('[data-close]'); if (x) { x.remove(); return; }
       var b = e.target.closest && e.target.closest('[data-back]'); if (b && o.back) o.back(); };
     root.addEventListener('click', onClick);
