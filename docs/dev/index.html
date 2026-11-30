@@ -28,19 +28,19 @@
 <!-- 옛 토큰(app.css — 아직 그 이름을 쓰는 모듈용)을 먼저 두고 바로 위에 디자인 토큰 ds.css 를 얹음(같은 이름은 ds 가 이김).
      아래 <style> 첫 규칙이 옛 이름을 ds 토큰에 이어 붙여, 옛 모듈도 data-theme 를 따라가게 함 -->
 <link rel="stylesheet" href="assets/app.css">
-<link rel="stylesheet" href="assets/ds.css?v=20261201d">
+<link rel="stylesheet" href="assets/ds.css?v=20261201f">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261201d">
-<link rel="stylesheet" href="grades-native/gr.css?v=20261201d">
-<link rel="stylesheet" href="home/home.css?v=20261201d">
-<link rel="stylesheet" href="closet/closet.css?v=20261201d">
-<link rel="stylesheet" href="settings/settings.css?v=20261201d">
-<link rel="stylesheet" href="course/course.css?v=20261201d">
-<link rel="stylesheet" href="curriculum/cur.css?v=20261201d">
-<link rel="stylesheet" href="qna/qna.css?v=20261201d">
-<script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261201d">');   // 강사 화면 CSS 는 강사만 받음</script>
+<link rel="stylesheet" href="qz/quiz.css?v=20261201f">
+<link rel="stylesheet" href="grades-native/gr.css?v=20261201f">
+<link rel="stylesheet" href="home/home.css?v=20261201f">
+<link rel="stylesheet" href="closet/closet.css?v=20261201f">
+<link rel="stylesheet" href="settings/settings.css?v=20261201f">
+<link rel="stylesheet" href="course/course.css?v=20261201f">
+<link rel="stylesheet" href="curriculum/cur.css?v=20261201f">
+<link rel="stylesheet" href="qna/qna.css?v=20261201f">
+<script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261201f">');   // 강사 화면 CSS 는 강사만 받음</script>
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -119,6 +119,15 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 .hub-err{min-height:20px;margin-top:10px;color:var(--warn);font-size:14px;font-weight:700;text-align:center}
 .hub-foot{margin-top:18px;color:var(--tabtx);font-size:12px}
 @media (prefers-reduced-motion:reduce){.hub-tab,.hub-go{transition:none}}
+/* 번호 받는 법 (2026-11-30 선생님: 번호는 카카오톡으로만, 정해진 형식으로) */
+.hub .hub-getno{display:flex;flex-direction:column;gap:3px;margin-top:14px;padding:12px 14px;border-radius:16px;background:#FFF7C2;color:#3D3500;text-decoration:none;font-size:12.5px;line-height:1.5}
+.hub .hub-getno b{font-size:13.5px;font-weight:800}
+[data-theme="dark"] .hub .hub-getno{background:#3A3414;color:#FFE98A}
+/* 카카오톡 안 브라우저로 열었을 때 (2026-11-30 선생님: 다른 브라우저로 열기를 권함) */
+.hub .hub-kakao{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;padding:14px;border-radius:16px;background:#FEE500;color:#191600;font-size:13px;line-height:1.5}
+.hub .hub-kakao[hidden]{display:none}
+.hub .hub-kakao b{font-size:14.5px;font-weight:800}
+.hub .hub-kakao button{align-self:flex-start;margin-top:4px;height:38px;padding:0 16px;border:0;border-radius:12px;background:#191600;color:#FEE500;font:inherit;font-weight:800;cursor:pointer}
 </style>
 </head>
 <body class="hub">
@@ -137,12 +146,14 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   <section class="hub-login" id="h-login">
     <div class="hub-hero" aria-hidden="true"><span class="say">반가워요!</span><div class="ped"></div><div class="ch" data-hero="stu"></div></div>
     <div class="hub-card">
+      <div class="hub-kakao" id="h-kakao" hidden><b>카카오톡 안에서 열었어요</b><span>카톡 안에서 열면 불편한 점이 있고, 처음 들어온 브라우저에 번호가 묶여요. Safari·Chrome 같은 다른 브라우저로 열어 주세요.</span><button type="button" id="h-kakao-go">다른 브라우저로 열기</button></div>
       <h1>내 번호로 들어가기</h1>
       <p>한 번만 입력하면 <b>퇴근 미션</b>, <b>성적 노트</b>, <b>수업</b>, <b>질문</b>을 모두 볼 수 있어요.</p>
       <input class="hub-field" id="h-sid" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="AB 123456" aria-label="일련번호">
       <label class="hub-rem"><input type="checkbox" id="h-rem"> 이 기기에서 기억하기</label>
       <button class="hub-go" id="h-go" type="button">들어가기</button>
       <div class="hub-err" id="h-err" role="alert"></div>
+      <a class="hub-getno" href="https://open.kakao.com/o/sFh5or9h" target="_blank" rel="noopener"><b>번호가 아직 없나요?</b><span>현채원T 카카오톡으로 「○○반 ○○○인데 cw-sogolab 코드 받을 수 있을까요?」라고 보내 주세요 ›</span></a>
     </div>
     <div class="hub-foot">made by cw-sogolab</div>
   </section>
@@ -173,8 +184,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <nav class="hub-bar" role="tablist" id="h-bar" aria-label="메뉴"></nav>
 
 <!-- 몽글이 · 허브 아이콘. 옛 마스코트(assets/mascots.js)는 몽글이가 없을 때의 대체 그림일 뿐이라 뺌 — 스프라이트 요소 1,700개가 매번 body 에 붙었음 (2026-11-30) -->
-<script src="assets/mongle.js?v=20261201d"></script>
-<script src="home/icons.js?v=20261201d"></script>
+<script src="assets/mongle.js?v=20261201f"></script>
+<script src="home/icons.js?v=20261201f"></script>
 <script>
   HubIcons.mount();
   if (window.HubMongle) {
@@ -185,11 +196,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </script>
 <script src="../assets/config.js"></script>
 <script src="assets/core.js"></script>
-<script src="hub-session.js?v=20261201d"></script>
+<script src="hub-session.js?v=20261201f"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261201d';
+  var V = '20261201f';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
@@ -355,6 +366,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   $('#h-sid').addEventListener('input', function () { var v = Core.normCode(this.value); this.value = Core.fmtCode ? Core.fmtCode(v) : v; $('#h-err').textContent = ''; });
   $('#h-sid').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#h-go').click(); });
   $('#h-go').onclick = function () { login($('#h-sid').value, $('#h-rem').checked); };
+  // 카카오톡 안 브라우저면 다른 브라우저로 열기를 권함 — 카톡 안에서 처음 들어오면 번호가 카톡 브라우저에 묶여 Safari·Chrome 에서 막힘 (2026-11-30)
+  if (/KAKAOTALK/i.test(navigator.userAgent || '')) {
+    $('#h-kakao').hidden = false;
+    $('#h-kakao-go').onclick = function () { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
+  }
   $('#h-out').onclick = leave;
   $('#h-brand').onclick = function (e) { e.preventDefault(); if (!$('#h-top').hidden) show(TABS[0].id); };
 
