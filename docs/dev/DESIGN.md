@@ -13,7 +13,7 @@
 
 ## 2. 몽글이 캐릭터 — `docs/dev/assets/mongle.js` (작업자 「mongle」 이 만듦)
 ```js
-HubMongle.svg(state, size, opts)   // → SVG 문자열.  state = {body, hat, glasses, charm}  (없으면 기본)
+HubMongle.svg(state, size, opts)   // → SVG 문자열.  state = {body, hat, glasses, charm, bg, hand}  (없으면 기본. bg=배경·hand=소지품, 2026-11-30)
                                    //    opts = {expr:'base'|'happy'|'wow', anim:true|false, shadow:true|false}
 HubMongle.avatar(state, size, opts)// 캐릭터를 끈 학생용까지 처리: opts.show===false 면 opts.initial 글자 동그라미
 HubMongle.items                    // 아이템 목록 (아래 표와 같은 id·kind·grade·name)
@@ -43,6 +43,14 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 | hat | beret · ribbon · bearear · catear · bunnyear | 베레모 · 리본 · 곰 귀 · 고양이 귀 · 토끼 귀 | shop |
 | glasses | heart | 하트 안경 | shop |
 | charm | clover · onigiri · strawberry · taiyaki | 네잎클로버 · 주먹밥 · 딸기 · 붕어빵 | shop |
+| bg | none | 없음 | basic |
+| bg | desk | 공부방 | hip |
+| bg | sakura | 벚꽃길 | rare |
+| bg | sky · night · beach · torii · tokyo | 푸른 하늘 · 밤하늘 · 바닷가 · 도리이 · 도쿄 야경 | shop |
+| hand | none · pencil | 없음 · 연필 | basic |
+| hand | book | 책 | hip |
+| hand | trophy | 트로피 | rare |
+| hand | balloon · icecream · bubbletea · passport · lightstick | 풍선 · 아이스크림 · 버블티 · 여권 · 응원봉 | shop |
 등급 표시: **희귀(rare)** = 보라·금 반짝 테두리 + 「희귀」, **힙(hip)** = 라임/핑크 꼬리표 「힙」, **상점(shop)** = 별 값 꼬리표(별로 삼, 2026-11-29), 기본은 표시 없음.
 
 ## 3. 서버 계약 (작업자 「server」 가 만듦 — `{action,payload}` POST, 응답 `{ok,data}`/`{ok:false,error}`)

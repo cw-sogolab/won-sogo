@@ -314,7 +314,8 @@ var Logic = (function () {
     '질문': ['질문ID', '번호', '과목', '제목', '내용', '공개', '작성일', '상태', '답변', '답변일', '사진', '답변사진'],
     // 캐릭터: 몽글이 꾸미기 (2026-11-26). 학생마다 한 줄. 몸·모자·안경·키링 = 아이템 id(CHAR_ITEMS), 표시 = Y/N(N 이면 랭킹 등에서 이름 첫 글자 동그라미).
     //   얻은 아이템은 저장하지 않고 쌓인 기록(출석·숙제·퇴근 미션·질문·시험)으로 그때그때 계산. 서버 마이그레이션은 supabase/migrations/003_char.sql
-    '캐릭터': ['번호', '몸', '모자', '안경', '키링', '표시', '수정일'],
+    //   배경·소지품 (2026-11-30 추가 — 005_char_bg.sql 로 열 추가)
+    '캐릭터': ['번호', '몸', '모자', '안경', '키링', '표시', '수정일', '배경', '소지품'],
     // 별구매: 별 상점에서 산 아이템 (2026-11-29). 학생·아이템마다 한 줄. 별 = 그때 쓴 별 수. 남은 별 = 모은 별 − 별 합. 마이그레이션 004_shop.sql
     '별구매': ['번호', '종류', '아이템', '별', '시각']
   };
@@ -324,7 +325,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '3dff7bd1c9';
+  var VERSION = '5006cd1eb6';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1318,13 +1319,73 @@ var Logic = (function () {
     });
     return out;
   }
+  /* ---------- 출석·완강 (2026-11-30 선생님: 수업 날 퇴근 미션 기록으로 판정, 완강하면 별) ----------
+   * 출석 = 그 수업 날짜에 내 퇴근 미션 기록(연습·원외생 제외)이 있음. 사이트에 출석부가 없어서 이 기록을 씀.
+   * 수업 날 상태(att): 'yes' 출석 · 'no' 지난 날인데 기록 없음 · 'free' 지난 날인데 그 반 아무도 미션 기록이 없음(미션을 안 한 날 — 결석으로 안 셈) · 없음(아직 안 온 날, 오늘 아직 안 냄)
+   * 완강(한 반의 한 달) = 모든 수업 날이 yes/free 이고 yes 가 절반 이상. 완강 1번 = 별 CHAR_FULL_STAR 개 */
+  var CHAR_FULL_STAR = 30;
+  function planDate(v, ym) {
+    var d = normDate(v); if (d) return d;
+    var m = /(\d{1,2})\s*월\s*(\d{1,2})/.exec(S(v)) || /(\d{1,2})\s*\/\s*(\d{1,2})/.exec(S(v));
+    return m ? S(ym).slice(0, 4) + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) : '';
+  }
+  function isClassRow(r) { return !(/휴강/.test(S(r.content)) && !S(r.range).trim()) && !!(S(r.date).trim() || S(r.content).trim() || S(r.round).trim()); }
+  function missionDays(env) {
+    return memo('missionDays', function () {
+      var by = {};
+      quizRows(env).forEach(function (r) {
+        var code = C.normCode(r['번호']), cls = S(r['반']).trim(), d = normDate(r['시각']);
+        if (!code || !d || cls === '원외생' || cls === '연습' || /^연습 · /.test(S(r['범위'])) || !/\d+\s*\/\s*[1-9]/.test(S(r['첫시도정답']))) return;
+        (by[code] || (by[code] = {}))[d] = 1;
+      });
+      return by;
+    });
+  }
+  function heldDays(env, cc) {
+    return memo('held:' + cc, function () {
+      var by = missionDays(env), o = {};
+      students(env).forEach(function (s) { if (s.classes.indexOf(cc) >= 0 && by[s.code]) Object.keys(by[s.code]).forEach(function (d) { o[d] = 1; }); });
+      return o;
+    });
+  }
+  function dayState(env, code, cc, d) {
+    var today = C.dateOf(env.now()), mine = missionDays(env)[code] || {};
+    if (!d || d > today) return '';
+    if (mine[d]) return 'yes';
+    if (d === today) return '';
+    return heldDays(env, cc)[d] ? 'no' : 'free';
+  }
+  function classMonths(env, cc) {
+    return memo('classMonths:' + cc, function () {
+      var c = classes(env).filter(function (x) { return x.code === cc; })[0];
+      return c ? curriculumOf(env, c, planBank(env), calendar(env)) : [];
+    });
+  }
+  /** 완강한 (반, 달) 수. cut 을 주면 마지막 수업이 cut 전인 달만 */
+  function fullMonths(env, stu, cut) {
+    var n = 0;
+    if (!Object.keys(missionDays(env)[stu.code] || {}).length) return 0;
+    stu.classes.forEach(function (cc) {
+      classMonths(env, cc).forEach(function (m) {
+        var days = m.rows.filter(isClassRow).map(function (r) { return planDate(r.date, m.month); });
+        if (!days.length) return;
+        var yes = 0;
+        var all = days.every(function (d) { if (cut && !(d && d < cut)) return false; var st = dayState(env, stu.code, cc, d); if (st === 'yes') yes++; return st === 'yes' || st === 'free'; });
+        if (all && yes * 2 >= days.length) n++;
+      });
+    });
+    return n;
+  }
+
   /** 학생: 내가 지금 듣는 반(수강 + 반 활성)의 월별 수업계획서. 최근 달이 먼저 */
   function curriculum(env, p) {
     var stu = studentFor(env, p), bank = planBank(env), cal = calendar(env), out = [];
     stu.classes.forEach(function (code) {
       var c = classes(env).filter(function (x) { return x.code === code; })[0];
       if (!c || !c.active) return;
-      out.push({ code: c.code, name: c.name, kind: c.kind, time: c.time, months: curriculumOf(env, c, bank, cal) });
+      var months = curriculumOf(env, c, bank, cal);
+      months.forEach(function (m) { m.rows.forEach(function (r) { if (!isClassRow(r)) return; var st = dayState(env, stu.code, c.code, planDate(r.date, m.month)); if (st) r.att = st; }); });
+      out.push({ code: c.code, name: c.name, kind: c.kind, time: c.time, months: months });
     });
     return ok({ classes: out });
   }
@@ -1490,13 +1551,13 @@ var Logic = (function () {
    *   첫 도전 통과 = 첫시도정답이 n/n. 숙제 기한 내 = 학생이 직접 낸(대리입력 아님) 숙제 중 처음 낸 시각 ≤ 마감(마감을 모르면 기한 내로 셈).
    *   소테스트·월말테스트 = 시험 「종류」 그대로. 학생이 직접 입력하는 「EJU 기출」과 문항 수보다 큰 점수(입력 오타)는 뺌. 월말 점수는 100점 만점 환산(맞은 수/문항 수×100), 한 달에 여러 개면 그 달 평균.
    *   「지난달보다 +10점」 = 월말을 본 달끼리 바로 앞 달과 비교해 가장 많이 오른 점수.
-   * 별(★) = 얻은 아이템 수(기본·상점 제외) × 10 + 퇴근 미션 첫 도전 통과 수 × 2 (확정 아님 — 선생님 확인 전). 남은 별 = 모은 별 − 상점에서 쓴 별.
+   * 별(★) = 얻은 아이템 수(기본·상점 제외) × 10 + 퇴근 미션 첫 도전 통과 수 × 2 + 완강(반·달) 수 × 30 (값은 가안 — 완강은 아래 「출석·완강」). 남은 별 = 모은 별 − 상점에서 쓴 별.
  * 별 상점(grade 'shop', 2026-11-29): 「별구매」 표에 줄이 있으면 가짐. CHAR_UNLOCK_ALL 과 상관없이 산 것만.
  * 이번 달 별 = (지금 모은 별) − (이번 달 첫날 전까지의 기록으로 계산한 모은 별). 별 랭킹(starRank)은 이 값으로 전체 한 줄(반 구분 없음).
    * 서버 설정 CHAR_UNLOCK_ALL=Y 면 모든 아이템 owned (시험용) — cond·progress·별은 그대로 규칙대로. */
-  var CHAR_KINDS = ['body', 'hat', 'glasses', 'charm'];
-  var CHAR_COL = { body: '몸', hat: '모자', glasses: '안경', charm: '키링' };
-  var CHAR_DEFAULT = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none' };
+  var CHAR_KINDS = ['body', 'hat', 'glasses', 'charm', 'bg', 'hand'];
+  var CHAR_COL = { body: '몸', hat: '모자', glasses: '안경', charm: '키링', bg: '배경', hand: '소지품' };
+  var CHAR_DEFAULT = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' };
   // [kind, id, 이름, 등급, 조건 문구, 계산값(charStats 의 키), 목표]
   var CHAR_ITEMS = [
     ['body', 'lavender', '라벤더', 'basic'], ['body', 'peach', '피치', 'basic'],
@@ -1526,7 +1587,16 @@ var Logic = (function () {
     ['body', 'sunset', '선셋', 'shop', 120], ['body', 'cotton', '솜사탕', 'shop', 120], ['body', 'soda', '레몬소다', 'shop', 120], ['body', 'aurora', '오로라', 'shop', 150],
     ['hat', 'beret', '베레모', 'shop', 40], ['hat', 'ribbon', '리본', 'shop', 50], ['hat', 'bearear', '곰 귀', 'shop', 60], ['hat', 'catear', '고양이 귀', 'shop', 60], ['hat', 'bunnyear', '토끼 귀', 'shop', 60],
     ['glasses', 'heart', '하트 안경', 'shop', 50],
-    ['charm', 'clover', '네잎클로버', 'shop', 30], ['charm', 'onigiri', '주먹밥', 'shop', 30], ['charm', 'strawberry', '딸기', 'shop', 30], ['charm', 'taiyaki', '붕어빵', 'shop', 40]
+    ['charm', 'clover', '네잎클로버', 'shop', 30], ['charm', 'onigiri', '주먹밥', 'shop', 30], ['charm', 'strawberry', '딸기', 'shop', 30], ['charm', 'taiyaki', '붕어빵', 'shop', 40],
+    // 배경(bg)·소지품(hand) — 2026-11-30 추가. 조건·값은 가안
+    ['bg', 'none', '없음', 'basic'],
+    ['bg', 'desk', '공부방', 'hip', '출석 14일', 'days', 14],
+    ['bg', 'sakura', '벚꽃길', 'rare', '월말테스트 90% 이상', 'monthBest', 90, 'mockTop3', 1],
+    ['bg', 'sky', '푸른 하늘', 'shop', 40], ['bg', 'night', '밤하늘', 'shop', 60], ['bg', 'beach', '바닷가', 'shop', 60], ['bg', 'torii', '도리이', 'shop', 80], ['bg', 'tokyo', '도쿄 야경', 'shop', 100],
+    ['hand', 'none', '없음', 'basic'], ['hand', 'pencil', '연필', 'basic'],
+    ['hand', 'book', '책', 'hip', '숙제 기한 내 20번', 'hwOnTime', 20],
+    ['hand', 'trophy', '트로피', 'rare', '소테스트 만점 3번', 'smallFull', 3, 'mockTop3', 3],
+    ['hand', 'balloon', '풍선', 'shop', 30], ['hand', 'icecream', '아이스크림', 'shop', 30], ['hand', 'bubbletea', '버블티', 'shop', 40], ['hand', 'passport', '여권', 'shop', 50], ['hand', 'lightstick', '응원봉', 'shop', 50]
   ].map(function (a) {
     if (a[3] === 'shop') return { kind: a[0], id: a[1], name: a[2], grade: 'shop', cond: '상점 · 별 ' + a[4] + '개', price: a[4], stat: '', goal: 0, alt: null };
     // a[7]·a[8] = 또 다른 길(실전반: 모의고사 3등 안 횟수, 2026-11-26 사용자 결정). 둘 중 하나만 채우면 얻음
@@ -1615,7 +1685,7 @@ var Logic = (function () {
     return o;
   }
   /** 모은 별(쓴 것 빼기 전) */
-  function starOf(env, stu, st) { return charItemsFor(env, stu, st).earned * 10 + st.passN * 2; }
+  function starOf(env, stu, st, cut) { return charItemsFor(env, stu, st).earned * 10 + st.passN * 2 + fullMonths(env, stu, cut) * CHAR_FULL_STAR; }
   function monthFirst(env) { return C.dateOf(env.now()).slice(0, 8) + '01'; }
   function charRow(env, code) {
     var rows; try { rows = env.store.all('캐릭터'); } catch (e) { return null; }
@@ -1632,9 +1702,9 @@ var Logic = (function () {
     return ok(charData(env, stu));
   }
   function charData(env, stu) {
-    var row = charRow(env, stu.code), st = charStats(env, stu), it = charItemsFor(env, stu, st), total = it.earned * 10 + st.passN * 2;
-    var month = total - starOf(env, stu, charStats(env, stu, monthFirst(env)));
-    return { state: charStateOf(row), show: !row || S(row['표시']).trim() !== 'N', star: Math.max(0, total - charBought(env, stu.code).spent), starTotal: total, starMonth: Math.max(0, month), items: it.items };
+    var row = charRow(env, stu.code), st = charStats(env, stu), it = charItemsFor(env, stu, st), full = fullMonths(env, stu), total = it.earned * 10 + st.passN * 2 + full * CHAR_FULL_STAR;
+    var cut = monthFirst(env), month = total - starOf(env, stu, charStats(env, stu, cut), cut);
+    return { state: charStateOf(row), show: !row || S(row['표시']).trim() !== 'N', star: Math.max(0, total - charBought(env, stu.code).spent), starTotal: total, starMonth: Math.max(0, month), fullMonths: full, items: it.items };
   }
   /** 학생: 별 상점에서 사기 {kind,id} → charGet 과 같은 모양. 남은 별이 모자라면 오류 */
   function charBuy(env, p) {
@@ -1658,7 +1728,7 @@ var Logic = (function () {
     if (!mates.some(function (s) { return s.code === stu.code; })) mates.push(stu);
     var rows = mates.map(function (s) {
       var r = chars[s.code], show = !r || S(r['표시']).trim() !== 'N';
-      var star = Math.max(0, starOf(env, s, charStats(env, s)) - starOf(env, s, charStats(env, s, cut)));
+      var star = Math.max(0, starOf(env, s, charStats(env, s)) - starOf(env, s, charStats(env, s, cut), cut));
       return { name: s.name, ini: s.name.charAt(0), star: star, me: s.code === stu.code, char: show ? charStateOf(r) : null };
     }).sort(function (a, b) { return b.star - a.star || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     rows.forEach(function (r) { r.rank = 1 + rows.filter(function (o) { return o.star > r.star; }).length; });
@@ -1679,7 +1749,8 @@ var Logic = (function () {
       next[k] = v;
     }
     var curShow = !row || S(row['표시']).trim() !== 'N', show = p.show === undefined || p.show === null || p.show === '' ? curShow : qBool(p.show);
-    var same = row && show === curShow && CHAR_KINDS.every(function (k) { return next[k] === cur[k] && S(row[CHAR_COL[k]]).trim() === cur[k]; });
+    // 저장된 칸이 비어 있어도(배경·소지품 열을 나중에 추가함) 기본 모습과 같으면 「같음」
+    var same = row && show === curShow && CHAR_KINDS.every(function (k) { var sv = S(row[CHAR_COL[k]]).trim(); return next[k] === cur[k] && (sv === cur[k] || (sv === '' && cur[k] === CHAR_DEFAULT[k])); });
     if (!same) {
       var rk = 'char:rate:' + stu.code, n = num(env.cache.get(rk));
       if (n >= CHAR_RATE) return fail('너무 자주 바꾸고 있어요. 1분 뒤에 다시 해 주세요.');

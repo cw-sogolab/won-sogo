@@ -8,8 +8,8 @@ const mask = n => { const b = base(n); return b.length <= 1 ? b : b.length === 2
 const kst = d => new Date(d.getTime() + 9 * 3600e3);                 // KST 로 옮긴 뒤 UTC 값을 읽으면 한국 날짜·요일
 const day = d => kst(d).toISOString().slice(0, 10);
 // 몽글이 꾸미기 (2026-11-26): 「캐릭터」 표 열 ↔ 상태 칸. 기본 모습·아이템 id 는 logic.js 의 CHAR_DEFAULT·CHAR_ITEMS 와 같음 (quiz.js 는 engine.js 를 안 읽어서 여기에 기본값만 둠)
-const CHAR_COL = { body: '몸', hat: '모자', glasses: '안경', charm: '키링' };
-const CHAR_DEFAULT = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none' };
+const CHAR_COL = { body: '몸', hat: '모자', glasses: '안경', charm: '키링', bg: '배경', hand: '소지품' };   // 배경·소지품은 2026-11-30 추가(005) — 열이 아직 없으면 기본값
+const CHAR_DEFAULT = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' };
 const ini = n => Array.from(base(n))[0] || '';
 /** 번호들 → { 번호: {body,hat,glasses,charm} | null(캐릭터를 끔) }. 줄이 없으면 기본 모습. 표가 없으면(003 실행 전) 모두 기본 모습 */
 async function chars(q, ids) {
@@ -17,7 +17,7 @@ async function chars(q, ids) {
   ids.forEach(id => { out[id] = Object.assign({}, CHAR_DEFAULT); });
   if (!ids.length) return out;
   let rows = [];
-  try { rows = await q('select "번호" no, "몸", "모자", "안경", "키링", "표시" from public."캐릭터" where "번호" = any($1::text[]) order by id', [ids]); } catch (e) { return out; }
+  try { rows = await q('select *, "번호" as no from public."캐릭터" where "번호" = any($1::text[]) order by id', [ids]); } catch (e) { return out; }
   for (const r of rows) {
     const id = sidNorm(r.no); if (!(id in out)) continue;
     if (String(r['표시'] || '').trim() === 'N') { out[id] = null; continue; }

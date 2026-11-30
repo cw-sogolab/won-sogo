@@ -616,7 +616,7 @@ t('curriculum: 내가 듣는 반만, 최근 달 먼저, 계획서 줄·머리말
   assert.deepStrictEqual(gn.months.map(m => m.month), ['2026-10', '2026-09', '2026-07'], '최근 달 먼저, 과목을 알 수 있는 달만');
   const oct = gn.months[0];
   assert.strictEqual(oct.subj, '경제'); assert.strictEqual(oct.rows.length, 5);
-  assert.deepStrictEqual(oct.rows[1], { round: '02', date: '10월8일', content: '10강 국제 수지', range: 'p.89-95', homework: '주간 숙제' });
+  assert.deepStrictEqual(oct.rows[1], { round: '02', date: '10월8일', content: '10강 국제 수지', range: 'p.89-95', homework: '주간 숙제', att: 'yes' });   // 그날 퇴근 미션 기록 있음
   assert.strictEqual(oct.head['강의목표'].slice(0, 5), '경제체제와'); assert.strictEqual(oct.head['담당강사'], '예시 선생님');
   assert.ok(!('연락처' in oct.head) && !JSON.stringify(r.data).includes('sample-teacher-id'), '강사 연락처는 학생에게 안 보냄');
   assert.deepStrictEqual(Object.keys(oct.head), ['강의명', '부제', '강의목표', '담당강사', '강의기간', '강의시간', '강의실', '교재', '질문시간', '질문방법', '평가방법']);
@@ -773,7 +773,7 @@ console.log('몽글이 꾸미기 (charGet·charSet)');
 const DESIGN_ITEMS = (() => {   // docs/dev/DESIGN.md 2번 아이템 표 → [kind, id, grade]
   const out = [];
   fs.readFileSync(path.join(__dirname, '../docs/dev/DESIGN.md'), 'utf8').split('\n').forEach(l => {
-    const m = /^\|\s*(body|hat|glasses|charm)\s*\|([^|]+)\|([^|]+)\|\s*(basic|hip|rare|shop)\s*\|/.exec(l); if (!m) return;
+    const m = /^\|\s*(body|hat|glasses|charm|bg|hand)\s*\|([^|]+)\|([^|]+)\|\s*(basic|hip|rare|shop)\s*\|/.exec(l); if (!m) return;
     const ids = m[2].split('·').map(x => x.trim()), names = m[3].split('·').map(x => x.trim());
     ids.forEach((id, i) => out.push([m[1], id, m[4], names[i]]));
   });
@@ -781,13 +781,13 @@ const DESIGN_ITEMS = (() => {   // docs/dev/DESIGN.md 2번 아이템 표 → [ki
 })();
 const pick = (items, kind, id) => items.find(x => x.kind === kind && x.id === id);
 t('아이템 목록이 DESIGN.md 표와 id·kind·grade·이름까지 같음, 캐릭터 표 열', () => {
-  assert.strictEqual(DESIGN_ITEMS.length, 45);
+  assert.strictEqual(DESIGN_ITEMS.length, 62);
   assert.deepStrictEqual(Logic.CHAR_ITEMS.map(x => [x.kind, x.id, x.grade, x.name]), DESIGN_ITEMS);
   assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'hip' || x.grade === 'rare').every(x => x.cond && x.stat && x.goal > 0), 'hip·rare 는 조건이 하나씩');
   assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'shop').every(x => x.price > 0), '상점은 값이 있음');
   assert.deepStrictEqual(Logic.TABLES['별구매'], ['번호', '종류', '아이템', '별', '시각']);
   assert.ok(Logic.WRITES.includes('charBuy') && !Logic.WRITES.includes('starRank'));
-  assert.deepStrictEqual(Logic.TABLES['캐릭터'], ['번호', '몸', '모자', '안경', '키링', '표시', '수정일']);
+  assert.deepStrictEqual(Logic.TABLES['캐릭터'], ['번호', '몸', '모자', '안경', '키링', '표시', '수정일', '배경', '소지품']);
   assert.ok(Logic.WRITES.includes('charSet') && !Logic.WRITES.includes('charGet'));
   assert.ok(!Logic.TABLES['퀴즈기록'] && Logic.READONLY['퀴즈기록'], '퀴즈기록은 읽기 전용 표');
 });
@@ -795,10 +795,10 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   const { R, tokOf } = qEnv(), tok = tokOf('KM482919');   // 로그인(10/20)도 접속기록에 한 줄 → 10/6~10/20 15일 연속
   const r = R('charGet', { tok }); assert.ok(r.ok, r.error);
   const d = r.data;
-  assert.deepStrictEqual(d.state, { body: 'mint', hat: 'cap', glasses: 'round', charm: 'star' }); assert.strictEqual(d.show, true);
-  assert.strictEqual(d.items.length, 45);
+  assert.deepStrictEqual(d.state, { body: 'mint', hat: 'cap', glasses: 'round', charm: 'star', bg: 'none', hand: 'none' }); assert.strictEqual(d.show, true);
+  assert.strictEqual(d.items.length, 62);
   const own = d.items.filter(x => x.owned && x.grade !== 'basic').map(x => x.kind + ':' + x.id);
-  assert.deepStrictEqual(own, ['body:mint', 'body:sky', 'hat:beanie', 'glasses:sun', 'charm:heart']);
+  assert.deepStrictEqual(own, ['body:mint', 'body:sky', 'hat:beanie', 'glasses:sun', 'charm:heart', 'bg:desk']);   // 공부방 배경 = 출석 14일
   assert.ok(d.items.filter(x => x.grade === 'basic').every(x => x.owned && x.progress === null && x.cond === '처음부터'));
   assert.deepStrictEqual(pick(d.items, 'body', 'sky').progress, { now: 7, goal: 7 }, '연속 출석은 목표에서 멈춤');
   assert.deepStrictEqual(pick(d.items, 'hat', 'headphone').progress, { now: 12, goal: 30 }, '수업 퇴근 미션 12번(연습 4번은 빼고)');
@@ -808,10 +808,10 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   assert.deepStrictEqual(pick(d.items, 'hat', 'hood').progress, { now: 2, goal: 10 }, '숙제 기한 내 2번(H1·H2)');
   assert.deepStrictEqual(pick(d.items, 'glasses', 'star').progress, { now: 72.5, goal: 80 }, '월말 29/40');
   assert.strictEqual(pick(d.items, 'glasses', 'star').cond, '월말테스트 80% 이상 · 또는 모의고사 3등 안');
-  assert.strictEqual(d.star, 5 * 10 + 6 * 2, '별 = 얻은 아이템 5 × 10 + 통과 6 × 2');
+  assert.strictEqual(d.star, 6 * 10 + 6 * 2, '별 = 얻은 아이템 6 × 10 + 통과 6 × 2');
   const b = R('charGet', { tok: tokOf('BD774119') }).data;   // 퇴근 미션 3번(만점 2번) + 늦게 낸 숙제 2개
   assert.deepStrictEqual(pick(b.items, 'hat', 'beanie').progress, { now: 3, goal: 10 }); assert.deepStrictEqual(pick(b.items, 'hat', 'hood').progress, { now: 0, goal: 10 }, '늦게 낸 숙제는 안 셈');
-  assert.deepStrictEqual(b.state, { body: 'lavender', hat: 'cap', glasses: 'none', charm: 'none' });
+  assert.deepStrictEqual(b.state, { body: 'lavender', hat: 'cap', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' });
   const n = R('charGet', { tok: tokOf('NP882013') }).data;   // 캐릭터 줄 없음 → 기본 모습, 켜짐
   assert.deepStrictEqual(n.state, Logic.CHAR_DEFAULT); assert.strictEqual(n.show, true);
   assert.strictEqual(R('charGet', { tok: tokOf('TR520615') }).data.show, false, '끈 학생');
@@ -832,13 +832,13 @@ t('charGet: 성적 조건 — 소테스트 만점(기출·입력 오타 제외)�
   T['시험결과'].find(r => r['시험ID'] === 'E4' && r['번호'] === 'KM482919')['맞은개수'] = 38;   // 95%
   d = R('charGet', { tok }).data;
   assert.ok(pick(d.items, 'glasses', 'star').owned && pick(d.items, 'hat', 'crown').owned, '월말 95%');
-  assert.strictEqual(d.star, 9 * 10 + 6 * 2);
+  assert.strictEqual(d.star, 11 * 10 + 6 * 2);   // + 공부방 · 벚꽃길(월말 90% 이상) 배경
 });
 t('charSet: 얻은 것만 입기·없는 아이템 거절·빠진 칸 유지·끄기/켜기 저장·입고 있던 것은 그대로 둘 수 있음', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   const row = () => T['캐릭터'].find(r => r['번호'] === 'KM482919');
   let r = R('charSet', { tok, body: 'sky', hat: 'beanie', glasses: 'sun', charm: 'heart' });
-  assert.ok(r.ok, r.error); assert.deepStrictEqual(r.data, { state: { body: 'sky', hat: 'beanie', glasses: 'sun', charm: 'heart' }, show: true });
+  assert.ok(r.ok, r.error); assert.deepStrictEqual(r.data, { state: { body: 'sky', hat: 'beanie', glasses: 'sun', charm: 'heart', bg: 'none', hand: 'none' }, show: true });
   assert.deepStrictEqual([row()['몸'], row()['모자'], row()['안경'], row()['키링'], row()['표시'], row()['수정일']], ['sky', 'beanie', 'sun', 'heart', 'Y', '2026-10-20 12:00']);
   r = R('charSet', { tok, hat: 'crown' }); assert.ok(!r.ok); assert.strictEqual(r.error, '아직 얻지 못한 아이템이에요');
   assert.strictEqual(row()['모자'], 'beanie', '거절되면 저장 안 함');
@@ -853,7 +853,7 @@ t('charSet: 얻은 것만 입기·없는 아이템 거절·빠진 칸 유지·�
   assert.ok(R('charSet', { tok, hat: 'cap' }).ok); assert.ok(!R('charSet', { tok, hat: 'crown' }).ok, '한 번 벗으면 다시 못 입음');
   const nt = tokOf('NP882013'), n0 = T['캐릭터'].length;
   assert.ok(R('charSet', { tok: nt, body: 'peach' }).ok); assert.strictEqual(T['캐릭터'].length, n0 + 1, '줄이 없으면 새로 만듦');
-  assert.deepStrictEqual(R('charGet', { tok: nt }).data.state, { body: 'peach', hat: 'none', glasses: 'none', charm: 'none' });
+  assert.deepStrictEqual(R('charGet', { tok: nt }).data.state, { body: 'peach', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' });
 });
 t('charSet: 바뀐 게 없으면 저장 안 함, 1분에 30번까지', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
@@ -877,7 +877,7 @@ t('CHAR_UNLOCK_ALL=Y: 모든 아이템 owned, 조건·진행·별은 규칙대�
 t('별 상점: 산 것만 가짐 · 남은 별 = 모은 별 − 쓴 별 · 모자라면 거절 · 두 번 못 삼 · 산 것은 입을 수 있음', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   const a = R('charGet', { tok }).data, shop = a.items.filter(x => x.grade === 'shop');
-  assert.strictEqual(shop.length, 21); assert.ok(shop.every(x => !x.owned && x.price > 0 && /별 \d+개/.test(x.cond)));
+  assert.strictEqual(shop.length, 31); assert.ok(shop.every(x => !x.owned && x.price > 0 && /별 \d+개/.test(x.cond)));
   assert.strictEqual(a.star, a.starTotal, '아직 쓴 별 없음');
   assert.ok(!R('charSet', { tok, body: 'coral' }).ok, '안 산 상점 아이템은 못 입음');
   const need = 200 - a.star;   // 퇴근 미션 첫 도전 통과(2개씩)로 별을 채움
@@ -910,6 +910,25 @@ t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난
   assert.strictEqual(l.rows.find(x => x.me).star, me0.star + 2, '이번 달 통과 +2');
   const other = l.rows.find(x => !x.me);
   if (other) { e._props.RANK_EXCLUDE = other.name; assert.ok(!R('starRank', { tok }).data.lists[0].rows.some(x => x.name === other.name), 'RANK_EXCLUDE 는 빠짐'); }
+});
+t('출석·완강: 수업 날 퇴근 미션 기록이 출석 · 아무도 안 낸 날은 free · 한 반의 한 달을 다 채우면 별 30', () => {
+  const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  const rows = T['계획서'].filter(r => r['월'] === '2026-10' && r['반종류'] === '개념' && r['과목'] === '경제').slice(0, 3);
+  ['10월6일', '10월8일', '10월13일'].forEach((d, i) => { rows[i]['날짜'] = d; });
+  T['계획서'] = T['계획서'].filter(r => !(r['월'] === '2026-10' && r['반종류'] === '개념') || rows.includes(r));
+  const rec = (no, d, extra) => Object.assign({ '시각': d + ' 21:00', '번호': no, '이름': '', '반': '개념반', '범위': '완강 시험', '첫시도정답': '4/5', '시도횟수': '1' }, extra || {});
+  T['퀴즈기록'] = [rec('KM482919', '2026-10-06'), rec('KM482919', '2026-10-08', { '반': '연습', '범위': '연습 · 지리' }), rec('TR520615', '2026-10-08')];
+  const gnClassmate = T['수강'].find(r => r['번호'] === 'TR520615'); if (!/GN-HM/.test(gnClassmate['반코드'])) gnClassmate['반코드'] += ',GN-HM';
+  const att = () => R('curriculum', { tok }).data.classes.find(c => c.code === 'GN-HM').months.find(m => m.month === '2026-10').rows.map(r => r.att);
+  assert.deepStrictEqual(att(), ['yes', 'no', 'free'], '연습 기록은 출석 아님 · 반 아무도 안 낸 날은 free');
+  const own = d => d.items.filter(x => x.owned && x.grade !== 'basic' && x.grade !== 'shop').length;
+  const a = R('charGet', { tok }).data; assert.strictEqual(a.fullMonths, 0);
+  T['퀴즈기록'].push(rec('KM482919', '2026-10-08'));
+  assert.deepStrictEqual(att(), ['yes', 'yes', 'free']);
+  const b = R('charGet', { tok }).data; assert.strictEqual(b.fullMonths, 1);
+  assert.strictEqual(b.starTotal - a.starTotal, 30 + (own(b) - own(a)) * 10, '완강 별 30');
+  assert.strictEqual(b.starMonth - a.starMonth, b.starTotal - a.starTotal, '이번 달 완강은 이번 달 별');
+  T['퀴즈기록'] = []; assert.strictEqual(R('charGet', { tok }).data.fullMonths, 0, '내 기록이 없으면 완강 아님(미션 없는 달이어도)');
 });
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 

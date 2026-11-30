@@ -11,7 +11,9 @@ create table if not exists public."캐릭터" (
   "안경" text not null default '',
   "키링" text not null default '',
   "표시" text not null default '',
-  "수정일" text not null default ''
+  "수정일" text not null default '',
+  "배경" text not null default '',
+  "소지품" text not null default ''
 );
 alter table public."캐릭터" enable row level security;
 
