@@ -57,7 +57,7 @@ async function bump(q, key, min) {
 }
 const LOG_MAX_N = 100, LOG_PER_MIN = 300, LOG_PER_ID = 30;
 // 번호 없이 이름만 온 기록을 명단 학생과 이름으로 잇는 것은 이날 전 기록까지만(옛 구글 폼 기록용). 그 뒤로는 번호가 있는 기록만 학생 기록으로 봄 — 남의 이름을 적어 보내는 것 방지
-const NAME_MATCH_UNTIL = new Date('2026-12-01T00:00:00+09:00');
+const NAME_MATCH_UNTIL = new Date('2026-12-02T00:00:00+09:00');   // 본판 전환 = 12/2 0시(선생님 결정)
 
 export async function who(q, idRaw, now = new Date(), hide = null) {
   const id = sidNorm(idRaw);
