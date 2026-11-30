@@ -10,15 +10,15 @@
     stages: [
       { k: 'k1', name: '개념반', sub: '개념 쌓기', lang: [['ko', '한국어'], ['ja', '일본어']],
         books: [['WON BASE', '과목별 5권 · 강마다 필기 · 일문일답 · 확인 문제', ['base-pol', 'base-eco', 'base-soc', 'base-his', 'base-geo']]],
-        hw: '주간 일문일답 — 문제집 쪽을 사진 찍어 올리기',
+        hw: '주간 일문일답',
         test: '소테스트 · 월말테스트 (한국어)' },
       { k: 'k2', name: '단풀반', sub: '심화 개념 및 문제 풀이', lang: [['ja', '일본어']],
         books: [['WON UNIT', '과목별 5권 · OX · 기본 · 심화', ['unit-pol', 'unit-eco', 'unit-soc', 'unit-his', 'unit-geo']]],
-        hw: '과목별 EJU 기출 — 「성적 노트」에 답 입력',
+        hw: 'EJU 기출문제',
         test: '월말테스트 (일본어)' },
       { k: 'k3', name: '실전반', sub: '실전 대비', lang: [['ja', '일본어']],
         books: [['WON STEP', '전과목 한 권 · STEP 1-3 · Final', ['step']], ['I WON', '모의고사 10회'], ['WON PICK', '단원별 문제은행']],
-        hw: null,
+        hw: '수업 때 공지',
         test: '모의고사 · EJU 기출 — 환산점수 · 등수' }
     ],
     special: [
