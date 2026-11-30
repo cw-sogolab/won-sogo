@@ -128,8 +128,10 @@
 @media (min-width:900px){
   .home .hm-in{padding:8px 24px 40px}
   .home .hm-bar{padding:18px 16px 4px}
-  .home .hm-cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px;align-items:start}
-  .home .hm-hero{height:260px}
+  .home .hm-cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px;align-items:stretch}   /* 두 칸의 위·아래 끝을 맞춤 (2026-11-30) */
+  .home .hm-hero{height:auto;min-height:260px;flex:1 1 260px}   /* 오른쪽 칸이 더 길면 몽글이 칸이 늘어나 아래 끝을 맞춤 */
+  .home .hm-b>.hm-rk-slot{margin-top:8px}                       /* 왼쪽 첫 칸과 같은 위 여백 */
+  .home .hm-b>.card:last-child{flex:1 1 auto}                   /* 왼쪽 칸이 더 길면 오른쪽 마지막 카드가 늘어남 */
   .home .hm-hero>.ch{width:170px;margin-left:-85px;bottom:22px}
   .home .hm-hero>.ch svg{width:170px}
   .home .hm-hero .ped{width:200px;height:40px}

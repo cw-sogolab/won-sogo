@@ -94,9 +94,21 @@
 .closet .gd-chip.rare{background:linear-gradient(135deg,#8B6CFF,#FFB81F);color:#fff}
 .closet .gd-sub{margin:10px 0 6px!important;font-size:12.5px!important;font-weight:800;color:var(--sub)!important}
 .closet .gd-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.closet .gd-items li{display:grid;grid-template-columns:34px auto auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:14px;background:var(--soft);font-size:13.5px}
-.closet .gd-items .gd-th{width:34px;height:34px;border-radius:11px;background:var(--card);display:grid;place-items:center;overflow:hidden;line-height:0;color:inherit}
-.closet .gd-items .gd-th svg{width:100%;height:100%;display:block}
+.closet .gd-items li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;background:var(--soft);font-size:13.5px}
+/* 얻는 방법 한눈에: 분류마다 카드 */
+.closet .gd-kinds{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.closet .gd-kind{padding:12px 14px 6px;border-radius:16px;background:var(--soft)}
+.closet .gd-kind h4{margin:0 0 4px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14.5px;font-weight:800;color:var(--ink)}
+.closet .gd-kind h4 span{font:800 12px var(--fn);color:var(--sub)}
+.closet .gd-kind ul{list-style:none;margin:0;padding:0}
+.closet .gd-kind li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 0}
+.closet .gd-kind li+li{border-top:1px solid var(--line2)}
+.closet .gd-kind .gd-th{width:38px;height:38px;border-radius:12px;background:var(--card);display:grid;place-items:center;overflow:hidden;line-height:0}
+.closet .gd-kind .gd-th svg{width:100%;height:100%;display:block}
+.closet .gd-kind .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.closet .gd-kind .tx b{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;color:var(--ink)}
+.closet .gd-kind .tx span{font-size:12.5px;line-height:1.45;color:var(--body)}
+.closet .gd-kind .gd-chip{height:20px;padding:0 7px;border-radius:7px;font-size:11px}
 .closet .gd-items b{font-weight:800;color:var(--ink);white-space:nowrap}
 .closet .gd-items small{font-size:11.5px;font-weight:700;color:var(--sub)}
 .closet .gd-items span{color:var(--body);min-width:0}
@@ -109,7 +121,7 @@
 @media (max-width:600px){
   .closet .cl-gd{align-items:flex-end;padding:0}
   .closet .gd-sheet{max-width:none;border-radius:28px 28px 0 0;max-height:88vh;padding-bottom:env(safe-area-inset-bottom)}
-  .closet .gd-items li{grid-template-columns:34px auto minmax(0,1fr) auto}
+  .closet .gd-items li{grid-template-columns:auto minmax(0,1fr) auto}
   .closet .gd-items small{display:none}
 }
 

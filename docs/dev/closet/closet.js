@@ -96,14 +96,19 @@
     save();
   }
   /* ── 사용설명서 (꾸미기 위쪽 「사용설명서」 버튼) — 힙·희귀 목록은 서버가 준 조건(cond) 그대로 ── */
-  function guideList(grade) {
-    var KN = { body: '색', hat: '모자', glasses: '안경', charm: '키링', bg: '배경', hand: '소지품' };
-    var list = KINDS.reduce(function (a, k) { return a.concat(itemsFor(k[0]).filter(function (x) { return x.grade === grade; })); }, []);
-    if (!list.length) return '';
-    return '<ul class="gd-items">' + list.map(function (x) {
-      var th = window.HubMongle && HubMongle.icon ? HubMongle.icon(x.kind, x.id, 32) : '';   // 아이템 작은 그림 (2026-11-30 선생님)
-      return '<li><span class="gd-th" aria-hidden="true">' + th + '</span><b>' + esc(x.name) + '</b><small>' + KN[x.kind] + '</small><span>' + (x.cond ? esc(x.cond) : '—') + '</span>' + (x.owned ? '<i class="gd-got">얻음</i>' : '') + '</li>';
-    }).join('') + '</ul>';
+  /* 「얻는 방법 한눈에」 — 분류(색·모자·안경…)마다 카드 하나 (2026-11-30 선생님: 별 안내 카드처럼 묶어서 · 아이템 작은 그림). 힙·희귀만(상점 것은 별로 삼) */
+  function guideKinds() {
+    var GN = { hip: '\uD799', rare: '\uD76C\uADC0' };   // 힙 · 희귀
+    return KINDS.map(function (k) {
+      var list = itemsFor(k[0]).filter(function (x) { return x.grade === 'hip' || x.grade === 'rare'; });
+      if (!list.length) return '';
+      var got = list.filter(function (x) { return x.owned; }).length;
+      return '<div class="gd-kind"><h4>' + k[1] + '<span class="num">' + got + ' / ' + list.length + '</span></h4><ul>' + list.map(function (x) {
+        var th = window.HubMongle && HubMongle.icon ? HubMongle.icon(x.kind, x.id, 32) : '';
+        return '<li><span class="gd-th" aria-hidden="true">' + th + '</span><div class="tx"><b>' + esc(x.name) + '<i class="gd-chip ' + x.grade + '">' + GN[x.grade] + '</i></b><span>' + (x.cond ? esc(x.cond) : '—') + '</span></div>' +
+          (x.owned ? '<i class="gd-got">얻음</i>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+    }).join('');
   }
   function guideHtml() {
     var star = !CH.local && typeof CH.star === 'number';
@@ -118,7 +123,7 @@
           '<div><i class="gd-chip hip">힙</i><p><b>성실하게</b> — 출석 · 숙제 기한 · 퇴근 미션을 꾸준히 하면 열려요.</p></div>' +
           '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 아래를 한 번 이룰 때마다 희귀 아이템이 하나씩 열려요.<br>· 개념·단풀반: <b>월말테스트에서 반 3등 안</b><br>· 실전반: <b>EJU 기출 회차에서 1등</b><br>(4명 이상 응시한 시험만 인정해요)</p></div>' +
           '<div><i class="gd-chip shop">상점</i><p><b>별로 사기</b> — 모은 별로 사요. 그라데이션 색은 상점에서만 살 수 있어요.</p></div></div></section>' +
-        '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><p class="gd-sub">힙</p>' + guideList('hip') + '<p class="gd-sub">희귀</p>' + guideList('rare') + '</section>' +
+        '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><div class="gd-kinds">' + guideKinds() + '</div></section>' +
         (star ? '<section><h3><span class="gd-n">5</span>별</h3>' +
           '<p class="gd-sub">이렇게 모아요</p><ul class="gd-earn">' + [[10, '조건을 채워<br><b>힙·희귀 아이템</b> 얻기'], ['2~', '<b>퇴근 미션</b> 첫 시도에<br>20문제 이상 맞히기'], [20, '한 달 수업<br><b>완강</b>']].map(function (w) {
             return '<li><span class="pl"><i class="ic">' + ic('coin') + '</i><b class="num">+' + w[0] + '</b></span><span>' + w[1] + '</span></li>';
