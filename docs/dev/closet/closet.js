@@ -118,7 +118,7 @@
           '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 테스트 점수로 열려요. 실전반은 모의고사 3등 안에 들어도 얻어요.</p></div>' +
           '<div><i class="gd-chip shop">상점</i><p><b>별로 사기</b> — 모은 별로 사요. 그라데이션 색은 상점에서만 살 수 있어요.</p></div></div></section>' +
         '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><p class="gd-sub">힙</p>' + guideList('hip') + '<p class="gd-sub">희귀</p>' + guideList('rare') + '</section>' +
-        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p><b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>, <b>완강 1번 = 별 30개</b>로 쌓여요. 완강은 한 반의 한 달 수업 날마다 퇴근 미션을 낸 거예요. 위쪽 별 개수를 누르면 남은 별과 별 랭킹이 보여요.</p>' +
+        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p><b>조건을 채워 얻은 힙·희귀 아이템 1개 = 별 10개</b>(상점에서 산 아이템은 별을 돌려주지 않아요), <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>, <b>완강 1번 = 별 30개</b>로 쌓여요. 완강은 한 반의 한 달 수업 날마다 퇴근 미션을 낸 거예요. 위쪽 별 개수를 누르면 남은 별과 별 랭킹이 보여요.</p>' +
           '<p class="gd-sub">별로 할 수 있는 것</p><ul class="gd-items gd-soon">' +
             '<li><b>별 상점</b><span>「상점」 칸의 아이템을 별로 사요. 여러 가지 색, 그라데이션 색(상점에서만), 동물 귀·리본, 간식 키링, 배경, 소지품이 있어요. 산 아이템은 바로 입혀져요.</span></li>' +
             '<li><b>별 랭킹</b><span>반 구분 없이 전체 학생 중 이번 달 별을 많이 모은 순서예요. 상점에서 별을 써도 랭킹 별은 줄지 않아요.</span></li>' +
@@ -154,7 +154,7 @@
       // 모자랄 때 (2026-11-30): 모은 만큼 막대 + 더 필요한 수 + 모으는 방법별 몇 번이면 되는지
       : '<div class="by-need"><div class="by-need-top"><span class="by-more"><b class="num">' + need + '</b>개 더 모으면 돼요</span><span class="by-cnt">' + coin + '<b class="num">' + left + '</b><em class="num">/ ' + x.price + '</em></span></div>' +
           '<div class="by-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + x.price + '" aria-valuenow="' + left + '" aria-label="모은 별"><i style="width:' + pct + '%"></i></div></div>' +
-        '<p class="by-how-t">한 가지 방법으로만 모은다면</p><ul class="by-how">' + [['quiz', 2, '퇴근 미션 첫 도전 통과', '번'], ['item', 10, '새 아이템 얻기', '개'], ['full', 30, '한 달 완강', '번']].map(function (w) {
+        '<p class="by-how-t">한 가지 방법으로만 모은다면</p><ul class="by-how">' + [['quiz', 2, '퇴근 미션 첫 도전 통과', '번'], ['item', 10, '힙·희귀 아이템 조건 달성', '개'], ['full', 30, '한 달 완강', '번']].map(function (w) {
           return '<li class="' + w[0] + '"><span class="pl">' + coin + '<b class="num">+' + w[1] + '</b></span><span class="tx">' + w[2] + '</span><span class="n"><b class="num">' + Math.ceil(need / w[1]) + '</b>' + w[3] + '</span></li>';
         }).join('') + '</ul><button type="button" class="by-go sub" data-gd-close>확인</button>';
     openSheet(sheet('별 상점', '<div class="by"><div class="by-pv">' + pv + '</div><p class="by-nm">' + esc(x.name) + '</p>' + money + '</div>', 'buy'));
