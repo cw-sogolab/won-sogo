@@ -4,7 +4,9 @@
 > 2026-11-26 만듦 — `seiseki`(성적노트)·`kitaku`(퇴근 미션)를 하나로 통합. 작업 기록은 `MERGE.md`, 기획은 `PLAN_V2.md`.
 
 ## 구조
-- `docs/` = GitHub Pages. **본판** `docs/`(아직 「준비 중」 안내만), **개발판** `docs/dev/`.
+- `docs/` = GitHub Pages. **본판** `docs/`(2026-11-30 기준 아직 「준비 중」 안내 — `tools/promote.sh front` 로 개발판을 복사해 올림), **개발판** `docs/dev/`. 판은 주소의 `/dev/` 로 가림(서버 주소·저장 키·안내 띠).
+- **본판과 개발판은 같은 DB, 코드만 따로** (2026-11-30 선생님 결정): 서버는 `supabase/functions/api`(개발) → `tools/promote.sh server` → `supabase/functions/api-prod`(본판, `IS_PROD=true`). 본판 서버는 설정 `DEV_ONLY` 의 번호(QA 계정)를 없는 학생처럼 다루고 `CHAR_UNLOCK_ALL` 을 안 봄.
+- 실제 기록장 → DB: `tools/import-xlsx.py --dir <xlsx 폴더> --keep <QA 번호들>` 가 SQL 파일을 만들고, 선생님이 `npx supabase db query --remote=<ref> -f …/import.sql` 로 실행. 학생 정보가 든 파일은 저장소 밖(iCloud `_보관/`)에만.
   - `docs/dev/index.html` 허브(로그인 1회 + 탭), `hub-session.js`, 탭 모듈 `home/` `grades-native/` `qz/`(퇴근 미션) `curriculum/` `qna/` `grades-admin/`, 캐릭터 `assets/mascots.js`.
   - `docs/dev/v2/` 디자인 시안(최종 `sian-final.html`), `3D_RENDER_SPEC.md`(캐릭터·아이템 렌더 규격).
   - `docs/assets/config.js` 서버 주소(본판·개발판).
