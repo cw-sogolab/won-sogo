@@ -930,6 +930,16 @@ t('출석·완강: 수업 날 퇴근 미션 기록이 출석 · 아무도 안 �
   assert.strictEqual(b.starMonth - a.starMonth, b.starTotal - a.starTotal, '이번 달 완강은 이번 달 별');
   T['퀴즈기록'] = []; assert.strictEqual(R('charGet', { tok }).data.fullMonths, 0, '내 기록이 없으면 완강 아님(미션 없는 달이어도)');
 });
+t('로그인: 오늘 수업이 있는 날만 classToday', () => {
+  const { T, R } = qEnv();
+  T['계획서'].filter(r => r['월'] === '2026-10' && r['반종류'] === '개념').forEach(r => { r['날짜'] = '10월6일'; });
+  const v = () => R('login', { code: 'KM482919', dev: 'ct' + Math.random() }).data.classToday;
+  assert.strictEqual(typeof v(), 'boolean');
+  T['반'].forEach(c => { c['요일시간'] = '월 10:00'; }); T['계획서'] = [];   // 계획서가 없으면 반 요일로 — 2026-10-20 은 화요일
+  assert.strictEqual(v(), false);
+  T['반'].forEach(c => { c['요일시간'] = '화목 20:20'; });
+  assert.strictEqual(v(), true);
+});
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
 t('희귀 아이템: 실전반은 모의고사 3등 안(D·E 합쳐서 등수)이면 얻음, 벚꽃은 5번', () => {

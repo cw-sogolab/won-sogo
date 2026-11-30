@@ -325,7 +325,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '5006cd1eb6';
+  var VERSION = 'b306505a18';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -835,6 +835,7 @@ var Logic = (function () {
     var tok = env.uuid();
     env.cache.put('stu:' + tok, stu.code, STU_TTL);
     var v = studentView(env, stu); v.tok = tok;
+    v.classToday = hasClassToday(env, stu);   // 홈 「오늘 할 일」에 퇴근 미션을 넣을지 (2026-11-30)
     return ok(v);
   }
 
@@ -1359,6 +1360,17 @@ var Logic = (function () {
     return memo('classMonths:' + cc, function () {
       var c = classes(env).filter(function (x) { return x.code === cc; })[0];
       return c ? curriculumOf(env, c, planBank(env), calendar(env)) : [];
+    });
+  }
+  /** 오늘 내 반에 수업이 있는지: 이번 달 수업계획서의 수업 날짜(휴강 뺌). 계획서가 없는 반은 반의 요일(「화목 20:20」)로 */
+  function hasClassToday(env, stu) {
+    var today = C.dateOf(env.now()), ym = today.slice(0, 7), wd = '일월화수목금토'.charAt(new Date(dayNum(today) * 86400000).getUTCDay());
+    return stu.classes.some(function (cc) {
+      var c = classes(env).filter(function (x) { return x.code === cc; })[0]; if (!c || !c.active) return false;
+      var m = classMonths(env, cc).filter(function (x) { return x.month === ym; })[0];
+      var days = m ? m.rows.filter(isClassRow).map(function (r) { return planDate(r.date, ym); }) : [];
+      if (days.length) return days.indexOf(today) >= 0;
+      return S(c.time).split(/\s+/)[0].indexOf(wd) >= 0;
     });
   }
   /** 완강한 (반, 달) 수. cut 을 주면 마지막 수업이 cut 전인 달만 */

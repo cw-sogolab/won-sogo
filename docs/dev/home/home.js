@@ -63,9 +63,16 @@
 
   var root = null, gen = 0, O = {}, DATA = { view: null, ch: null, rk: undefined };
 
+  /* 오늘 수업이 있는지: 서버 값(classToday — 수업계획서 날짜). 없으면(옛 서버) 지금 듣는 반의 요일로 */
+  function classToday(view) {
+    if (view && typeof view.classToday === 'boolean') return view.classToday;
+    var cls = (view && view.classes || []).filter(function (c) { return c.current; }), wd = '일월화수목금토'.charAt(new Date().getDay());
+    if (!cls.length) return false;
+    return cls.some(function (c) { var d = String(c.time || '').split(/\s+/)[0]; return !d || d.indexOf(wd) >= 0; });
+  }
   function todoItems(view, done) {
     var cls = (view && view.classes || []).filter(function (c) { return c.current; }), t = ymd(new Date()), out = [];
-    out.push({ label: '퇴근 미션', sub: done ? '마침' : '수업 끝', done: done, go: 'quiz' });
+    if (done || classToday(view)) out.push({ label: '퇴근 미션', sub: done ? '마침' : '수업 끝', done: done, go: 'quiz' });   // 수업 없는 날은 할 일에 안 넣음
     cls.forEach(function (c) {
       (c.hw || []).forEach(function (h) {
         if (h.practice || h.done) return;
@@ -112,7 +119,7 @@
     var view = DATA.view || {}, ch = DATA.ch, name = O.name || view.name || '';
     var show = !ch || ch.show !== false, st = ch && ch.state || null;
     var done = missionDoneToday(O.session && O.session.code, name, O.session && O.session.env);
-    var todo = todoItems(view, done), left = todo.filter(function (x) { return !x.done; }).length;
+    var todo = todoItems(view, done), left = todo.filter(function (x) { return !x.done; }).length, has = classToday(view);
     var nx = nextItem(ch), sk = streak(ch), star = ch && !ch.local && typeof ch.star === 'number' ? ch.star : null;
 
     var cls = (view.classes || []).filter(function (c) { return c.current; });
@@ -136,18 +143,19 @@
           (x.done ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') +
           '</i><span>' + esc(x.label) + '</span><b>' + esc(x.sub) + '</b></li>';
       }).join('') + '</ul></div>';
+    var scene = show && st && st.bg && st.bg !== 'none' && window.HubMongle && HubMongle.backdrop ? HubMongle.backdrop(st.bg) : '';   // 배경 아이템
     var hero = show
-      ? '<div class="card hm-hero"><button class="say" type="button" data-todo aria-expanded="false" aria-label="오늘 할 일 목록 보기">' + sayTxt + '<i class="chev" aria-hidden="true"></i></button>' +
+      ? '<div class="card hm-hero' + (scene ? ' has-bg' : '') + '">' + (scene ? '<div class="bd" aria-hidden="true">' + scene + '</div>' : '') + '<button class="say" type="button" data-todo aria-expanded="false" aria-label="오늘 할 일 목록 보기">' + sayTxt + '<i class="chev" aria-hidden="true"></i></button>' +
         // 말풍선을 누르면 남은 일 목록(퇴근 미션 + 마감 지났거나 오늘까지인 숙제)이 펼쳐짐 — 2026-11-30
-        '<div class="say-list" hidden><ul>' + todo.map(function (x) {
+        '<div class="say-list" hidden><ul>' + (todo.length ? '' : '<li class="done"><span>남은 일이 없어요</span></li>') + todo.map(function (x) {
           return '<li class="' + (x.done ? 'done' : '') + (x.late ? ' late' : '') + '" data-go="' + x.go + '"><i class="dot ' + (x.done ? 'done' : 'yet') + '"></i><span>' + esc(x.label) + '</span><b>' + esc(x.sub) + '</b></li>';
         }).join('') + '</ul></div>' +
         '<button class="dress" type="button" data-open="closet">꾸미기</button><div class="ped"></div>' +
         '<button class="ch" type="button" data-open="closet" aria-label="내 몽글이 꾸미기">' + mg(st, 140, { expr: left ? 'base' : 'happy', anim: true }) + '</button></div>'
       : '<div class="card hm-hero off">' + todoHtml + '</div>';
 
-    var mission = '<div class="card hm-mission"><div class="tile"><i class="ic">' + ic('house') + '</i></div><div class="tx"><small>오늘 할 일</small><strong>' + (done ? '퇴근 미션 마침' : '퇴근 미션') + '</strong></div>' +
-      '<button class="go' + (done ? ' sub' : '') + '" type="button" data-go="quiz">' + (done ? '다시 보기' : '시작') + '</button></div>';
+    var mission = '<div class="card hm-mission"><div class="tile"><i class="ic">' + ic('house') + '</i></div><div class="tx"><small>' + (done || has ? '오늘 할 일' : '오늘은 수업이 없어요') + '</small><strong>' + (done ? '퇴근 미션 마침' : '퇴근 미션') + '</strong></div>' +
+      '<button class="go' + (done || !has ? ' sub' : '') + '" type="button" data-go="quiz">' + (done ? '다시 보기' : has ? '시작' : '연습하기') + '</button></div>';
 
     var next = nx ? '<div class="card hm-next" data-open="closet" role="button" tabindex="0"><div class="rowx"><span>다음 아이템까지</span><b><span class="num">' + nx.left + '</span> 남음</b></div>' +
       '<div class="track"><div class="prog"><i style="width:' + Math.max(4, Math.round(nx.r * 100)) + '%"></i></div><i class="ic">' + ic('gift') + '</i></div>' +

@@ -217,7 +217,7 @@
       '<div class="cl-cols"><div class="cl-left"><div class="cl-pv card"><span class="hint' + (show ? '' : ' off') + '">' + (show ? '미리 보기' : '캐릭터 끔 · 여기서만 보여요') + '</span><div class="ped"></div><div class="ch"></div></div>' +
         (CH.local ? '<p class="cl-note">지금은 기본 아이템만 입을 수 있어요. 고른 것은 이 기기에 기억해요.</p>' : '') + '</div>' +
       '<div class="cl-right"><div class="cl-seg">' + KINDS.map(function (k) { return '<button type="button" data-tab="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="cl-gfil"><button type="button" data-g="">전체</button><button type="button" class="g-rare" data-g="rare"><i></i>희귀</button><button type="button" class="g-hip" data-g="hip"><i></i>힙</button><button type="button" class="g-shop" data-g="shop"><i></i>상점</button><span class="why">희귀 = 성적 · 힙 = 성실<br>상점 = 별로 사기</span></div>' +
+        '<div class="cl-gfil"><button type="button" data-g="">전체</button><button type="button" class="g-rare" data-g="rare"><i></i>희귀</button><button type="button" class="g-hip" data-g="hip"><i></i>힙</button><button type="button" class="g-shop" data-g="shop"><i></i>상점</button></div>' +
         '<div class="cl-grid"></div></div></div>' +
       '<div class="cl-toast" role="status" aria-live="polite"></div></div>';
     drawPv(); drawCtl(); drawGrid();
