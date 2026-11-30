@@ -696,7 +696,7 @@ const BUILD = {
     const sameType = shuffle(cands.filter(x=>x.t===e.t), r), rest=shuffle(cands, r);
     const w=[]; for(const x of [...sameType,...rest]){ if(w.length>=3) break; if(!w.includes(x) && !w.some(z=>z.ko===x.ko)) w.push(x); }
     const c=mk(e, w, r, x=>({main:x.ko, sub:x.ja}));
-    return {...c, tag:"연도 → 사건", prompt:`<span class="big" style="font-family:var(--f-mono);font-weight:500">${e.y}년</span>에 있었던 일은?`, explain:chronoExplain([e,...w], e)};
+    return {...c, tag:"연도 → 사건", prompt:`<span class="big">${e.y}년</span>에 있었던 일은?`, explain:chronoExplain([e,...w], e)};
   },
   eventToYear(e, r, pool){
     const ys=new Set([e.y]); const w=[];
