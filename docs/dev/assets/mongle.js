@@ -2,19 +2,26 @@
  * 기준 그림: docs/dev/v2/sian-final.html 의 charSVG(B 3D 클레이). 전역은 HubMongle 하나만 만든다.
  *
  *   HubMongle.svg(state, size, opts)    → SVG 문자열
- *       state = {body, hat, glasses, charm}  (없거나 모르는 값이면 기본: lavender·none·none·none)
+ *       state = {body, hat, glasses, charm, bg, hand}  (없거나 모르는 값이면 기본: lavender·none·none·none·none·none. 옛 4칸 상태도 그대로 받음)
+ *               hand(소지품) = 왼손(화면 왼쪽, 키링 반대편)에 든 물건. 'none' 이 아니면 늘 그림.
+ *               bg(배경)     = opts.bg===true 일 때만 그림 안에 둥근 네모 판으로 깔림. 넓은 카드에는 backdrop() 을 따로 깐다.
  *       size  = 가로·세로 px(정사각형). 0·없음이면 width:100% (부모 폭을 따름)
- *       opts  = {expr:'base'|'happy'|'wow', anim:bool, shadow:bool(기본 true), label:'읽어 줄 이름', standalone:bool}
+ *       opts  = {expr:'base'|'happy'|'wow', anim:bool, shadow:bool(기본 true), label:'읽어 줄 이름', standalone:bool, bg:bool(기본 false)}
  *               anim 을 안 주면 64px 이상(또는 100%)만 움직임. standalone:true 면 공용 defs 까지 SVG 안에 넣음(그림 파일·shadow DOM 용).
+ *               bg:true 이고 state.bg 가 있으면 viewBox 전체에 배경 판(둥근 모서리)을 깔고 그 위에 그림자·캐릭터. 이때 숨쉬기 움직임은 판이 아니라 캐릭터(hm-act)만.
+ *   HubMongle.backdrop(id, opts)        → 넓은 칸(2:1~16:9)에 까는 배경 SVG 문자열. viewBox 0 0 400 240 · slice · 100%×100%. 'none'·모르는 값이면 ''.
+ *               가운데 아래(캐릭터 자리)는 비워 둔 그림. 캐릭터는 부르는 쪽이 위에 겹친다. opts.square:true 면 240×240 판(정사각 칸용).
+ *               그림이라 다크 모드에서도 색이 안 바뀜. 어두운 배경(night·tokyo)은 svg 에 data-tone="dark", 나머지는 "light".
+ *               어두운 배경 위에 캐릭터를 겹칠 때 감싸는 요소에 class="hm-on-dark" 를 주면 어두운 몸·아이템의 밝은 윤곽이 라이트 모드에서도 켜진다(opts.bg 판은 알아서 켬).
  *   HubMongle.avatar(state, size, opts) → opts.show===false 면 opts.initial 첫 글자 동그라미(토큰 --pt), 아니면 그림자 없는 svg
  *   HubMongle.items                     → [{id, kind, grade, name}] (DESIGN.md 표 순서, 고정)
- *   HubMongle.pop(el[, part])           → el 안 캐릭터 「쏙」+반짝이. part='hat'|'glasses'|'charm' 이면 그 부품이 떨어지듯 들어옴. reduced-motion 이면 아무것도 안 함
+ *   HubMongle.pop(el[, part])           → el 안 캐릭터 「쏙」+반짝이. part='hat'|'glasses'|'charm'|'hand' 이면 그 부품이 떨어지듯 들어옴. reduced-motion 이면 아무것도 안 함
  *   HubMongle.mount()                   → <style id="hm-style"> + <svg id="hm-defs"> 를 한 번만 넣음(svg()가 알아서 부름)
- *   HubMongle.icon(kind, id, size)      → (덤) 꾸미기 칸용 아이템만 그린 정사각 SVG 문자열
+ *   HubMongle.icon(kind, id, size)      → (덤) 꾸미기 칸용 아이템만 그린 정사각 SVG 문자열 (bg = 배경 축소판, hand = 물건만)
  *
  * 크기별 품질: 96px 이상 = 점토 결·반사광·흐린 그림자(무거운 필터) · 44~95px = 가벼운 안쪽 그림자만 · 43px 이하 = 필터 없음 + 눈·안경·키링 크게.
  * id 충돌: 공용 그라데이션·필터는 「hm-」, 캐릭터마다 필요한 clipPath·mask 는 「hm<번호>-」 접두어.
- * 3D 렌더 PNG 로 바꿀 때: 층 순서(몸 → 얼굴 → 안경 → 모자 → 키링)를 hm-l-* 그룹으로 나눠 두었으니 이 파일 안에서만 <image> 층으로 바꾼다.
+ * 3D 렌더 PNG 로 바꿀 때: 층 순서(배경 → 몸 → 얼굴 → 안경 → 모자 → 키링 → 소지품)를 hm-l-* 그룹으로 나눠 두었으니 이 파일 안에서만 <image> 층으로 바꾼다.
  */
 (function (W) {
   'use strict';
@@ -42,15 +49,20 @@
     ['none', 'glasses', 'basic', '없음'], ['round', 'glasses', 'basic', '동글 안경'], ['sun', 'glasses', 'hip', '선글라스'], ['square', 'glasses', 'hip', '네모 안경'], ['star', 'glasses', 'rare', '별 안경'],
     ['heart', 'glasses', 'shop', '하트 안경'],
     ['none', 'charm', 'basic', '없음'], ['star', 'charm', 'basic', '별 키링'], ['heart', 'charm', 'hip', '하트'], ['bolt', 'charm', 'hip', '번개'], ['chain', 'charm', 'hip', '체인'], ['fuji', 'charm', 'rare', '후지산'], ['sakura', 'charm', 'rare', '벚꽃'],
-    ['clover', 'charm', 'shop', '네잎클로버'], ['onigiri', 'charm', 'shop', '주먹밥'], ['strawberry', 'charm', 'shop', '딸기'], ['taiyaki', 'charm', 'shop', '붕어빵']
+    ['clover', 'charm', 'shop', '네잎클로버'], ['onigiri', 'charm', 'shop', '주먹밥'], ['strawberry', 'charm', 'shop', '딸기'], ['taiyaki', 'charm', 'shop', '붕어빵'],
+    /* 배경·소지품 (2026-11-30). id 는 종류 안에서만 고유(bg sakura·night·sky ≠ charm sakura · body night·sky) */
+    ['none', 'bg', 'basic', '없음'], ['desk', 'bg', 'hip', '공부방'], ['sakura', 'bg', 'rare', '벚꽃길'],
+    ['sky', 'bg', 'shop', '푸른 하늘'], ['night', 'bg', 'shop', '밤하늘'], ['beach', 'bg', 'shop', '바닷가'], ['torii', 'bg', 'shop', '도리이'], ['tokyo', 'bg', 'shop', '도쿄 야경'],
+    ['none', 'hand', 'basic', '없음'], ['pencil', 'hand', 'basic', '연필'], ['book', 'hand', 'hip', '책'], ['trophy', 'hand', 'rare', '트로피'],
+    ['balloon', 'hand', 'shop', '풍선'], ['icecream', 'hand', 'shop', '아이스크림'], ['bubbletea', 'hand', 'shop', '버블티'], ['passport', 'hand', 'shop', '여권'], ['lightstick', 'hand', 'shop', '응원봉']
   ].map(function (r) { return Object.freeze({ id: r[0], kind: r[1], grade: r[2], name: r[3] }); });
   Object.freeze(ITEMS);
 
-  var VALID = { body: {}, hat: {}, glasses: {}, charm: {} };
+  var VALID = { body: {}, hat: {}, glasses: {}, charm: {}, bg: {}, hand: {} };
   ITEMS.forEach(function (it) { VALID[it.kind][it.id] = it; });
-  var DEF = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none' };
+  var DEF = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' };
   /* 시안에서 쓰던 옛 이름도 받아 줌 */
-  var ALIAS = { body: { lav: 'lavender' }, hat: { headphones: 'headphone' }, glasses: { shade: 'sun' }, charm: {} };
+  var ALIAS = { body: { lav: 'lavender' }, hat: { headphones: 'headphone' }, glasses: { shade: 'sun' }, charm: {}, bg: {}, hand: {} };
 
   function norm(st) {
     st = st && typeof st === 'object' ? st : {};
@@ -61,7 +73,8 @@
     }
     return {
       body: pick('body', pick('body', st.body) !== DEF.body || st.color == null ? st.body : st.color),
-      hat: pick('hat', st.hat), glasses: pick('glasses', st.glasses), charm: pick('charm', st.charm)
+      hat: pick('hat', st.hat), glasses: pick('glasses', st.glasses), charm: pick('charm', st.charm),
+      bg: pick('bg', st.bg), hand: pick('hand', st.hand)
     };
   }
 
@@ -170,6 +183,13 @@
     });
     SHARED = s;
     return s;
+  }
+  /* 소지품용 공용 색 (2026-11-30). 따로 둔 까닭: standalone 그림에 소지품이 없으면 예전과 똑같은 defs 만 넣으려고 */
+  var SHARED2 = '';
+  function handDefs() {
+    if (!SHARED2) SHARED2 = rad('gBalloon', '#FFB4B4', '#F2485C', '#B4183A') + lin('gTea', '#FBE6CC', '#D29A68') + lin('gNavy', '#5263C2', '#1A2260') +
+      lin('gCone', '#FFDC96', '#D08A34') + lin('gSoft', '#FFFBFD', '#FFB5CF') + fade('gGlow', '#FFE366', 0.75);
+    return SHARED2;
   }
   function finish(s, shared, inst) {
     return s.replace(/(id="|url\(#)@/g, function (m, a) { return a + shared; })
@@ -481,6 +501,392 @@
     return '<g clip-path="url(#$cpBody)"><g transform="translate(1 7)"' + (c.q === 'hi' ? ' filter="url(#@fBlur)" opacity=".26"' : ' opacity=".14"') + ' fill="#2B1F6B" stroke="#2B1F6B" stroke-width="0">' + t[k] + '</g></g>';
   }
 
+  /* ════ 2-b. 소지품(hand) — 2026-11-30 ════
+   * 그림 좌표: 손이 쥐는 자리가 (0,0), 물건은 위(-y)로 뻗음. handLayer()가 표정별 손 위치로 옮기고, 그 위에 팔을 한 번 더 그려 「쥔」 모양을 만든다. */
+  var HAND = {
+    /* 연필: 노란 몸 + 나무 깎은 끝 + 은색 물림쇠 + 분홍 지우개 */
+    pencil: function (c) {
+      return '<path d="M-6 -29L0 -49L6 -29Z" fill="url(#@gKhaki)" stroke="url(#@gKhaki)" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<path d="M-2 -43.5L0 -49.5L2 -43.5Z" fill="#3A3350" stroke="#3A3350" stroke-width="2" stroke-linejoin="round"/>' +
+        '<rect x="-7.5" y="-30" width="15" height="47" rx="2.2" fill="url(#@gGold)"' + fl(c, 'S') + '/>' +
+        '<path d="M-2.6 -28V16M2.8 -28V16" stroke="#D98F00" stroke-opacity=".4" stroke-width="1.2" fill="none"/>' +
+        '<path d="M-7.5 20V24Q-7.5 32.5 0 32.5Q7.5 32.5 7.5 24V20Z" fill="url(#@gPink)"' + fl(c, 'S') + '/>' +
+        '<rect x="-8" y="15" width="16" height="8" rx="1.6" fill="url(#@gSilver)" stroke="#8C86AB" stroke-width=".7"/>' +
+        '<path d="M-8 17.8H8M-8 20.4H8" stroke="#8C86AB" stroke-opacity=".7" stroke-width=".8"/>' +
+        hl(-4.6, -8, 1.5, 15, 0, 0.75);
+    },
+    /* 책: 덮은 파란 양장본 + 금박 이름판(글자 없음) + 책갈피 끈 */
+    book: function (c) {
+      return ol('<rect x="-17" y="-25" width="35" height="48.5" rx="3.5"/>') +
+        '<path d="M3 20V32L6.5 29L10 32V20Z" fill="url(#@gCoral)"/>' +
+        '<rect x="-13.5" y="-22" width="31.5" height="45.5" rx="2.5" fill="url(#@gCream)" stroke="#CFC6E6" stroke-width=".8"/>' +
+        '<path d="M15.6 -18V20M13 21.2H-10" stroke="#BDB4DA" stroke-opacity=".8" stroke-width=".8" fill="none"/>' +
+        '<rect x="-17" y="-25" width="31.5" height="45.5" rx="3.5" fill="url(#@gBlue)"' + fl(c, 'S') + '/>' +
+        '<path d="M-17 -21.5Q-17 -25 -13.5 -25H-10V20.5H-13.5Q-17 20.5 -17 17Z" fill="url(#@gBlueD)"/>' +
+        '<path d="M-10 -25V20.5" stroke="#232CA0" stroke-opacity=".45" stroke-width="1"/>' +
+        '<rect x="-5.5" y="-18" width="16" height="11" rx="2.5" fill="url(#@gGold)"/>' +
+        '<path d="M-5.5 9H10.5M-5.5 13.5H4" stroke="#FFE38A" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/>' +
+        hl(2, -22, 8, 1.5, 0, 0.5) + dot(-13.5, -20.5, 1.3, 0.8);
+    },
+    /* 트로피(희귀): 금속 금 컵 + 손잡이 + 나무 받침 + 반짝이 */
+    trophy: function (c) {
+      return '<rect x="-12" y="2" width="24" height="9.5" rx="3" fill="url(#@gBearD)"' + fl(c, 'S') + '/>' +
+        '<rect x="-5.5" y="4.6" width="11" height="4" rx="1.6" fill="url(#@gGold)"/>' +
+        '<path d="M-3.6 -15H3.6L5.6 3H-5.6Z" fill="url(#@gGoldD)"/><ellipse cx="0" cy="-8.5" rx="6.2" ry="3" fill="url(#@gMetal)"/>' +
+        '<g fill="none" stroke-linecap="round"><path d="M-14 -39C-25.5 -39 -25 -22.5 -10.5 -21.5M14 -39C25.5 -39 25 -22.5 10.5 -21.5" stroke="#A86A00" stroke-opacity=".7" stroke-width="' + sw(c, 6.2) + '"/>' +
+        '<path d="M-14 -39C-25.5 -39 -25 -22.5 -10.5 -21.5M14 -39C25.5 -39 25 -22.5 10.5 -21.5" stroke="url(#@gMetal)" stroke-width="' + sw(c, 4) + '"/></g>' +
+        '<path d="M-15.5 -45H15.5C15.5 -25 9.5 -14.5 0 -14.5C-9.5 -14.5 -15.5 -25 -15.5 -45Z" fill="url(#@gMetal)"' + fl(c, 'S') + '/>' +
+        '<ellipse cx="0" cy="-45" rx="15.5" ry="3.6" fill="#FFF3B8" stroke="#D99400" stroke-width=".8"/><ellipse cx="0" cy="-44.6" rx="12" ry="2.1" fill="#C98600" opacity=".65"/>' +
+        '<path d="' + starPath(0.5, -31, 6.4, 3) + '" fill="#FFF8D2" opacity=".9"/>' +
+        hl(-9, -33, 2.2, 8, 8, 0.75) + dot(-10.5, -40, 1.3, 0.95) +
+        glint(c, 18, -52, 6.5) + glint(c, -21, -11, 3.6);
+    },
+    /* 풍선: 빨간 풍선이 끈에 달려 손 위로 뜸. pose 마다 끈 길이·기울기가 다름(머리 옆, viewBox 안) */
+    balloon: function (c, pose, lim) {
+      var q = BALLOON[pose] || BALLOON.base, x = q[0], y = -(lim ? Math.min(q[1], lim) : q[1]);
+      return '<path d="M0 0Q' + fx(x * 0.2 + 5) + ' ' + fx(y * 0.45) + ' ' + x + ' ' + fx(y + 23) + '" stroke="#8F89B0" stroke-width="' + sw(c, 1.7) + '" stroke-linecap="round" fill="none"/>' +
+        '<path d="M' + fx(x - 3.6) + ' ' + fx(y + 24.5) + 'L' + x + ' ' + fx(y + 18.5) + 'L' + fx(x + 3.6) + ' ' + fx(y + 24.5) + 'Z" fill="#C21E3E" stroke="#C21E3E" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<ellipse cx="' + x + '" cy="' + y + '" rx="17" ry="20.5" fill="url(#@gBalloon)"' + fl(c, 'S') + '/>' +
+        '<path d="M' + fx(x + 8) + ' ' + fx(y + 12) + 'Q' + fx(x + 13) + ' ' + fx(y + 5) + ' ' + fx(x + 13) + ' ' + fx(y - 3) + '" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round" fill="none"/>' +
+        hl(x - 6.5, y - 8.5, 3.6, 7, 28, 0.9) + dot(x - 10, y + 2, 1.4, 0.8);
+    },
+    /* 아이스크림: 와플 콘 + 3단 소프트크림(딸기우유 빛) */
+    icecream: function (c) {
+      return '<path d="M-11.5 -7L0 26L11.5 -7Z" fill="url(#@gCone)" stroke="#A8641A" stroke-opacity=".55" stroke-width="1" stroke-linejoin="round"' + fl(c, 'S') + '/>' +
+        '<path d="M-7 -3L3 15.5M-1 -5L7 4.5M7 -3L-3 15.5M1 -5L-7 4.5" stroke="#A8641A" stroke-opacity=".4" stroke-width="1" stroke-linecap="round" fill="none"/>' +
+        '<g fill="url(#@gSoft)" stroke="#E98BB0" stroke-opacity=".6" stroke-width=".9"' + fl(c, 'S') + '>' +
+        '<path d="M-4.6 -38C-4.2 -46 2 -50 5.4 -47.6C2.4 -45.6 4.6 -41 4.6 -38Z" stroke-linejoin="round"/>' +
+        '<ellipse cx="0" cy="-35" rx="8" ry="6.2"/><ellipse cx="0.4" cy="-25.5" rx="11.5" ry="7.4"/><ellipse cx="0" cy="-14.5" rx="15" ry="8.6"/></g>' +
+        '<path d="M-12 -12.5Q0 -6.5 12.5 -13M-8.5 -23.5Q0 -18.5 9.5 -24M-5.5 -33Q0 -29.8 6 -33.4" stroke="#E57AA6" stroke-opacity=".4" stroke-width="1.3" stroke-linecap="round" fill="none"/>' +
+        '<rect x="-13" y="-10" width="26" height="6.4" rx="3.2" fill="url(#@gCone)" stroke="#A8641A" stroke-opacity=".5" stroke-width=".9"/>' +
+        hl(-6.5, -18.5, 4.4, 2, -18, 0.95) + hl(-4.5, -29, 3, 1.5, -18, 0.9) + dot(-0.5, -44, 1.2, 0.9);
+    },
+    /* 버블티: 밀크티 컵 + 뚜껑 + 굵은 빨대 + 타피오카 펄 */
+    bubbletea: function (c) {
+      var pearls = [[-6.2, 15.2], [-0.4, 16.6], [5.6, 15.2], [-3.4, 10.4], [2.6, 10.8], [7.4, 9.6], [-8, 9.4]], s = '', i;
+      for (i = 0; i < pearls.length; i++) s += '<circle cx="' + pearls[i][0] + '" cy="' + pearls[i][1] + '" r="2.7" fill="#3B2418"/><circle cx="' + fx(pearls[i][0] - 0.8) + '" cy="' + fx(pearls[i][1] - 0.9) + '" r=".8" fill="#fff" opacity=".7"/>';
+      return '<path d="M3.5 -24L9.5 -51" stroke="#B5205C" stroke-width="' + sw(c, 5.6) + '" stroke-linecap="round" fill="none"/>' +
+        '<path d="M3.5 -24L9.5 -51" stroke="url(#@gPink)" stroke-width="' + sw(c, 3.8) + '" stroke-linecap="round" fill="none"/>' +
+        '<path d="M-13.5 -24H13.5L10.6 18Q10.2 22.5 6.5 22.5H-6.5Q-10.2 22.5 -10.6 18Z" fill="url(#@gTea)" stroke="#A8744A" stroke-opacity=".55" stroke-width="1"' + fl(c, 'S') + '/>' +
+        '<path d="M-13.5 -24H13.5L12.8 -14.5Q0 -10.5 -12.8 -14.5Z" fill="#FFF8EC" opacity=".8"/>' + s +
+        '<rect x="-15.5" y="-28.5" width="31" height="6.8" rx="3.2" fill="url(#@gCream)" stroke="#BDB4DA" stroke-width=".9"/>' +
+        hl(-8, -3, 1.7, 12, 3, 0.65) + dot(-11, -25.4, 1.1, 0.9);
+    },
+    /* 여권: 남색 작은 수첩 + 금색 지구본 표시(실제 문장·글자 없음) */
+    passport: function (c) {
+      return ol('<rect x="-15.5" y="-22" width="31" height="43" rx="3.5"/>') +
+        '<rect x="-13" y="-20" width="28.5" height="41" rx="2.5" fill="url(#@gCream)" stroke="#CFC6E6" stroke-width=".8"/>' +
+        '<rect x="-15.5" y="-22" width="28.5" height="41" rx="3.5" fill="url(#@gNavy)"' + fl(c, 'S') + '/>' +
+        '<path d="M-12 -21.5V18.5" stroke="#0B1242" stroke-opacity=".4" stroke-width="1.4"/>' +
+        '<g fill="none" stroke="url(#@gGold)" stroke-width="' + sw(c, 1.6) + '" stroke-linecap="round"><circle cx="-0.8" cy="-6" r="7.8"/><ellipse cx="-0.8" cy="-6" rx="3.3" ry="7.8"/>' +
+        '<path d="M-8.6 -6H7M-7.2 -10.2Q-0.8 -8.2 5.6 -10.2M-7.2 -1.8Q-0.8 -3.8 5.6 -1.8"/></g>' +
+        '<rect x="-6.6" y="8" width="11.6" height="2.8" rx="1.4" fill="url(#@gGold)" opacity=".9"/>' +
+        hl(-6, -18.6, 6, 1.4, 0, 0.45) + dot(-12.6, -18.4, 1.1, 0.7);
+    },
+    /* 응원봉: 손잡이 + 빛나는 둥근 머리 안의 별 */
+    lightstick: function (c) {
+      return '<circle cx="0" cy="-28" r="25" fill="url(#@gGlow)"/>' +
+        '<rect x="-5.2" y="-10" width="10.4" height="38" rx="5.2" fill="url(#@gCream)" stroke="#BDB4DA" stroke-width=".9"' + fl(c, 'S') + '/>' +
+        '<rect x="-5.2" y="2" width="10.4" height="5.4" fill="url(#@gPink)"/><circle cx="0" cy="14" r="1.8" fill="#B9B3D6"/>' +
+        '<rect x="-8.4" y="-14" width="16.8" height="6.6" rx="3.3" fill="url(#@gPinkD)"/>' +
+        '<circle cx="0" cy="-28" r="16.5" fill="#FFFBE2" fill-opacity=".62" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="1.5"/>' +
+        '<path d="' + starPath(0, -27.4, 10.6, 5) + '" fill="url(#@gGold)" stroke="url(#@gGold)" stroke-width="2.6" stroke-linejoin="round"' + fl(c, 'S') + '/>' +
+        '<path d="M-11.4 -33.6A13 13 0 0 1 -3.6 -40.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".95"/>' +
+        dot(9.5, -20, 1.4, 0.8) + dot(-2.6, -30.6, 1.5, 0.9);
+    }
+  };
+  /* [기본 기울기°, 배율, 아이콘 기울기°, 손 위치 보정 x] */
+  var HANDP = { pencil: [-24, 1.25, -32, 0], book: [-10, 1.3, 0, -4], trophy: [-4, 1.12, 0, 0], balloon: [0, 1.25, 0, 0], icecream: [-12, 1.3, 0, -1], bubbletea: [-8, 1.3, 0, -2], passport: [-10, 1.35, 0, -3], lightstick: [-18, 1.25, 0, 3] };
+  /* 표정별 손 위치 [x, y, 기울기°] — figure()의 왼팔 타원과 맞춤 */
+  var HANDA = { base: [28, 160, 0], happy: [19, 98, 8], wow: [16, 124, 4] };
+  /* 풍선 [옆으로 비낌, 끈+풍선 높이] — 머리 옆에 뜨도록 표정마다 다름 */
+  var BALLOON = { base: [-8, 80], happy: [2, 53], wow: [4, 72], icon: [-4, 58] };
+  /* 물건 윤곽의 왼쪽·위쪽 꼭짓점(손 기준 좌표). viewBox 밖으로 나가지 않게 손 위치를 밀 때 씀 */
+  var HEXT = {
+    pencil: [[-8, -30], [0, -50], [-8, 32]], book: [[-17, -25], [-17, 21], [10, 32]], trophy: [[-25.5, -40], [-25.5, -22], [-25, -11], [-16, -46], [-12, 12]],
+    icecream: [[-15, -14.5], [-11.5, -25], [-13, -8], [0, 26], [-5, -48]], bubbletea: [[-15.5, -28.5], [-15.5, -22], [-10.6, 22], [9.5, -53]],
+    passport: [[-15.5, -22], [-15.5, 19]], lightstick: [[-16.5, -28], [-12, -40], [-12, -16], [-5.2, 28]]
+  };
+  function handLayer(st, c, expr, F) {
+    var id = st.hand, p = HANDP[id], base = expr !== 'happy' && expr !== 'wow', pose = base ? 'base' : expr, a = HANDA[pose];
+    var rot = base ? p[0] : id === 'balloon' ? 0 : fx(a[2] + p[0] * 0.25), sc = fx(p[1] * (c.q === 'lo' ? 1.16 : c.q === 'mid' ? 1.06 : 1));
+    var ax = a[0] + (base ? p[3] : 0), ay = a[1], lim = fx((ay - 7) / sc - 20.5), e = HEXT[id], i, q;
+    if (id === 'balloon') { q = BALLOON[pose]; i = -Math.min(q[1], lim); e = [[q[0] - 17, i], [q[0] - 12, i - 15], [q[0] - 12, i + 15]]; }
+    /* 왼쪽 끝이 viewBox(그림자 없는 판 기준 x=-2) 밖이면 그만큼 몸 쪽으로 */
+    var r = rot * Math.PI / 180, minX = 1e9;
+    for (i = 0; i < e.length; i++) minX = Math.min(minX, ax + sc * (e[i][0] * Math.cos(r) - e[i][1] * Math.sin(r)));
+    if (minX < -1.5) ax = fx(ax - 1.5 - minX);
+    /* 물건 위에 팔을 다시 그림: 기본은 앞팔 그대로, 든 팔(happy·wow)은 몸 뒤에 있으므로 몸 밖 부분만 */
+    var arm = base ? '<g' + F + '><ellipse cx="37" cy="154" rx="11.5" ry="14.5" transform="rotate(18 37 154)"/></g>' + hl(31, 145, 4, 2.4, -30, 0.7) :
+      '<g clip-path="url(#$cpOut)"><ellipse ' + (expr === 'happy' ? 'cx="22" cy="108" rx="12" ry="19" transform="rotate(-40 22 108)"' : 'cx="18" cy="128" rx="12" ry="18" transform="rotate(-62 18 128)"') + F + '/></g>';
+    return '<g class="hm-l-hand"><g transform="translate(' + ax + ' ' + ay + ') rotate(' + rot + ') scale(' + sc + ')"><g class="hm-p-hand">' + HAND[id](c, pose, lim) + '</g></g>' + arm + '</g>';
+  }
+
+  /* ════ 2-c. 배경(bg) — 2026-11-30 ════
+   * 그림 좌표: 가로 w(넓은 판 400 · 정사각 판 240) × 세로 240. 땅은 y≈176 아래, 가운데 아래(캐릭터 자리)는 비움.
+   * 옆 장식은 왼쪽 가장자리(x=0)·오른쪽 가장자리(x=0 이 오른쪽 끝, 음수로 그림) 기준 그룹 → 정사각 판에서는 k 배로 줄여 모서리에 붙임.
+   * 그라데이션은 그림마다 「$」(캐릭터별 id)로 넣어 공용 defs 없이도 혼자 그려진다. */
+  function sstop(s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"' + (s[2] != null ? ' stop-opacity="' + s[2] + '"' : '') + '/>'; }
+  function lg(id, list, xy) { return '<linearGradient id="$' + id + '" ' + (xy || 'x1="0" y1="0" x2="0" y2="1"') + '>' + list.map(sstop).join('') + '</linearGradient>'; }
+  function rg(id, list, at) { return '<radialGradient id="$' + id + '" ' + (at || 'cx=".35" cy=".28" r=".8"') + '>' + list.map(sstop).join('') + '</radialGradient>'; }
+  function fd(id, col, op) { return rg(id, [[0, col, op], [1, col, 0]], 'cx=".5" cy=".5" r=".5"'); }
+  function U(id) { return 'url(#$' + id + ')'; }
+  function R(x, y, w, h, rx, fill, ex) { return '<rect x="' + fx(x) + '" y="' + fx(y) + '" width="' + fx(w) + '" height="' + fx(h) + '"' + (rx ? ' rx="' + rx + '"' : '') + ' fill="' + fill + '"' + (ex || '') + '/>'; }
+  function C(x, y, r, fill, ex) { return '<circle cx="' + fx(x) + '" cy="' + fx(y) + '" r="' + r + '" fill="' + fill + '"' + (ex || '') + '/>'; }
+  function E(x, y, rx, ry, fill, ex) { return '<ellipse cx="' + fx(x) + '" cy="' + fx(y) + '" rx="' + rx + '" ry="' + ry + '" fill="' + fill + '"' + (ex || '') + '/>'; }
+  function Pa(d, fill, ex) { return '<path d="' + d + '" fill="' + fill + '"' + (ex || '') + '/>'; }
+  function LN(d, col, wd, op) { return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + wd + '" stroke-linecap="round" stroke-linejoin="round"' + (op != null ? ' stroke-opacity="' + op + '"' : '') + '/>'; }
+  function sL(k, oy, s) { return '<g transform="translate(0 ' + oy + ') scale(' + k + ') translate(0 ' + (-oy) + ')">' + s + '</g>'; }
+  function sR(w, k, oy, s) { return '<g transform="translate(' + w + ' ' + oy + ') scale(' + k + ') translate(0 ' + (-oy) + ')">' + s + '</g>'; }
+  function spark(x, y, s, fill, stroke) {
+    var k = s * 0.2;
+    return '<path d="M' + x + ' ' + fx(y - s) + 'Q' + fx(x + k) + ' ' + fx(y - k) + ' ' + fx(x + s) + ' ' + y + 'Q' + fx(x + k) + ' ' + fx(y + k) + ' ' + x + ' ' + fx(y + s) +
+      'Q' + fx(x - k) + ' ' + fx(y + k) + ' ' + fx(x - s) + ' ' + y + 'Q' + fx(x - k) + ' ' + fx(y - k) + ' ' + x + ' ' + fx(y - s) + 'Z" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width=".8" stroke-linejoin="round"' : '') + '/>';
+  }
+  /* 점토 구름: 동그라미 덩이 + 아래 그늘. $cl = 구름 좌표 기준 방사 그라데이션 */
+  var CLOUD_G = '<radialGradient id="$cl" gradientUnits="userSpaceOnUse" cx="-14" cy="-18" r="66"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F4F9FF"/><stop offset="1" stop-color="#C6DBF6"/></radialGradient>';
+  function cloud(x, y, s) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' + E(2, 21.5, 40, 4.5, '#6E9BD3', ' opacity=".2"') +
+      '<g fill="url(#$cl)"><circle cx="-26" cy="4" r="15"/><circle cx="-7" cy="-8" r="20"/><circle cx="15" cy="-3" r="17"/><circle cx="32" cy="7" r="12"/><rect x="-41" y="3" width="85" height="17" rx="8.5"/></g>' +
+      E(-13, -17, 9, 4, '#fff', ' opacity=".85" transform="rotate(-20 -13 -17)"') + '</g>';
+  }
+  function flower(x, y, col) {
+    return '<g transform="translate(' + x + ' ' + y + ')" fill="' + (col || '#FFFFFF') + '"><circle cx="0" cy="-3" r="2.3"/><circle cx="2.9" cy="-0.9" r="2.3"/><circle cx="1.8" cy="2.4" r="2.3"/><circle cx="-1.8" cy="2.4" r="2.3"/><circle cx="-2.9" cy="-0.9" r="2.3"/><circle r="1.7" fill="#FFC93D"/></g>';
+  }
+  function puffs(list, fill) {
+    var s = '', i;
+    for (i = 0; i < list.length; i++) s += C(list[i][0], list[i][1], list[i][2], fill);
+    return s;
+  }
+  /* 초승달: 큰 원(R)에서 (dx,dy)만큼 비낀 작은 원(r)을 파냄 */
+  function crescent(cx, cy, R0, r, dx, dy) {
+    var d = Math.sqrt(dx * dx + dy * dy), a = (R0 * R0 - r * r + d * d) / (2 * d), h = Math.sqrt(R0 * R0 - a * a);
+    var px = cx + a * dx / d, py = cy + a * dy / d, nx = -dy / d * h, ny = dx / d * h;
+    return 'M' + fx(px + nx) + ' ' + fx(py + ny) + 'A' + R0 + ' ' + R0 + ' 0 1 1 ' + fx(px - nx) + ' ' + fx(py - ny) + 'A' + r + ' ' + r + ' 0 ' + (a > d ? 1 : 0) + ' 0 ' + fx(px + nx) + ' ' + fx(py + ny) + 'Z';
+  }
+  /* 도리이: 기둥 2 + 가로대 2(카사기·누키). x1·x2 = 기둥 가운데, top = 지붕대 끝 높이, gnd = 땅, t = 기둥 굵기 */
+  function torii(x1, x2, top, gnd, t) {
+    var sp = x2 - x1, ex = Math.min(sp * 0.27, 26), xa = x1 - ex, xb = x2 + ex, xm = (x1 + x2) / 2, bh = t * 0.95;
+    var ny = top + bh * 2.2 + (gnd - top) * 0.1, nh = t * 0.8, s = '', i, x;
+    for (i = 0; i < 2; i++) {
+      x = i ? x2 : x1;
+      s += Pa('M' + fx(x - t / 2 - 2) + ' ' + gnd + 'L' + fx(x - t / 2 + 0.5) + ' ' + fx(top + bh) + 'H' + fx(x + t / 2 - 0.5) + 'L' + fx(x + t / 2 + 2) + ' ' + gnd + 'Z', U('tp')) +
+        R(x - t / 2 - 3.5, gnd - t * 0.5, t + 7, t * 0.62, 3, '#4A3B4E') +
+        LN('M' + fx(x - t / 2 + 3) + ' ' + fx(ny + nh + 5) + 'V' + fx(gnd - t * 0.9), '#fff', fx(t * 0.17), 0.38);
+    }
+    s += R(xm - t * 0.38, top + bh * 1.7, t * 0.76, ny - top - bh * 1.7 + 1, 0, U('tb')) +
+      R(x1 - ex * 0.55, ny, sp + ex * 1.1, nh, fx(nh * 0.22), U('tb')) + LN('M' + fx(x1 - ex * 0.4) + ' ' + fx(ny + 2.2) + 'H' + fx(x2 + ex * 0.4), '#fff', 1.6, 0.35) +
+      Pa('M' + fx(xa + 5) + ' ' + fx(top + bh * 0.9) + 'Q' + xm + ' ' + fx(top + bh * 1.55) + ' ' + fx(xb - 5) + ' ' + fx(top + bh * 0.9) + 'L' + fx(xb - 7) + ' ' + fx(top + bh * 1.95) + 'Q' + xm + ' ' + fx(top + bh * 2.5) + ' ' + fx(xa + 7) + ' ' + fx(top + bh * 1.95) + 'Z', U('tb')) +
+      Pa('M' + fx(xa - 2) + ' ' + top + 'Q' + xm + ' ' + fx(top + bh * 0.75) + ' ' + fx(xb + 2) + ' ' + top + 'L' + fx(xb) + ' ' + fx(top + bh) + 'Q' + xm + ' ' + fx(top + bh * 1.7) + ' ' + fx(xa) + ' ' + fx(top + bh) + 'Z', '#40304A') +
+      LN('M' + fx(xa + 6) + ' ' + fx(top + 3.4) + 'Q' + xm + ' ' + fx(top + bh * 0.75 + 3) + ' ' + fx(xm + sp * 0.2) + ' ' + fx(top + bh * 0.62 + 3), '#fff', 1.8, 0.3);
+    return s;
+  }
+  /* 창문 불 켜진 건물 */
+  function bld(x, top, bw, base, fill, seed) {
+    var s = '<rect x="' + x + '" y="' + top + '" width="' + bw + '" height="' + (base - top + 4) + '" rx="2.5" fill="' + fill + '"/>', cols = Math.floor((bw - 5) / 6), rows = Math.floor((base - top - 8) / 8), r, q, on;
+    for (r = 0; r < rows; r++) for (q = 0; q < cols; q++) {
+      on = (q * 7 + r * 13 + seed * 5) % 5;
+      if (on < 2) s += '<rect x="' + fx(x + (bw - cols * 6 + 3) / 2 + q * 6) + '" y="' + (top + 6 + r * 8) + '" width="3" height="4.2" rx=".6" fill="' + (on ? '#FFE28A' : '#FFBE78') + '" opacity=".92"/>';
+    }
+    return s;
+  }
+  var PETAL = 'M0 -5C3.2 -4 4 1.5 0 5C-4 1.5 -3.2 -4 0 -5Z';
+  var TOWER = 'M-1.6 -150H1.6L3 -128L6 -96H8.5V-88H7L13 -52H16.5V-42H15C17 -22 26 -8 35 0H23C18 -11 10 -19 0 -19C-10 -19 -18 -11 -23 0H-35C-26 -8 -17 -22 -15 -42H-16.5V-52H-13L-7 -88H-8.5V-96H-6L-3 -128Z';
+  var DARKBG = { night: 1, tokyo: 1 };
+
+  /* 각 함수는 [defs, 그림] 을 돌려줌 */
+  var SCENE = {
+    /* 공부방: 따뜻한 벽 + 햇살 드는 창 + 책 선반 + 책상 스탠드 */
+    desk: function (w) {
+      var M = w / 2, k = w < 300 ? 0.72 : 1;
+      var win = Pa('M34 44L122 44L' + 250 + ' 240H96Z', '#FFFFFF', ' opacity=".13"') +
+        R(22, 24, 108, 108, 13, '#FFF7EA', ' stroke="#E7C39A" stroke-width="1.5"') + R(32, 34, 88, 88, 6, U('pn')) +
+        '<g transform="translate(92 64) scale(.42)">' + '<g fill="#FFFFFF" opacity=".9"><circle cx="-26" cy="4" r="15"/><circle cx="-7" cy="-8" r="20"/><circle cx="15" cy="-3" r="17"/><rect x="-41" y="3" width="75" height="17" rx="8.5"/></g></g>' +
+        Pa('M32 104Q60 92 82 100T120 96V118Q120 122 116 122H36Q32 122 32 118Z', '#A9DFA0', ' opacity=".9"') +
+        R(73.5, 34, 5, 88, 0, '#FFF7EA') + R(32, 75.5, 88, 5, 0, '#FFF7EA') +
+        LN('M36 40V70M36 82V112', '#fff', 2.2, 0.55) +
+        E(77, 141, 60, 4, '#C98F5E', ' opacity=".25"') + R(15, 128, 122, 10, 5, '#FFFCF4', ' stroke="#E7C39A" stroke-width="1.2"') +
+        /* 창턱 화분 */
+        '<g fill="' + U('lf') + '"><ellipse cx="108" cy="110" rx="5" ry="10" transform="rotate(-24 108 110)"/><ellipse cx="118" cy="110" rx="5" ry="10" transform="rotate(24 118 110)"/><ellipse cx="113" cy="106" rx="5" ry="11"/></g>' +
+        Pa('M104 116H122L119.5 128.5H106.5Z', U('pt'), ' stroke="#D9573F" stroke-opacity=".4" stroke-width=".8"');
+      var books = [[-121, 49, 12, U('k1')], [-108, 43, 11, U('k2')], [-96, 53, 10, U('k3')], [-85, 46, 12, U('k4')]], sh = '', i;
+      for (i = 0; i < books.length; i++) sh += R(books[i][0], books[i][1], books[i][2], 84 - books[i][1], 2.2, books[i][3]) + R(books[i][0] + 2.2, books[i][1] + 5, books[i][2] - 4.4, 2.2, 1, '#fff', ' opacity=".55"');
+      sh += '<g transform="rotate(15 -66 84)">' + R(-71, 50, 10.5, 34, 2.2, U('k5')) + R(-68.8, 55, 6.1, 2.2, 1, '#fff', ' opacity=".55"') + '</g>' +
+        C(-40, 71.5, 12, '#FFFCF4', ' stroke="#F0A08C" stroke-width="3"') + LN('M-40 71.5V64.5M-40 71.5L-35 74', '#6E6C88', 1.8) +
+        E(-76, 97, 54, 3.5, '#B5733F', ' opacity=".22"') + R(-130, 84, 108, 8.5, 4.2, U('wd')) + LN('M-124 86.4H-30', '#fff', 1.4, 0.4) +
+        R(-118, 92, 5, 9, 2, '#9A6238') + R(-39, 92, 5, 9, 2, '#9A6238');
+      var lamp = E(-58, 204, 62, 5, '#8A5A30', ' opacity=".2"') + R(-104, 160, 9, 42, 3, '#A86C3E') + R(-122, 152, 140, 11, 5.5, U('wd')) + LN('M-116 155H-6', '#fff', 1.5, 0.4) +
+        Pa('M-66 108L-40 152H-108Z', '#FFF2A8', ' opacity=".38"') +
+        R(-32, 143.5, 30, 8.5, 2.2, U('k2')) + R(-29, 136, 26, 7.5, 2.2, U('k1')) + R(-27, 138.2, 5, 3, 1, '#fff', ' opacity=".5"') +
+        E(-74, 151, 15, 4.2, '#5B5973') + LN('M-74 149L-86 122L-70 106', '#5B5973', 5.4) + LN('M-74 149L-86 122L-70 106', '#8E8CA8', 2.6) +
+        C(-86, 122, 3.6, '#5B5973') + E(-65, 110, 8, 5, '#FFF6C4', ' transform="rotate(-28 -65 110)"') +
+        '<g transform="translate(-68 104) rotate(-28)">' + Pa('M-6.5 -9H6.5L15 9H-15Z', U('ls'), ' stroke="#1F9A70" stroke-opacity=".35" stroke-width=".8" stroke-linejoin="round"') + LN('M-5 -5.5L-9.5 5', '#fff', 2, 0.6) + '</g>';
+      return [
+        lg('a', [[0, '#FFE9CE'], [1, '#F9D2A8']]) + lg('f', [[0, '#E3AE7C'], [1, '#C58A55']]) + lg('pn', [[0, '#A9DCFF'], [1, '#E6F6FF']]) + lg('wd', [[0, '#D9A06C'], [1, '#A66B3D']]) +
+        lg('ls', [[0, '#9DF3D0'], [1, '#2CC08A']]) + lg('lf', [[0, '#A6EFBF'], [1, '#3CBF7E']]) + lg('pt', [[0, '#FFA796'], [1, '#F0604F']]) +
+        lg('k1', [[0, '#8E9CFF'], [1, '#4756F2']]) + lg('k2', [[0, '#FFA796'], [1, '#F0604F']]) + lg('k3', [[0, '#FFEE9C'], [1, '#FFB81F']]) + lg('k4', [[0, '#9DF3D0'], [1, '#2CC08A']]) + lg('k5', [[0, '#D9C8FF'], [1, '#9C82E8']]) +
+        fd('h', '#FFF9EC', 0.6),
+        R(0, 0, w, 240, 0, U('a')) + C(20, 0, 150, U('h')) + E(M, 140, 140, 90, U('h'), ' opacity=".7"') +
+        R(0, 180, w, 60, 0, U('f')) + LN('M0 202H' + w + 'M0 224H' + w, '#A9703F', 1.2, 0.22) + R(0, 173, w, 8, 0, '#FFF6E6') + LN('M0 181H' + w, '#B77B49', 1.2, 0.3) +
+        E(M, 216, fx(Math.min(132, w * 0.44)), 19, '#FFF3E0', ' opacity=".8"') + '<ellipse cx="' + M + '" cy="216" rx="' + fx(Math.min(118, w * 0.4)) + '" ry="14.5" fill="none" stroke="#F2B99A" stroke-width="2" stroke-dasharray="5 6" opacity=".7"/>' +
+        sL(k, 0, win) + sR(w, k, 0, sh) + sR(w, k, 204, lamp)
+      ];
+    },
+    /* 벚꽃길(희귀): 연분홍 하늘 + 양옆 벚나무 + 흩날리는 꽃잎 + 부드러운 길 + 반짝이 */
+    sakura: function (w) {
+      var M = w / 2, k = w < 300 ? 0.74 : 1, i, far = '', pet = '';
+      var fx0 = [0.08, 0.27, 0.5, 0.73, 0.92], fr = [30, 24, 16, 24, 30];
+      for (i = 0; i < 5; i++) far += E(w * fx0[i], 172 - fr[i] * 0.2, fr[i] * 1.5, fr[i], U('bf'));
+      var treeL = E(34, 204, 46, 6, '#F7A8C6', ' opacity=".4"') + LN('M34 200C37 166 30 136 46 106', U('tr'), 14) + LN('M44 112C58 94 78 86 102 84', U('tr'), 7.5) + LN('M39 132C28 114 18 102 4 98', U('tr'), 6.5) + LN('M30 196C33 170 28 146 38 122', '#fff', 2.4, 0.25) +
+        puffs([[-4, 118, 26], [128, 84, 22], [104, 104, 15], [20, 46, 30]], U('b2')) +
+        puffs([[10, 86, 30], [46, 62, 36], [92, 60, 30], [70, 30, 28], [112, 36, 22], [66, 94, 20]], U('b1')) +
+        C(36, 46, 3.2, '#fff', ' opacity=".85"') + C(84, 44, 2.6, '#fff', ' opacity=".85"') + C(8, 74, 2.4, '#fff', ' opacity=".8"') + C(60, 20, 2.2, '#fff', ' opacity=".8"') + C(108, 54, 2, '#fff', ' opacity=".8"');
+      var treeR = E(-34, 204, 46, 6, '#F7A8C6', ' opacity=".4"') + LN('M-36 200C-39 168 -30 138 -48 108', U('tr'), 14) + LN('M-46 114C-60 96 -82 90 -104 90', U('tr'), 7.5) + LN('M-40 134C-28 116 -18 104 -4 102', U('tr'), 6.5) + LN('M-40 196C-42 172 -36 148 -46 124', '#fff', 2.4, 0.2) +
+        puffs([[6, 120, 26], [-130, 92, 20], [-106, 110, 15], [-22, 44, 30]], U('b2')) +
+        puffs([[-12, 88, 30], [-50, 64, 36], [-96, 66, 28], [-72, 32, 28], [-114, 44, 20], [-66, 98, 20]], U('b1')) +
+        C(-60, 48, 3.2, '#fff', ' opacity=".85"') + C(-104, 52, 2.4, '#fff', ' opacity=".85"') + C(-22, 72, 2.4, '#fff', ' opacity=".8"') + C(-80, 20, 2.2, '#fff', ' opacity=".8"');
+      /* 꽃잎 [x 비율, y, 기울기, 크기, 흰색?] — 가운데 아래는 비움 */
+      var P0 = [[0.36, 34, 20, 1.1, 0], [0.47, 18, -30, 0.9, 1], [0.58, 44, 60, 1, 0], [0.66, 22, 10, 0.8, 1], [0.3, 78, -50, 1, 1], [0.7, 82, 40, 1.1, 0], [0.42, 62, 75, 0.8, 0], [0.54, 74, -15, 0.7, 1],
+        [0.24, 132, 30, 1, 0], [0.77, 128, -40, 0.9, 0], [0.3, 160, 80, 0.8, 1], [0.72, 162, 15, 0.8, 1], [0.16, 214, 25, 1, 0], [0.26, 228, -35, 0.9, 1], [0.84, 216, 50, 1, 0], [0.74, 230, -20, 0.9, 1], [0.08, 232, 70, 0.8, 0], [0.93, 232, -60, 0.8, 0]];
+      for (i = 0; i < P0.length; i++) pet += '<path d="' + PETAL + '" transform="translate(' + fx(w * P0[i][0]) + ' ' + P0[i][1] + ') rotate(' + P0[i][2] + ') scale(' + P0[i][3] + ')" fill="' + (P0[i][4] ? '#FFFFFF' : '#FF9DC0') + '" opacity="' + (P0[i][4] ? 0.9 : 0.85) + '"/>';
+      return [
+        lg('a', [[0, '#FFD3E4'], [0.55, '#FFE6EE'], [1, '#FFF3E2']]) + rg('b1', [[0, '#FFFFFF'], [0.5, '#FFD0E0'], [1, '#F596BA']]) + rg('b2', [[0, '#FFF1F6'], [0.6, '#FFC2D7'], [1, '#EE8DB2']]) +
+        rg('bf', [[0, '#FFF6F9'], [1, '#FFCADB']]) + lg('tr', [[0, '#B27B60'], [1, '#6B4334']], 'x1="0" y1="0" x2="1" y2="0"') + lg('g', [[0, '#DFF3CA'], [1, '#B9E2AA']]) + lg('p', [[0, '#FFF8EE'], [1, '#FCE2D4']]) +
+        fd('h', '#ffffff', 0.7) + '<filter id="$bl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>',
+        R(0, 0, w, 240, 0, U('a')) + C(30, 6, 140, U('h')) + '<g filter="' + U('bl') + '" opacity=".85">' + far + '</g>' +
+        Pa('M0 180Q' + M + ' 168 ' + w + ' 180V240H0Z', U('g')) +
+        Pa('M' + (M - 20) + ' 174H' + (M + 20) + 'C' + (M + 36) + ' 198 ' + (M + 78) + ' 224 ' + (M + 122) + ' 240H' + (M - 122) + 'C' + (M - 78) + ' 224 ' + (M - 36) + ' 198 ' + (M - 20) + ' 174Z', U('p')) +
+        E(M, 150, 130, 86, U('h'), ' opacity=".6"') +
+        sL(k, 204, treeL) + sR(w, k, 204, treeR) + pet +
+        spark(fx(w * 0.33), 52, 7, '#FFFFFF', '#FFB3CD') + spark(fx(w * 0.71), 40, 5.5, '#FFFFFF', '#FFB3CD') + spark(fx(w * 0.2), 152, 4, '#FFFFFF', '#FFB3CD') + spark(fx(w * 0.81), 146, 4.5, '#FFFDF2', '#FFC93D') + spark(fx(w * 0.52), 30, 3.4, '#FFFDF2', '#FFC93D')
+      ];
+    },
+    /* 푸른 하늘: 파란 하늘 + 점토 구름 + 초록 언덕 */
+    sky: function (w) {
+      var M = w / 2, k = w < 300 ? 0.72 : 1;
+      return [
+        lg('a', [[0, '#58A6F4'], [0.55, '#9BD0FF'], [1, '#D6EFFF']]) + CLOUD_G + lg('b', [[0, '#C2EDB0'], [1, '#97DC9C']]) + lg('c', [[0, '#96E291'], [1, '#4CB66F']]) + fd('h', '#ffffff', 0.55),
+        R(0, 0, w, 240, 0, U('a')) + C(26, 6, 130, U('h')) + E(M, 150, 140, 90, U('h'), ' opacity=".55"') +
+        sL(k, 0, cloud(68, 64, 1) + cloud(150, 28, 0.5)) + sR(w, k, 0, cloud(-86, 84, 1.12) + cloud(-44, 30, 0.55)) +
+        Pa('M0 182Q' + fx(w * 0.22) + ' 152 ' + fx(w * 0.5) + ' 176T' + w + ' 160V240H0Z', U('b')) +
+        Pa('M0 202Q' + M + ' 166 ' + w + ' 202V240H0Z', U('c')) + LN('M' + fx(w * 0.14) + ' 192.5Q' + M + ' 169 ' + fx(w * 0.86) + ' 192.5', '#fff', 3, 0.4) +
+        sL(k, 216, flower(24, 211) + flower(60, 221, '#FFF3A6') + flower(94, 207)) + sR(w, k, 216, flower(-28, 213, '#FFF3A6') + flower(-66, 222) + flower(-98, 207))
+      ];
+    },
+    /* 밤하늘: 짙은 남색 + 별 + 초승달 + 어두운 언덕 */
+    night: function (w) {
+      var M = w / 2, k = w < 300 ? 0.72 : 1, st = '', i;
+      var S = [[0.05, 26, 1.7], [0.13, 70, 1.1], [0.21, 38, 1.4], [0.3, 16, 1], [0.39, 48, 0.9], [0.5, 24, 1.3], [0.58, 58, 0.8], [0.66, 18, 1.1], [0.09, 118, 1], [0.19, 100, 0.8], [0.95, 118, 1.1], [0.45, 76, 0.7], [0.33, 92, 0.8], [0.72, 92, 0.9], [0.86, 136, 0.8], [0.03, 150, 0.9], [0.62, 108, 0.7], [0.26, 62, 0.7]];
+      for (i = 0; i < S.length; i++) st += C(w * S[i][0], S[i][1], S[i][2], '#FFF8DC', ' opacity="' + (i % 3 ? 0.92 : 0.6) + '"');
+      function pine(x, y, s) {
+        return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' + R(-2.5, -6, 5, 9, 2, '#14173F') +
+          '<g fill="' + U('pi') + '" stroke="' + U('pi') + '" stroke-width="3" stroke-linejoin="round"><path d="M0 -46L10 -29H-10Z"/><path d="M0 -36L13 -17H-13Z"/><path d="M0 -25L16 -5H-16Z"/></g>' + LN('M-2 -42L-8 -31M-3 -31L-10 -19M-4 -20L-12 -8', '#8F96F0', 1.6, 0.45) + '</g>';
+      }
+      return [
+        lg('a', [[0, '#12174A'], [0.5, '#2A2F7A'], [1, '#5D55B2']]) + rg('m', [[0, '#FFFDEB'], [1, '#FFD977']], 'cx=".3" cy=".3" r=".9"') + fd('mg', '#FFF0B0', 0.42) + fd('h', '#A9A6F7', 0.5) +
+        lg('b', [[0, '#444AA2'], [1, '#2E3280']]) + lg('c', [[0, '#353B92'], [1, '#191C54']]) + lg('pi', [[0, '#3C43A0'], [1, '#191D58']]),
+        R(0, 0, w, 240, 0, U('a')) + E(M, 156, 150, 92, U('h')) + st +
+        spark(fx(w * 0.17), 44, 5, '#FFFBE6') + spark(fx(w * 0.44), 34, 3.6, '#FFFBE6') + spark(fx(w * 0.9), 150, 3.4, '#FFFBE6') +
+        sR(w, k, 0, C(-74, 58, 50, U('mg')) + Pa(crescent(-74, 58, 25, 21, 9, -7), U('m')) + C(-88, 66, 2.2, '#fff', ' opacity=".5"')) +
+        Pa('M0 180Q' + fx(w * 0.25) + ' 152 ' + fx(w * 0.5) + ' 174T' + w + ' 160V240H0Z', U('b')) +
+        Pa('M0 202Q' + M + ' 168 ' + w + ' 202V240H0Z', U('c')) + LN('M' + fx(w * 0.14) + ' 193Q' + M + ' 171 ' + fx(w * 0.86) + ' 193', '#8F96F0', 2.6, 0.5) +
+        sL(k, 204, pine(26, 206, 1) + pine(56, 198, 0.74)) + sR(w, k, 204, pine(-24, 208, 0.9) + pine(-52, 199, 0.66))
+      ];
+    },
+    /* 바닷가: 하늘 + 수평선 + 모래 + 파라솔·비치볼 */
+    beach: function (w) {
+      var M = w / 2, k = w < 300 ? 0.72 : 1;
+      var shore = 'M0 168Q' + fx(w * 0.28) + ' 158 ' + fx(w * 0.55) + ' 167T' + w + ' 163';
+      var para = E(-46, 214, 52, 6.5, '#B98244', ' opacity=".3"') + LN('M-62 208L-76 106', '#B9B3D6', 5.6) + LN('M-62 208L-76 106', '#FFFDF6', 3.4) +
+        '<g transform="translate(-77 106) rotate(-9)">' +
+        Pa('M-60 0C-60 -34 -32 -52 0 -52C32 -52 60 -34 60 0Q45 -7 30 0Q15 -7 0 0Q-15 -7 -30 0Q-45 -7 -60 0Z', U('pr')) +
+        Pa('M0 -52C-13 -44 -27 -24 -30 0Q-15 -7 0 0Q15 -7 30 0C27 -24 13 -44 0 -52Z', U('pc')) +
+        LN('M0 -52C-13 -44 -27 -24 -30 0M0 -52C13 -44 27 -24 30 0M0 -52V0', '#C9463C', 1, 0.3) +
+        E(-26, -32, 15, 6, '#fff', ' opacity=".45" transform="rotate(-32 -26 -32)"') + C(0, -53, 4.4, '#FFCB42') + '</g>';
+      var ball = E(42, 219, 17, 4, '#B98244', ' opacity=".35"') + C(40, 204, 15, U('bw')) +
+        Pa('M40 189Q24 204 40 219Q33 204 40 189Z', '#FF7E6E') + Pa('M40 189Q56 204 40 219Q49 204 40 189Z', '#58B4EE') + Pa('M27.5 196Q40 190 52.5 196Q40 193 27.5 196Z', '#FFCB42') +
+        C(40, 204, 15, 'none', ' stroke="#D9CFE8" stroke-width=".8"') + E(34, 197, 4.4, 2.6, '#fff', ' opacity=".9" transform="rotate(-30 34 197)"') +
+        '<path d="' + starPath(88, 213, 8.5, 4.4) + '" fill="#FF9A7A" stroke="#FF9A7A" stroke-width="3.4" stroke-linejoin="round"/>' + C(86.5, 211, 1.2, '#fff', ' opacity=".8"');
+      return [
+        lg('a', [[0, '#72C5FF'], [1, '#DCF4FF']], 'x1="0" y1="0" x2="0" y2=".55"') + CLOUD_G + lg('s', [[0, '#3EA6E0'], [0.7, '#6DD2E6'], [1, '#B4F0E6']]) + lg('d', [[0, '#FFF0CA'], [1, '#F1C987']]) +
+        lg('pr', [[0, '#FF9A8A'], [1, '#EE5A4E']]) + lg('pc', [[0, '#FFFEF6'], [1, '#F3E3C2']]) + rg('bw', [[0, '#FFFFFF'], [1, '#E6E0F0']]) + fd('h', '#ffffff', 0.6) + fd('sg', '#FFF6C0', 0.8),
+        R(0, 0, w, 240, 0, U('a')) + sL(k, 0, C(52, 46, 54, U('sg')) + C(52, 46, 19, '#FFF6C4')) + sR(w, k, 0, cloud(-70, 44, 0.62)) + sL(k, 0, cloud(150, 84, 0.42)) +
+        R(0, 122, w, 54, 0, U('s')) + LN('M0 123H' + w, '#fff', 1.6, 0.6) +
+        LN('M' + fx(w * 0.08) + ' 136h14M' + fx(w * 0.2) + ' 146h10M' + fx(w * 0.82) + ' 134h14M' + fx(w * 0.7) + ' 145h10M' + fx(w * 0.92) + ' 148h8M' + fx(w * 0.33) + ' 132h8', '#fff', 1.6, 0.55) +
+        Pa(shore + 'V240H0Z', U('d')) + LN(shore, '#fff', 5, 0.9) + LN('M0 174Q' + fx(w * 0.28) + ' 164 ' + fx(w * 0.55) + ' 173T' + w + ' 169', '#fff', 2, 0.45) +
+        E(M, 160, 130, 80, U('h'), ' opacity=".5"') +
+        sL(k, 214, ball) + sR(w, k, 214, para)
+      ];
+    },
+    /* 도리이: 주홍 신사 문(기둥 2·가로대 2) + 초록 나무 + 돌길 */
+    torii: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.72 : 1;
+      var pl = sq ? 74 : 56, pr = sq ? 166 : 118, bw = sq ? 102 : 108;
+      var tl = puffs([[6, 124, 46], [104, 140, 28]], U('f2')) + puffs([[52, 106, 36], [-8, 166, 36], [84, 160, 24]], U('f1')),
+        trr = puffs([[-8, 118, 48], [-112, 142, 26]], U('f2')) + puffs([[-62, 110, 34], [4, 166, 36], [-36, 158, 30], [-90, 162, 22]], U('f1'));
+      return [
+        lg('a', [[0, '#B5E0FF'], [1, '#F1FAE8']]) + rg('f1', [[0, '#DBF7C2'], [0.55, '#93D88C'], [1, '#4FAE6C']]) + rg('f2', [[0, '#B5E6AA'], [0.6, '#6FC283'], [1, '#3F9A62']]) + lg('g', [[0, '#BDE8A8'], [1, '#89D088']]) +
+        lg('p', [[0, '#F7F3EA'], [1, '#DDD5C9']]) + lg('tp', [[0, '#FF8C6E'], [0.5, '#F2553C'], [1, '#C23324']], 'x1="0" y1="0" x2="1" y2="0"') + lg('tb', [[0, '#FF8468'], [1, '#D63E2C']]) + fd('h', '#ffffff', 0.6),
+        R(0, 0, w, 240, 0, U('a')) + C(26, 6, 130, U('h')) + Pa('M0 170Q' + fx(w * 0.3) + ' 138 ' + fx(w * 0.55) + ' 160T' + w + ' 150V200H0Z', '#CFECC4') +
+        sL(k, 190, tl) + sR(w, k, 190, trr) +
+        Pa('M0 180Q' + M + ' 170 ' + w + ' 180V240H0Z', U('g')) +
+        Pa('M' + pl + ' 190H' + pr + 'C' + fx(pr + (M + bw - pr) * 0.4) + ' 202 ' + (M + bw - 22) + ' 222 ' + (M + bw) + ' 240H' + (M - bw) + 'C' + (M - bw + 8) + ' 222 ' + (pl - 6) + ' 206 ' + pl + ' 190Z', U('p')) +
+        LN('M' + fx(pl + (M - bw - pl) * 0.4 + 12) + ' 208H' + fx(pr + (M + bw - pr) * 0.45 - 12) + 'M' + fx(pl + (M - bw - pl) * 0.75 + 10) + ' 224H' + fx(pr + (M + bw - pr) * 0.8 - 10), '#BDB3A6', 1.2, 0.5) +
+        E(M, 150, 130, 84, U('h'), ' opacity=".55"') +
+        (sq ? torii(27, 213, 13, 198, 15) : torii(46, 128, 62, 192, 12.5)) +
+        sL(k, 240, puffs([[4, 236, 22]], U('f2')) + puffs([[30, 242, 16]], U('f1'))) + sR(w, k, 240, puffs([[-2, 234, 24]], U('f2')) + puffs([[-32, 242, 16]], U('f1')))
+      ];
+    },
+    /* 도쿄 야경: 해 질 녘→밤 하늘 + 빨강·흰색 격자 탑 + 불 켜진 건물 (상표·글자 없는 일반 스카이라인) */
+    tokyo: function (w) {
+      var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1, n = Math.round(w / 21), far = 'M0 192', pat = [0.9, 0.5, 1, 0.65, 0.8, 0.45, 0.7], i, x0, hh, st = '';
+      for (i = 0; i < n; i++) { x0 = i * w / n; hh = 9 + 44 * Math.pow(Math.abs(x0 + w / n / 2 - M) / M, 1.25) * pat[i % 7] + 7 * pat[(i * 3) % 7]; far += 'V' + fx(188 - hh) + 'H' + fx(x0 + w / n); }
+      var S = [[0.08, 20, 1.2], [0.2, 40, 0.9], [0.33, 16, 1.1], [0.46, 34, 0.8], [0.57, 14, 1], [0.15, 76, 0.8], [0.4, 62, 0.7], [0.95, 30, 0.9], [0.63, 52, 0.7]];
+      for (i = 0; i < S.length; i++) st += C(w * S[i][0], S[i][1], S[i][2], '#FFF4E0', ' opacity=".8"');
+      var left = bld(-4, 112, 36, 188, U('n1'), 1) + bld(56, 126, 26, 188, U('n1'), 3) + bld(30, 138, 30, 188, U('n2'), 2) + bld(80, 154, 28, 188, U('n2'), 4) + bld(106, 166, 22, 188, U('n1'), 5) +
+        LN('M14 112V98', '#3A3680', 2.4) + C(14, 97, 1.6, '#FF7A6A');
+      var tw = E(0, -74, 62, 100, U('tg')) + Pa(TOWER, U('tr')) +
+        '<g clip-path="' + U('tc') + '">' + R(-40, -150, 80, 11, 0, '#FFF0E2') + R(-40, -124, 80, 14, 0, '#FFF0E2') + R(-40, -74, 80, 12, 0, '#FFF0E2') + R(-40, -30, 80, 11, 0, '#FFF0E2') +
+        LN('M-13 -52L7 -88M13 -52L-7 -88M-6 -96L3 -128M6 -96L-3 -128M-15 -42L4 -19M15 -42L-4 -19M-34 0L-17 -30M34 0L17 -30M-10 -70H10M-18 -30H18', '#9E1F2C', 1.2, 0.45) +
+        R(-40, -150, 34, 150, 0, '#fff', ' opacity=".14"') + '</g>' +
+        R(-9, -96.5, 18, 8.5, 2, '#FFF6EC') + R(-17.5, -52.5, 35, 10.5, 2.6, '#FFF6EC') +
+        R(-13, -49.6, 4, 4.6, 0.8, '#FFD66B') + R(-6.5, -49.6, 4, 4.6, 0.8, '#FFD66B') + R(0, -49.6, 4, 4.6, 0.8, '#FFD66B') + R(6.5, -49.6, 4, 4.6, 0.8, '#FFD66B') + R(-5.5, -94.4, 11, 4, 0.8, '#FFD66B') +
+        C(0, -151, 2, '#FF6A5A') + C(0, -151, 5, '#FF6A5A', ' opacity=".35"');
+      var right = bld(-34, 124, 38, 188, U('n1'), 2) + bld(-134, 150, 28, 188, U('n2'), 1) + bld(-156, 162, 24, 188, U('n1'), 4), front = bld(-58, 160, 26, 188, U('n2'), 3);
+      return [
+        lg('a', [[0, '#1C1F5E'], [0.42, '#4A3C94'], [0.78, '#B4609E'], [1, '#F89C8C']], 'x1="0" y1="0" x2="0" y2=".8"') + lg('n1', [[0, '#3F3A88'], [1, '#232052']]) + lg('n2', [[0, '#4B4598'], [1, '#2A2760']]) +
+        lg('g', [[0, '#3B3678'], [1, '#1D1B49']]) + lg('tr', [[0, '#FF8A66'], [1, '#E0402F']]) + fd('tg', '#FF9C6C', 0.42) + fd('h', '#FFC6A6', 0.55) + fd('h2', '#C7A6F2', 0.4) +
+        '<clipPath id="$tc"><path d="' + TOWER + '"/></clipPath>',
+        R(0, 0, w, 240, 0, U('a')) + E(M, 186, fx(w * 0.62), 62, U('h')) + st + spark(fx(w * 0.27), 30, 3.6, '#FFF4E0') +
+        Pa(far + 'V192Z', '#5E4CA2', ' opacity=".85"') +
+        sL(k, 188, left) + sR(w, k, 188, right) + '<g transform="translate(' + (sq ? w - 31 : w - 80) + ' 189)">' + tw + '</g>' + sR(w, k, 188, front) +
+        R(0, 188, w, 52, 0, U('g')) + LN('M0 188.6H' + w, '#9A8BE0', 1.4, 0.55) +
+        LN('M' + fx(w * 0.04) + ' 200h26M' + fx(w * 0.14) + ' 212h16M' + fx(w * 0.06) + ' 226h20M' + fx(w * 0.8) + ' 200h30M' + fx(w * 0.88) + ' 214h18M' + fx(w * 0.76) + ' 228h22', '#FFC98A', 1.6, 0.3) +
+        E(M, 168, 128, 80, U('h2'))
+      ];
+    }
+  };
+  /* 그림 안 배경 판 바닥 그림자: 공용 gGround 는 사이트 다크 모드를 따라가므로 배경마다 고정색으로 따로 */
+  function groundShadowBg(c, id) {
+    var col = DARKBG[id] ? '#05061C' : '#3A2A5E', o = DARKBG[id] ? 0.5 : 0.26;
+    return '<g class="hm-sh"><ellipse cx="110" cy="217" rx="88" ry="15" fill="url(#$gG)"/>' +
+      '<ellipse cx="110" cy="215" rx="54" ry="6" fill="' + col + '" opacity="' + fx(o + 0.06) + '"' + (c.q === 'hi' ? ' filter="url(#@fSoft)"' : '') + '/></g>';
+  }
+  function bgDefs(id, vb) {
+    var col = DARKBG[id] ? '#05061C' : '#3A2A5E', o = DARKBG[id] ? 0.5 : 0.26;
+    return '<radialGradient id="$gG"><stop offset="0" stop-color="' + col + '" stop-opacity="' + o + '"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></radialGradient>' +
+      '<clipPath id="$cpBg"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" rx="' + fx(vb[2] * 0.15) + '"/></clipPath>';
+  }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function backdrop(id, opts) {
+    opts = opts && typeof opts === 'object' ? opts : {};
+    id = id == null ? '' : String(id);
+    if (id === 'none' || !has(VALID.bg, id) || !has(SCENE, id)) return '';
+    var w = opts.square ? 240 : 400, sc = SCENE[id](w), I = 'hm' + (++seq) + '-';
+    return finish('<svg xmlns="' + SVGNS + '" class="hm-bd" data-bg="' + id + '" data-tone="' + (DARKBG[id] ? 'dark' : 'light') + '" viewBox="0 0 ' + w + ' 240" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" style="display:block" aria-hidden="true" focusable="false">' +
+      '<defs>' + sc[0] + '</defs>' + sc[1] + '</svg>', P, I);
+  }
+
   /* 눈: 진한 구슬 + 아래쪽 반사 + 하이라이트 2개(작을 때는 1개 크게) */
   function eyeBall(c, cx, cy, rx, ry) {
     var s = '';
@@ -492,7 +898,7 @@
       '<circle cx="' + fx(cx + rx * 0.36) + '" cy="' + fx(cy + ry * 0.34) + '" r="' + fx(rx * 0.19) + '" fill="#fff" opacity=".95"/>';
   }
 
-  /* ════ 3. 몽글이 한 마리 (몸 → 얼굴 → 안경 → 모자 → 키링) ════ */
+  /* ════ 3. 몽글이 한 마리 (몸 → 얼굴 → 안경 → 모자 → 키링 → 소지품) ════ */
   function figure(st, c, expr) {
     var k = st.body, col = COL[k], lo = c.q === 'lo';
     var F = ' fill="url(#@gF-' + k + ')"' + fl(c, 'S');
@@ -547,6 +953,8 @@
     var g = st.glasses !== 'none' ? GLASSES[st.glasses](c) : '';
     var h = st.hat !== 'none' ? HAT[st.hat](c) : '';
     var ch = st.charm !== 'none' ? RING + CHARM[st.charm](c) : '';
+    /* 소지품이 없으면 층 자체를 안 넣음(예전 그림과 글자 하나 안 달라지게) */
+    var hd = st.hand !== 'none' ? handLayer(st, c, expr, F) : '';
 
     return '<g class="hm-fig">' +
       '<g class="hm-l-body">' + dkOl + armsBack +
@@ -562,12 +970,14 @@
       '</g>' +
       '<g class="hm-l-glasses hm-p-glasses"' + gT + '>' + cast(c, 'glasses', st.glasses) + g + '</g>' +
       '<g class="hm-l-hat hm-p-hat">' + cast(c, 'hat', st.hat) + h + '</g>' +
-      '<g class="hm-l-charm" transform="' + cT + '"><g class="hm-p-charm">' + ch + '</g></g>' +
+      '<g class="hm-l-charm" transform="' + cT + '"><g class="hm-p-charm">' + ch + '</g></g>' + hd +
       '</g>';
   }
-  function instDefs(hood) {
+  function instDefs(hood, armOut) {
     return '<clipPath id="$cpBody"><path d="' + BODY + '"/></clipPath><clipPath id="$cpFeet">' + FEET + '</clipPath>' +
-      (hood ? '<mask id="$mHood" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="240"><rect width="220" height="240" fill="#fff"/><ellipse cx="110" cy="140" rx="62" ry="54" fill="#000"/></mask>' : '');
+      (hood ? '<mask id="$mHood" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="240"><rect width="220" height="240" fill="#fff"/><ellipse cx="110" cy="140" rx="62" ry="54" fill="#000"/></mask>' : '') +
+      /* 든 팔(happy·wow)을 물건 위에 다시 그릴 때 쓰는 「몸 바깥」 자르기 */
+      (armOut ? '<clipPath id="$cpOut"><path clip-rule="evenodd" d="M-80 -80H300V320H-80Z' + BODY + '"/></clipPath>' : '');
   }
   function groundShadow(c) {
     return '<g class="hm-sh"><ellipse cx="110" cy="217" rx="88" ry="15" fill="url(#@gGround)"/>' +
@@ -584,14 +994,18 @@
     var shadow = opts.shadow !== false;
     var anim = opts.anim == null ? (!px || px >= 64) : !!opts.anim;
     var vb = shadow ? [-7, 2, 234, 234] : [-2, 2, 224, 224];
+    var held = st.hand !== 'none', bgOn = opts.bg === true && st.bg !== 'none', sc = bgOn ? SCENE[st.bg](240) : null;
     var ox = fx((110 - vb[0]) / vb[2] * 100), oy = fx((214 - vb[1]) / vb[3] * 100);
     var style = (px ? '' : 'width:100%;height:auto;') + 'transform-origin:' + ox + '% ' + oy + '%' +
       (anim ? ';--hm-d:' + fx(-((id * 0.83) % 3.2)) + 's;--hm-d2:' + fx(-((id * 1.37) % 5.2)) + 's' : '');
     if (hasDOM && !opts.standalone) mount();
-    var s = '<svg xmlns="' + SVGNS + '" class="hm hm-' + c.q + (anim ? ' hm-a' : '') + '" viewBox="' + vb.join(' ') + '"' +
+    var s = '<svg xmlns="' + SVGNS + '" class="hm hm-' + c.q + (anim ? ' hm-a' : '') + (bgOn ? ' hm-wbg' + (DARKBG[st.bg] ? ' hm-wbg-dk' : '') : '') + '" viewBox="' + vb.join(' ') + '"' +
       (px ? ' width="' + px + '" height="' + px + '"' : '') + ' style="' + style + '" role="img" aria-label="' + esc(opts.label || '몽글이') + '" focusable="false">' +
-      '<defs>' + instDefs(st.hat === 'hood') + (opts.standalone ? sharedDefs() : '') + '</defs>' +
-      (shadow ? groundShadow(c) : '') + figure(st, c, expr) + '</svg>';
+      '<defs>' + instDefs(st.hat === 'hood', held && expr !== 'base') + (bgOn ? bgDefs(st.bg, vb) + sc[0] : '') + (opts.standalone ? sharedDefs() + (held ? handDefs() : '') : '') + '</defs>' +
+      /* 배경 판: viewBox 전체(둥근 모서리로 자름). 240 기준 그림을 viewBox 크기로 맞춤 */
+      (bgOn ? '<g class="hm-l-bg" clip-path="url(#$cpBg)"><g transform="translate(' + vb[0] + ' ' + vb[1] + ') scale(' + (+(vb[2] / 240 + 0.0005).toFixed(4)) + ')">' + sc[1] + '</g></g>' +
+          '<g class="hm-act">' + (shadow ? groundShadowBg(c, st.bg) : '') + figure(st, c, expr) + '</g>'
+        : (shadow ? groundShadow(c) : '') + figure(st, c, expr)) + '</svg>';
     return finish(s, opts.standalone ? I : P, I);
   }
 
@@ -604,7 +1018,7 @@
       if (hasDOM) mount();
       return '<span class="hm-ini" role="img" aria-label="' + esc(ch + ' (캐릭터 끔)') + '" style="width:' + px + 'px;height:' + px + 'px;font-size:' + fx(px * 0.44) + 'px">' + esc(ch) + '</span>';
     }
-    return svg(state, px, { expr: opts.expr, anim: opts.anim === true, shadow: opts.shadow === true, label: opts.label });
+    return svg(state, px, { expr: opts.expr, anim: opts.anim === true, shadow: opts.shadow === true, label: opts.label, bg: opts.bg === true });
   }
 
   /* 꾸미기 칸용 아이템 그림 (정사각) */
@@ -613,13 +1027,16 @@
       beret: [26, 10, 172, 88], ribbon: [50, 20, 120, 72], bearear: [28, 30, 164, 84], catear: [28, 16, 164, 96], bunnyear: [28, 0, 164, 112] },
     glasses: { round: [54, 108, 112, 58], sun: [52, 114, 116, 46], square: [52, 112, 116, 48], star: [48, 100, 124, 72], heart: [54, 112, 112, 50] },
     charm: { star: [164, 152, 52, 62], heart: [164, 152, 52, 62], bolt: [164, 152, 52, 62], chain: [166, 152, 44, 80], fuji: [164, 152, 52, 66], sakura: [164, 152, 52, 66],
-      clover: [164, 152, 52, 66], onigiri: [164, 152, 52, 66], strawberry: [164, 152, 52, 66], taiyaki: [164, 152, 54, 64] }
+      clover: [164, 152, 52, 66], onigiri: [164, 152, 52, 66], strawberry: [164, 152, 52, 66], taiyaki: [164, 152, 54, 64] },
+    /* 소지품: 손 기준 좌표(HAND), 아이콘 기울기(HANDP[2])를 준 뒤의 상자 */
+    hand: { pencil: [-36, -48, 62, 82], book: [-19, -27, 39, 61], trophy: [-26, -60, 52, 73], balloon: [-23, -81, 38, 83], icecream: [-17, -51, 34, 79], bubbletea: [-17, -55, 34, 79],
+      passport: [-17, -24, 35, 47], lightstick: [-20, -48, 40, 78] }
   };
   function icon(kind, id, size) {
     kind = kind === 'color' ? 'body' : String(kind);
     id = id == null ? '' : String(id);
     if (VALID[kind] && ALIAS[kind] && Object.prototype.hasOwnProperty.call(ALIAS[kind], id)) id = ALIAS[kind][id];
-    var px = num(size), I = 'hm' + (++seq) + '-', c ={ q: tier(px) }, art = '', vb;
+    var px = num(size), I = 'hm' + (++seq) + '-', c ={ q: tier(px) }, art = '', vb, xdefs = '';
     var ok = VALID[kind] && Object.prototype.hasOwnProperty.call(VALID[kind], id);
     if (ok && kind === 'body') {
       var bc = COL[id];
@@ -628,9 +1045,15 @@
         '<g clip-path="url(#$cpBody)">' + (bc.iri && c.q !== 'lo' ? '<rect x="20" y="40" width="180" height="176" fill="url(#@gIri)"/>' : '') + '<ellipse cx="110" cy="216" rx="90" ry="36" fill="url(#@gAO-' + id + ')"/>' + (c.q === 'hi' ? '<path d="' + BODY + '" fill="none" stroke="url(#@gRim-' + id + ')" stroke-width="16" filter="url(#@fRim)" opacity=".9"/>' : '') + '</g>' +
         hl(80, 86, 25, 13, -30, 0.9) + dot(67, 86, 4.6, 0.9) + (id === 'butter' || bc.iri ? glint(c, 160, 70, 8) : '');
       vb = [20, 38, 180, 180];
+    } else if (ok && id !== 'none' && kind === 'bg') {
+      /* 배경: 정사각 판을 둥근 네모로 잘라 낸 축소판 */
+      var sc = SCENE[id](240);
+      xdefs = sc[0] + '<clipPath id="$cpBg"><rect x="8" y="8" width="224" height="224" rx="46"/></clipPath>';
+      art = '<g clip-path="url(#$cpBg)">' + sc[1] + '</g><rect x="8" y="8" width="224" height="224" rx="46" fill="none" stroke="#2B1F6B" stroke-opacity=".14" stroke-width="2.5"/>';
+      vb = [0, 0, 240, 240];
     } else if (ok && id !== 'none') {
       var b = BOX[kind][id];
-      art = kind === 'hat' ? HAT[id](c) : kind === 'glasses' ? GLASSES[id](c) : RING + CHARM[id](c);
+      art = kind === 'hat' ? HAT[id](c) : kind === 'glasses' ? GLASSES[id](c) : kind === 'hand' ? '<g transform="rotate(' + HANDP[id][2] + ')">' + HAND[id](c, 'icon') + '</g>' : RING + CHARM[id](c);
       var side = Math.max(b[2], b[3]) * 1.06;
       vb = [fx(b[0] + b[2] / 2 - side / 2), fx(b[1] + b[3] / 2 - side / 2), fx(side), fx(side)];
     } else {
@@ -640,7 +1063,7 @@
     if (hasDOM) mount();
     var name = ok ? VALID[kind][id].name : '';
     return finish('<svg xmlns="' + SVGNS + '" class="hm hm-icon hm-' + c.q + '" viewBox="' + vb.join(' ') + '"' + (px ? ' width="' + px + '" height="' + px + '"' : ' style="width:100%;height:auto"') +
-      ' role="img" aria-label="' + esc(name || '없음') + '" focusable="false"><defs>' + instDefs(kind === 'hat' && id === 'hood') + '</defs>' + art + '</svg>', P, I);
+      ' role="img" aria-label="' + esc(name || '없음') + '" focusable="false"><defs>' + instDefs(kind === 'hat' && id === 'hood') + xdefs + '</defs>' + art + '</svg>', P, I);
   }
 
   var CSS =
@@ -658,6 +1081,13 @@
     'svg.hm .hm-p-hat.hm-in{transform-box:fill-box;transform-origin:50% 100%;animation:hm-drop .62s cubic-bezier(.3,1.45,.5,1) both}' +
     'svg.hm .hm-p-glasses.hm-in{transform-box:fill-box;transform-origin:center;animation:hm-zoom .5s cubic-bezier(.3,1.45,.5,1) both}' +
     'svg.hm .hm-p-charm.hm-in{transform-box:fill-box;transform-origin:20% 0;animation:hm-swing .9s ease-out both}' +
+    'svg.hm .hm-p-hand.hm-in{transform-box:fill-box;transform-origin:50% 100%;animation:hm-drop .62s cubic-bezier(.3,1.45,.5,1) both}' +
+    /* 배경 판이 있을 때: 판은 가만히, 캐릭터(hm-act)만 숨쉬기. 어두운 배경에서는 어두운 몸·아이템 윤곽을 늘 켬 */
+    'svg.hm.hm-wbg.hm-a{animation:none}' +
+    'svg.hm.hm-wbg .hm-act{transform-box:view-box;transform-origin:110px 214px}' +
+    'svg.hm.hm-wbg.hm-a .hm-act{animation:hm-squish 3.2s ease-in-out var(--hm-d,0s) infinite}' +
+    'svg.hm.hm-wbg-dk .hm-ol,.hm-on-dark svg.hm .hm-ol{stroke:rgba(214,208,255,.42);stroke-width:4px}' +
+    'svg.hm.hm-wbg-dk .hm-ed,.hm-on-dark svg.hm .hm-ed{stroke:#9A96C4}' +
     '@keyframes hm-squish{0%,100%{transform:scale(1,1)}28%{transform:scale(.975,1.03)}62%{transform:scale(1.035,.962)}}' +
     '@keyframes hm-blink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}}' +
     '@keyframes hm-tw{0%,70%,100%{transform:scale(1) rotate(0);opacity:1}80%{transform:scale(.25) rotate(-20deg);opacity:.4}90%{transform:scale(1.3) rotate(15deg);opacity:1}}' +
@@ -696,7 +1126,7 @@
     d.setAttribute('width', '0');
     d.setAttribute('height', '0');
     d.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none');
-    d.innerHTML = finish('<defs>' + sharedDefs() + '</defs>', P, P);
+    d.innerHTML = finish('<defs>' + sharedDefs() + handDefs() + '</defs>', P, P);
     document.body.insertBefore(d, document.body.firstChild);
     /* 누가 body 를 통째로 다시 그려 defs 가 사라지면 다시 넣음 */
     if (!obs && W.MutationObserver) {
@@ -719,7 +1149,7 @@
     var s = el.matches && el.matches('svg.hm') ? el : el.querySelector('svg.hm:not(.hm-icon)');
     if (!s) return;
     restart(s.querySelector('.hm-fig'), 'hm-pop');
-    if (part === 'hat' || part === 'glasses' || part === 'charm') restart(s.querySelector('.hm-p-' + part), 'hm-in');
+    if (part === 'hat' || part === 'glasses' || part === 'charm' || part === 'hand') restart(s.querySelector('.hm-p-' + part), 'hm-in');
     /* 반짝이: 화면에 고정된 겹 층에 그려서 모듈 레이아웃·overflow 를 건드리지 않음 */
     var r = s.getBoundingClientRect();
     if (!r.width) return;
@@ -740,6 +1170,6 @@
   }
 
   W.HubMongle = Object.freeze({
-    svg: svg, avatar: avatar, items: ITEMS, pop: pop, mount: mount, icon: icon, version: '2026-11-29'
+    svg: svg, avatar: avatar, items: ITEMS, pop: pop, mount: mount, icon: icon, backdrop: backdrop, version: '2026-11-30'
   });
 })(typeof window !== 'undefined' ? window : this);

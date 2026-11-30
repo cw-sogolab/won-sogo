@@ -940,6 +940,16 @@ t('로그인: 오늘 수업이 있는 날만 classToday', () => {
   T['반'].forEach(c => { c['요일시간'] = '화목 20:20'; });
   assert.strictEqual(v(), true);
 });
+t('명단: 이름과 반을 한 칸만 띄워도 읽음 · 띄어 쓴 이름·괄호 이름 · 반을 모르면 안 넣음', () => {
+  const cls = [{ code: 'GN-SS', name: '개념반 토일 15:00', kind: '개념', time: '토일 15:00' }, { code: 'GN-HM', name: '개념반 화목 20:20', kind: '개념', time: '화목 20:20' }, { code: 'SJ-D', name: '실전문풀 D', kind: '실전', time: '토일 10:00' }];
+  const p = x => Core.parseRoster(x, cls);
+  assert.deepStrictEqual(p('홍길동 개념반 화목 20:20').rows, [{ name: '홍길동', classes: ['GN-HM'] }]);
+  assert.deepStrictEqual(p('홍길동(동작) 개념반 토일 15:00 / 실전문풀 D').rows, [{ name: '홍길동(동작)', classes: ['GN-SS', 'SJ-D'] }]);
+  assert.deepStrictEqual(p('홍길동 (동작) GN-SS').rows, [{ name: '홍길동(동작)', classes: ['GN-SS'] }]);
+  assert.deepStrictEqual(p('다나카 유키 실전문풀 D').rows, [{ name: '다나카 유키', classes: ['SJ-D'] }]);
+  assert.deepStrictEqual(p('홍길동, 개념반 화목 20:20').rows, [{ name: '홍길동', classes: ['GN-HM'] }]);
+  const bad = p('홍길동 개념반\n김하나\n다나카 유키'); assert.deepStrictEqual(bad.rows, []); assert.strictEqual(bad.unknown.length, 3);
+});
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
 t('희귀 아이템: 실전반은 모의고사 3등 안(D·E 합쳐서 등수)이면 얻음, 벚꽃은 5번', () => {

@@ -145,7 +145,7 @@
       }).join('') + '</ul></div>';
     var scene = show && st && st.bg && st.bg !== 'none' && window.HubMongle && HubMongle.backdrop ? HubMongle.backdrop(st.bg) : '';   // 배경 아이템
     var hero = show
-      ? '<div class="card hm-hero' + (scene ? ' has-bg' : '') + '">' + (scene ? '<div class="bd" aria-hidden="true">' + scene + '</div>' : '') + '<button class="say" type="button" data-todo aria-expanded="false" aria-label="오늘 할 일 목록 보기">' + sayTxt + '<i class="chev" aria-hidden="true"></i></button>' +
+      ? '<div class="card hm-hero' + (scene ? ' has-bg' : '') + (scene.indexOf('data-tone="dark"') >= 0 ? ' hm-on-dark' : '') + '">' + (scene ? '<div class="bd" aria-hidden="true">' + scene + '</div>' : '') + '<button class="say" type="button" data-todo aria-expanded="false" aria-label="오늘 할 일 목록 보기">' + sayTxt + '<i class="chev" aria-hidden="true"></i></button>' +
         // 말풍선을 누르면 남은 일 목록(퇴근 미션 + 마감 지났거나 오늘까지인 숙제)이 펼쳐짐 — 2026-11-30
         '<div class="say-list" hidden><ul>' + (todo.length ? '' : '<li class="done"><span>남은 일이 없어요</span></li>') + todo.map(function (x) {
           return '<li class="' + (x.done ? 'done' : '') + (x.late ? ' late' : '') + '" data-go="' + x.go + '"><i class="dot ' + (x.done ? 'done' : 'yet') + '"></i><span>' + esc(x.label) + '</span><b>' + esc(x.sub) + '</b></li>';

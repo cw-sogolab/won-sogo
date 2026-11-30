@@ -23,7 +23,7 @@
     ['glasses', 'none', '없음', 'basic'], ['glasses', 'round', '동글 안경', 'basic'], ['glasses', 'sun', '선글라스', 'hip'], ['glasses', 'square', '네모 안경', 'hip'], ['glasses', 'star', '별 안경', 'rare'],
     ['charm', 'none', '없음', 'basic'], ['charm', 'star', '별 키링', 'basic'], ['charm', 'heart', '하트 키링', 'hip'], ['charm', 'bolt', '번개 키링', 'hip'], ['charm', 'chain', '체인 키링', 'hip'], ['charm', 'fuji', '후지산 키링', 'rare'], ['charm', 'sakura', '벚꽃 키링', 'rare']
   ].map(function (x) { return { kind: x[0], id: x[1], name: x[2], grade: x[3] }; });
-  var DEF = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none' };
+  var DEF = { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' };
   function itemList() { var m = window.HubMongle && window.HubMongle.items; return m && m.length ? m : ITEMS; }
   function localKey() { return (S.env === 'dev' ? 'hub-dev.char.' : 'hub.char.') + S.code; }
   function localChar() {

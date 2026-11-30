@@ -89,14 +89,26 @@ var Core = (function () {
     return bestScore >= 2 && !tie ? best : '';
   }
 
+  /** 이름과 반을 한 칸만 띄운 줄 → [이름, 반]. 반 종류·이름·코드로 시작하는 첫 낱말부터 반으로 봄(띄어 쓴 이름 「다나카 유키」도 그대로).
+   *  그런 낱말이 없으면 첫 낱말을 이름으로 (반을 못 찾았다고 알려 줌) */
+  function splitNameClass(raw, classes) {
+    var t = raw.split(/\s+/); if (t.length < 2) return [raw];
+    var heads = [];
+    classes.forEach(function (c) { [c.kind, c.code, S(c.name).split(/\s+/)[0]].forEach(function (h) { h = squash(h); if (h) heads.push(h); }); });
+    var at = 1;
+    for (var i = 1; i < t.length; i++) { var q = squash(t[i]); if (heads.some(function (h) { return q.indexOf(h) === 0; })) { at = i; break; } }
+    return [t.slice(0, at).join(' ').replace(/ \(/g, '('), t.slice(at).join(' ')];
+  }
+
   /** aca2000에서 복사한 명단 → { rows:[{name, classes:[반코드]}], unknown:[{line, reason}] }
-   *  한 줄 = 이름 + (탭/쉼표/두 칸 이상 공백) + 반. 반이 여러 개면 / 로 구분 */
+   *  한 줄 = 이름 + (탭/쉼표/띄어쓰기) + 반. 반이 여러 개면 / 로 구분 */
   function parseRoster(text, classes) {
     var rows = [], unknown = [], byName = {};
     S(text).split(/\r?\n/).forEach(function (line) {
       var raw = line.trim();
       if (!raw) return;
       var parts = raw.split(/\t|,|\s{2,}/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (parts.length === 1) parts = splitNameClass(parts[0], classes);
       var name = parts[0], rest = parts.slice(1).join('/');
       if (!rest) { unknown.push({ line: raw, reason: '반이 적혀 있지 않아요' }); return; }
       var codes = [], bad = [];
@@ -325,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'b306505a18';
+  var VERSION = '1bada54941';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간

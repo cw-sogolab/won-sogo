@@ -8,7 +8,7 @@
   'use strict';
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ic(n) { return window.HubIcons ? HubIcons.ic(n) : ''; }
-  var KINDS = [['body', '색'], ['hat', '모자'], ['glasses', '안경'], ['charm', '키링']];
+  var KINDS = [['body', '색'], ['hat', '모자'], ['glasses', '안경'], ['charm', '키링'], ['bg', '배경'], ['hand', '소지품']];
   var GRADE = { rare: '희귀', hip: '힙', shop: '상점' };
   var BODYVAR = { lavender: '--lav', peach: '--peach', mint: '--mint', sky: '--sky', butter: '--butter' };
 
@@ -29,7 +29,13 @@
     var pv = root.querySelector('.cl-pv'); if (!pv) return;
     pv.style.setProperty('--pvc', 'var(' + (BODYVAR[st.body] || '--lav') + ')');
     pv.querySelector('.ch').innerHTML = preview();
+    var bd = pv.querySelector('.bd'), scene = backdrop(st.bg);
+    if (bd) bd.innerHTML = scene;
+    pv.classList.toggle('has-bg', !!scene);
+    pv.classList.toggle('hm-on-dark', scene.indexOf('data-tone="dark"') >= 0);   // 어두운 배경 위에서 어두운 몸·아이템 윤곽 켜기
   }
+  /* 배경 아이템은 미리 보기 카드 전체에 깜 (캐릭터 그림 안에는 안 넣음) */
+  function backdrop(id) { return id && id !== 'none' && window.HubMongle && HubMongle.backdrop ? HubMongle.backdrop(id) : ''; }
   function itemsFor(kind) {
     var N = names(), list = (CH.items || []).filter(function (it) { return it.kind === kind; });
     if (!list.length) list = (window.HubSession ? HubSession.items() : []).filter(function (x) { return x.kind === kind; }).map(function (x) { return { id: x.id, kind: x.kind, grade: x.grade, owned: x.grade === 'basic', cond: '' }; });
@@ -91,7 +97,7 @@
   }
   /* ── 사용설명서 (꾸미기 위쪽 「사용설명서」 버튼) — 힙·희귀 목록은 서버가 준 조건(cond) 그대로 ── */
   function guideList(grade) {
-    var KN = { body: '색', hat: '모자', glasses: '안경', charm: '키링' };
+    var KN = { body: '색', hat: '모자', glasses: '안경', charm: '키링', bg: '배경', hand: '소지품' };
     var list = KINDS.reduce(function (a, k) { return a.concat(itemsFor(k[0]).filter(function (x) { return x.grade === grade; })); }, []);
     if (!list.length) return '';
     return '<ul class="gd-items">' + list.map(function (x) {
@@ -104,7 +110,7 @@
       '<div class="gd-sheet"><div class="gd-h"><h2 id="cl-gd-t">꾸미기 사용설명서</h2><button type="button" class="gd-x" data-gd-close aria-label="닫기">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>' +
       '<div class="gd-body">' +
-        '<section><h3><span class="gd-n">1</span>입히기</h3><p>위에서 <b>색 · 모자 · 안경 · 키링</b> 칸을 고르고, 가진 아이템을 누르면 바로 입어요. 고른 것은 자동으로 저장돼요.</p></section>' +
+        '<section><h3><span class="gd-n">1</span>입히기</h3><p>위에서 <b>색 · 모자 · 안경 · 키링 · 배경 · 소지품</b> 칸을 고르고, 가진 아이템을 누르면 바로 입어요. 고른 것은 자동으로 저장돼요.</p></section>' +
         '<section><h3><span class="gd-n">2</span>잠긴 아이템</h3><p>자물쇠가 있는 아이템은 아직 얻지 못한 거예요. 아래에 얻는 조건이 적혀 있고, 막대는 지금까지 채운 만큼이에요.</p></section>' +
         '<section><h3><span class="gd-n">3</span>아이템 등급</h3><div class="gd-grades">' +
           '<div><i class="gd-chip basic">기본</i><p>처음부터 가지고 있어요.</p></div>' +
@@ -112,9 +118,9 @@
           '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 테스트 점수로 열려요. 실전반은 모의고사 3등 안에 들어도 얻어요.</p></div>' +
           '<div><i class="gd-chip shop">상점</i><p><b>별로 사기</b> — 모은 별로 사요. 그라데이션 색은 상점에서만 살 수 있어요.</p></div></div></section>' +
         '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><p class="gd-sub">힙</p>' + guideList('hip') + '<p class="gd-sub">희귀</p>' + guideList('rare') + '</section>' +
-        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p><b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>로 쌓여요. 위쪽 별 개수를 누르면 남은 별과 별 랭킹이 보여요.</p>' +
+        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p><b>얻은 아이템 1개 = 별 10개</b>, <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>, <b>완강 1번 = 별 30개</b>로 쌓여요. 완강은 한 반의 한 달 수업 날마다 퇴근 미션을 낸 거예요. 위쪽 별 개수를 누르면 남은 별과 별 랭킹이 보여요.</p>' +
           '<p class="gd-sub">별로 할 수 있는 것</p><ul class="gd-items gd-soon">' +
-            '<li><b>별 상점</b><span>「상점」 칸의 아이템을 별로 사요. 여러 가지 색, 그라데이션 색(상점에서만), 동물 귀·리본, 간식 키링이 있어요. 산 아이템은 바로 입혀져요.</span></li>' +
+            '<li><b>별 상점</b><span>「상점」 칸의 아이템을 별로 사요. 여러 가지 색, 그라데이션 색(상점에서만), 동물 귀·리본, 간식 키링, 배경, 소지품이 있어요. 산 아이템은 바로 입혀져요.</span></li>' +
             '<li><b>별 랭킹</b><span>반 구분 없이 전체 학생 중 이번 달 별을 많이 모은 순서예요. 상점에서 별을 써도 랭킹 별은 줄지 않아요.</span></li>' +
           '</ul></section>' : '') +
         '<section><h3><span class="gd-n">' + (star ? 6 : 5) + '</span>캐릭터 끄기</h3><p>설정의 「캐릭터 보기」를 끄면 랭킹 같은 다른 화면에서는 이름 첫 글자로 보여요. 꾸미기에서는 그대로 보이고, 모은 아이템도 남아요.</p></section>' +
@@ -140,11 +146,11 @@
     var left = typeof CH.star === 'number' ? CH.star : 0, ok = left >= x.price;
     buying = x;
     var mine = Object.assign({}, st); mine[x.kind] = x.id;
-    var pv = window.HubMongle && HubMongle.svg ? HubMongle.svg(mine, 0, { expr: 'happy', anim: true }) : art(x.kind, x.id);
+    var pv = window.HubMongle && HubMongle.svg ? HubMongle.svg(mine, 0, { expr: 'happy', anim: true, bg: x.kind === 'bg' }) : art(x.kind, x.id);
     openSheet(sheet('별 상점', '<div class="by"><div class="by-pv">' + pv + '</div><p class="by-nm">' + esc(x.name) + '</p>' +
       '<div class="by-row"><span>값</span><b><i class="ic">' + ic('coin') + '</i>' + x.price + '</b></div>' +
       '<div class="by-row"><span>남은 별</span><b><i class="ic">' + ic('coin') + '</i>' + left + (ok ? ' → ' + (left - x.price) : '') + '</b></div>' +
-      (ok ? '' : '<p class="by-no">별이 ' + (x.price - left) + '개 모자라요. 퇴근 미션을 첫 도전에 통과하면 별 2개, 아이템을 얻으면 별 10개가 쌓여요.</p>') +
+      (ok ? '' : '<p class="by-no">별이 ' + (x.price - left) + '개 모자라요. 퇴근 미션을 첫 도전에 통과하면 별 2개, 아이템을 얻으면 별 10개, 한 달을 완강하면 별 30개가 쌓여요.</p>') +
       '<button type="button" class="by-go" data-buy' + (ok ? '' : ' disabled') + '>' + (ok ? '별 ' + x.price + '개로 사고 입기' : '별이 모자라요') + '</button></div>', 'buy'));
   }
   function doBuy(btn) {
@@ -214,7 +220,7 @@
       '<div class="cl-bar"><button class="gearb ink" type="button" data-back aria-label="뒤로">' + ic('back') + '</button><h1 class="ttl">꾸미기</h1>' +
         '<button type="button" class="cl-help" data-guide aria-haspopup="dialog"><span aria-hidden="true">?</span>사용설명서</button>' +
         (!CH.local && typeof CH.star === 'number' ? '<button type="button" class="coin cl-coin" data-star aria-label="남은 별 ' + CH.star + '개 · 별 랭킹 보기"><i class="ic">' + ic('coin') + '</i><span class="num">' + CH.star + '</span></button>' : '<span style="width:36px"></span>') + '</div>' +
-      '<div class="cl-cols"><div class="cl-left"><div class="cl-pv card"><span class="hint' + (show ? '' : ' off') + '">' + (show ? '미리 보기' : '캐릭터 끔 · 여기서만 보여요') + '</span><div class="ped"></div><div class="ch"></div></div>' +
+      '<div class="cl-cols"><div class="cl-left"><div class="cl-pv card"><div class="bd" aria-hidden="true"></div><span class="hint' + (show ? '' : ' off') + '">' + (show ? '미리 보기' : '캐릭터 끔 · 여기서만 보여요') + '</span><div class="ped"></div><div class="ch"></div></div>' +
         (CH.local ? '<p class="cl-note">지금은 기본 아이템만 입을 수 있어요. 고른 것은 이 기기에 기억해요.</p>' : '') + '</div>' +
       '<div class="cl-right"><div class="cl-seg">' + KINDS.map(function (k) { return '<button type="button" data-tab="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
         '<div class="cl-gfil"><button type="button" data-g="">전체</button><button type="button" class="g-rare" data-g="rare"><i></i>희귀</button><button type="button" class="g-hip" data-g="hip"><i></i>힙</button><button type="button" class="g-shop" data-g="shop"><i></i>상점</button></div>' +
@@ -229,7 +235,7 @@
     root.addEventListener('click', onClick); window.addEventListener('hub:char', onChar);
     O.session.char().then(function (r) {
       if (g !== gen) return;
-      CH = r.data; st = Object.assign({ body: 'lavender', hat: 'none', glasses: 'none', charm: 'none' }, CH.state || {}); saved = Object.assign({}, st);
+      CH = r.data; st = Object.assign({ body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' }, CH.state || {}); saved = Object.assign({}, st);
       render();
     });
   }

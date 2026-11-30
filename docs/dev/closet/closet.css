@@ -158,3 +158,11 @@
 .closet .sr-st{display:inline-flex;align-items:center;gap:4px;font:800 15px var(--fn);color:var(--ink)}
 .closet .sr-note{margin-top:10px!important;font-size:12px!important;color:var(--sub)!important}
 .closet .sr-h small{font-size:12px;font-weight:700;color:var(--sub);margin-left:4px}
+
+/* 배경·소지품 (2026-11-30) */
+.closet .cl-seg{gap:2px}
+.closet .cl-seg button{min-width:0;padding-left:0;padding-right:0;white-space:nowrap}
+.closet .cl-pv .bd{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+.closet .cl-pv .bd svg{display:block;width:100%;height:100%}
+.closet .cl-pv.has-bg .ped{opacity:0}
+.closet .by-pv svg{border-radius:20px}
