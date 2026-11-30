@@ -136,3 +136,19 @@
 }
 @media (max-width:360px){.home .hm-rk .p{width:40px}.home .hm-rk strong{font-size:15px}}
 @media (prefers-reduced-motion:reduce){.hub-ui .prog i,.home .hm-spin{animation:none}}
+
+/* 「오늘 할 일 N개 남음」 말풍선 → 누르면 목록 (2026-11-30) */
+.home .hm-hero button.say{border:0;cursor:pointer;color:var(--ink);font-family:inherit;z-index:3}
+.home .hm-hero .say .chev{width:7px;height:7px;margin-left:6px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg) translateY(-2px);transition:transform .16s}
+.home .hm-hero .say[aria-expanded="true"] .chev{transform:rotate(-135deg) translateY(-2px)}
+.home .hm-hero .say-list{max-height:140px;overflow:auto;-webkit-overflow-scrolling:touch;position:absolute;left:14px;top:48px;z-index:3;width:min(300px,calc(100% - 28px));background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:8px}
+.home .hm-hero .say-list ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.home .hm-hero .say-list li{min-height:40px;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 10px;font-size:13.5px;font-weight:700;cursor:pointer}
+.home .hm-hero .say-list li:hover{background:var(--hover)}
+.home .hm-hero .say-list .dot{width:18px;height:18px;border-radius:50%;flex:none}
+.home .hm-hero .say-list .dot.yet{box-shadow:inset 0 0 0 2.5px var(--pt)}
+.home .hm-hero .say-list .dot.done{background:var(--ok)}
+.home .hm-hero .say-list span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home .hm-hero .say-list b{font-size:12px;color:var(--sub);font-weight:700;white-space:nowrap}
+.home .hm-hero .say-list li.late b{color:var(--warn)}
+.home .hm-hero .say-list li.done span{color:var(--sub);text-decoration:line-through}

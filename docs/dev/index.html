@@ -28,19 +28,19 @@
 <!-- 옛 토큰(app.css — 아직 그 이름을 쓰는 모듈용)을 먼저 두고 바로 위에 디자인 토큰 ds.css 를 얹음(같은 이름은 ds 가 이김).
      아래 <style> 첫 규칙이 옛 이름을 ds 토큰에 이어 붙여, 옛 모듈도 data-theme 를 따라가게 함 -->
 <link rel="stylesheet" href="assets/app.css">
-<link rel="stylesheet" href="assets/ds.css?v=20261130d">
+<link rel="stylesheet" href="assets/ds.css?v=20261130e">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261130d">
-<link rel="stylesheet" href="grades-native/gr.css?v=20261130d">
-<link rel="stylesheet" href="home/home.css?v=20261130d">
-<link rel="stylesheet" href="closet/closet.css?v=20261130d">
-<link rel="stylesheet" href="settings/settings.css?v=20261130d">
-<link rel="stylesheet" href="course/course.css?v=20261130d">
-<link rel="stylesheet" href="curriculum/cur.css?v=20261130d">
-<link rel="stylesheet" href="qna/qna.css?v=20261130d">
-<link rel="stylesheet" href="grades-admin/ga.css?v=20261130d">
+<link rel="stylesheet" href="qz/quiz.css?v=20261130e">
+<link rel="stylesheet" href="grades-native/gr.css?v=20261130e">
+<link rel="stylesheet" href="home/home.css?v=20261130e">
+<link rel="stylesheet" href="closet/closet.css?v=20261130e">
+<link rel="stylesheet" href="settings/settings.css?v=20261130e">
+<link rel="stylesheet" href="course/course.css?v=20261130e">
+<link rel="stylesheet" href="curriculum/cur.css?v=20261130e">
+<link rel="stylesheet" href="qna/qna.css?v=20261130e">
+<link rel="stylesheet" href="grades-admin/ga.css?v=20261130e">
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -173,8 +173,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <!-- 옛 마스코트(아직 쓰는 모듈용) · 몽글이 · 허브 아이콘 -->
 <script src="assets/mascots.js"></script>
 <script>HubMascots.mount();</script>
-<script src="assets/mongle.js?v=20261130d"></script>
-<script src="home/icons.js?v=20261130d"></script>
+<script src="assets/mongle.js?v=20261130e"></script>
+<script src="home/icons.js?v=20261130e"></script>
 <script>
   HubIcons.mount();
   if (window.HubMongle) {
@@ -185,11 +185,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </script>
 <script src="../assets/config.js"></script>
 <script src="assets/core.js"></script>
-<script src="hub-session.js?v=20261130d"></script>
+<script src="hub-session.js?v=20261130e"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261130d';
+  var V = '20261130e';
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL.dev) || '';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';
   var KEY = 'hub-dev.sid';

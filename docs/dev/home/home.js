@@ -137,7 +137,12 @@
           '</i><span>' + esc(x.label) + '</span><b>' + esc(x.sub) + '</b></li>';
       }).join('') + '</ul></div>';
     var hero = show
-      ? '<div class="card hm-hero"><span class="say">' + sayTxt + '</span><button class="dress" type="button" data-open="closet">꾸미기</button><div class="ped"></div>' +
+      ? '<div class="card hm-hero"><button class="say" type="button" data-todo aria-expanded="false" aria-label="오늘 할 일 목록 보기">' + sayTxt + '<i class="chev" aria-hidden="true"></i></button>' +
+        // 말풍선을 누르면 남은 일 목록(퇴근 미션 + 마감 지났거나 오늘까지인 숙제)이 펼쳐짐 — 2026-11-30
+        '<div class="say-list" hidden><ul>' + todo.map(function (x) {
+          return '<li class="' + (x.done ? 'done' : '') + (x.late ? ' late' : '') + '" data-go="' + x.go + '"><i class="dot ' + (x.done ? 'done' : 'yet') + '"></i><span>' + esc(x.label) + '</span><b>' + esc(x.sub) + '</b></li>';
+        }).join('') + '</ul></div>' +
+        '<button class="dress" type="button" data-open="closet">꾸미기</button><div class="ped"></div>' +
         '<button class="ch" type="button" data-open="closet" aria-label="내 몽글이 꾸미기">' + mg(st, 140, { expr: left ? 'base' : 'happy', anim: true }) + '</button></div>'
       : '<div class="card hm-hero off">' + todoHtml + '</div>';
 
@@ -170,6 +175,8 @@
       '</div></div></div>';
   }
   function act(e) {
+    var td = e.target.closest && e.target.closest('[data-todo]');
+    if (td && root && root.contains(td)) { var l = root.querySelector('.say-list'); if (l) { l.hidden = !l.hidden; td.setAttribute('aria-expanded', String(!l.hidden)); } return; }
     var o = e.target.closest && e.target.closest('[data-open],[data-go]'); if (!o || !root || !root.contains(o)) return;
     var sc = o.getAttribute('data-open'), tab = o.getAttribute('data-go');
     if (sc) { if (O.open) O.open(sc); else if (O.go) O.go(sc === 'rank' ? 'quiz' : 'home'); }
