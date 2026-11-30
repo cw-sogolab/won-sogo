@@ -67,6 +67,8 @@ const CONFIG = {
 };
 
 /* ───────── 유틸 ───────── */
+// 허브에서는 서버 주소를 config.js 의 판별 주소로 (본판 = api-prod, 개발판 = api)
+if(window.HUB && window.SEISEKI_CONFIG && SEISEKI_CONFIG.API_URL){ const u=SEISEKI_CONFIG.API_URL[DEV?"dev":"prod"]; if(u) CONFIG.statsUrl=u; }
 const $ = (s, r=document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function hashStr(s){ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
@@ -1179,8 +1181,8 @@ function finish(){
 }
 function submit(rec){
   const f=CONFIG.form;
-  if(DEV){   // 개발판: 새 서버(Supabase)의 퀴즈기록 표로 보냄 (판='dev')
-    try{ fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizLog",payload:{rid:rec.rid||"",name:rec.name||"",cls:rec.cls,setName:rec.setName,first:rec.first,n:rec.n,elapsed:Math.round(rec.elapsed/1000),wrong:rec.wrong.map(w=>w.id+" "+w.name).join(", "),rounds:rec.rounds,env:"dev"}})}).catch(()=>{}); return true; }catch(e){ return false; }
+  if(DEV || window.HUB){   // 허브(개발판·본판 모두): 새 서버(Supabase)의 퀴즈기록 표로 보냄 (판='dev'|'prod')
+    try{ fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizLog",payload:{rid:rec.rid||"",name:rec.name||"",cls:rec.cls,setName:rec.setName,first:rec.first,n:rec.n,elapsed:Math.round(rec.elapsed/1000),wrong:rec.wrong.map(w=>w.id+" "+w.name).join(", "),rounds:rec.rounds,env:DEV?"dev":"prod"}})}).catch(()=>{}); return true; }catch(e){ return false; }
   }
   if(!f.url) return false;
   try{
@@ -1788,7 +1790,7 @@ if(window.__QZ_TEST) window.__qz = { get S(){ return S; }, choose, advance, go, 
   if(ok()) return; let n=0; const t=setInterval(()=>{ if(ok()){ clearInterval(t); if(view==="quiz"||view==="lap"||view==="ticket") reCh(); else render(); } else if(++n>30) clearInterval(t); }, 300); })();
 /* 공지 팝업 (이미지) — 한 번 닫으면 이 폰에서는 다시 안 뜸.
    새 공지를 띄울 땐 NOTICE.id 를 바꾸면 모두에게 다시 한 번 뜬다. 내릴 땐 NOTICE.img 를 ""로. */
-const NOTICE = { id:"2026-11-08-pause", img:DEV?"":"qz/notice.png",   /* 개발판(허브)에서는 점검 공지를 안 띄움 (2026-11-24) */ alt:"공지: 11월 8일 오후 3시 이후 사이트 운영 중단, 12월 중 재오픈" };
+const NOTICE = { id:"2026-11-08-pause", img:(DEV||window.HUB)?"":"qz/notice.png",   /* 개발판(허브)에서는 점검 공지를 안 띄움 (2026-11-24) */ alt:"공지: 11월 8일 오후 3시 이후 사이트 운영 중단, 12월 중 재오픈" };
 (function(){
   if(!NOTICE.img) return;
   const key = SK+"notice."+NOTICE.id;
@@ -1805,7 +1807,7 @@ const NOTICE = { id:"2026-11-08-pause", img:DEV?"":"qz/notice.png",   /* 개발�
 })();
 /* 사이트 닫기 — CLOSED=true 면 닫을 수 없는 공지 이미지가 화면 전체를 덮음(혼자 연습 불가). 수업 QR로 들어온 수업 모드(퇴근 미션)는 열려 있음. 강사 화면(#teacher)은 그대로 열림.
    다시 열 땐 CLOSED=false 로 바꾸고 APP_V 를 올릴 것. */
-const CLOSED = DEV ? false : true;   // 개발판(허브)은 열어 두고 본판만 닫음 (2026-11-24)
+const CLOSED = (DEV || window.HUB) ? false : true;   // 허브(won-sogo)는 개발판·본판 모두 열어 둠. 옛 단독 페이지 본판만 닫힘 (2026-11-30)
 (function(){
   if(!CLOSED || location.hash==="#teacher" || mode==="class") return;   // 수업 QR(set=)로 들어온 수업 모드(오늘 받은 세트 포함)는 열어 둠 — 혼자 연습만 막음 (2026-11-14)
   const ov = document.createElement("div");

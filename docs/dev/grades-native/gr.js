@@ -874,10 +874,10 @@
       });
     };
   }
-  /* ---------- 자동 갱신: 10초마다 (2026-10-30 사용자: 시험 보는 동안 본인 성적·등수를 띄워 두기) ----------
+  /* ---------- 자동 갱신: 60초마다 (2026-10-30 사용자: 시험 보는 동안 본인 성적·등수를 띄워 두기 · 2026-11-30 10초 → 60초) ----------
    * 접속기록에는 안 남김(poll). 화면이 보일 때만, 사진·기출 입력 중이거나 글자 칸에 커서가 있으면 건너뜀,
    * 30분 동안 아무것도 안 만지면 멈췄다가 만지면 다시 시작. 허브의 다른 탭이 가려져 있으면(offsetParent 없음) 건너뜀 */
-  var POLL_MS = 10000, IDLE_MS = 30 * 60 * 1000, polling = false, lastTouch = Date.now(), lastJson = '';
+  var POLL_MS = 60000, IDLE_MS = 30 * 60 * 1000, polling = false, lastTouch = Date.now(), lastJson = '';
   function poll() {
     if (!root || !code || !view || polling || busy || document.hidden || $('#gr-app').hidden || !root.getClientRects().length) return;
     if (Date.now() - lastTouch > IDLE_MS || $('#gr-panel .up')) return;

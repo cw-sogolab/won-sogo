@@ -8,7 +8,11 @@ const S = v => (v === null || v === undefined ? '' : String(v));
 const Q = s => '"' + String(s).replace(/"/g, '""') + '"';
 const LAZY = new Set(['숙제사진', '평가', '질문']);   // 로그인 같은 흔한 요청이 읽지 않는 큰 표 — 필요할 때만 읽음
 
-export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid = () => crypto.randomUUID(), rand32 = () => crypto.getRandomValues(new Uint32Array(1))[0] }) {
+// hide(Set<번호>) · prod(true) = 본판 서버. 본판에서는 개발 전용 번호(설정 DEV_ONLY — QA 계정)의 줄을 읽을 때 걸러서, 로그인도 안 되고 반 평균·등수에도 안 섞임.
+//   DB 의 줄은 그대로 있고(개발판 서버는 다 봄), 저장할 때 비교하는 기준(base)도 같이 걸러져 있어 그 줄을 지우거나 고치지 않음.
+export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, now = () => new Date(), uuid = () => crypto.randomUUID(), rand32 = () => crypto.getRandomValues(new Uint32Array(1))[0] }) {
+  const codeOf = r => S(r['번호'] !== undefined ? r['번호'] : r['일련번호']).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const vis = rows => (hide && hide.size ? rows.filter(r => !hide.has(codeOf(r))) : rows);
   const base = {};          // 표 이름 → [{id, ...열}]   (읽어 온 그대로, 요청 동안 안 바뀜)
   const kv = new Map();     // 캐시 키 → 값|null
   const props = new Map();  // 설정 키 → 값|null
@@ -37,7 +41,7 @@ export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid
     for (const r of await qr(sqlText)) {
       const d = typeof r.d === 'string' ? JSON.parse(r.d) : r.d;
       if (r.t === 'kv_props') { Object.keys(d).forEach(k => props.set(k, d[k])); propsAll = true; }
-      else base[r.t] = d.map(o => Object.assign(o, { id: Number(o.id) }));
+      else base[r.t] = vis(d.map(o => Object.assign(o, { id: Number(o.id) })));
     }
   }
   async function go(qr, inTx, action, payload, fn) {
@@ -56,7 +60,7 @@ export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid
       const work = {}, cacheW = new Map(), accessNew = [], uploads = [], removes = [], missing = new Map();
       const T = t => {
         if (!cols(t)) throw new Error('표 「' + t + '」가 없어요.');
-        if (!base[t]) { missing.set('t:' + t, async () => { base[t] = (await qr(RO[t] ? roSql(t) : 'select * from public.' + Q(t) + ' order by id')).map(r => Object.assign(r, { id: Number(r.id) })); }); return { rows: [], ids: new Set() }; }
+        if (!base[t]) { missing.set('t:' + t, async () => { base[t] = vis((await qr(RO[t] ? roSql(t) : 'select * from public.' + Q(t) + ' order by id')).map(r => Object.assign(r, { id: Number(r.id) }))); }); return { rows: [], ids: new Set() }; }
         return work[t] || (work[t] = { rows: base[t].map(r => Object.assign({}, r)), ids: new Set(base[t].map(r => r.id)) });
       };
       const env = {
@@ -82,7 +86,7 @@ export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid
           if (!props.has(k)) { missing.set('p:' + k, async () => { const r = await qr('select v from public.kv_props where k=$1', [k]); props.set(k, r.length ? r[0].v : null); }); return ''; }
           return props.get(k) || '';
         } },
-        now, uuid, rand32,
+        now, uuid, rand32, prod: !!prod,
         logAccess: row => { accessNew.push(row); },
         // 접속기록 줄은 {시각,번호,이름,구분,기기} 객체 (Code.gs·mock 과 같은 모양 — 예전에는 배열이라 강사 「접속」 요약이 비었음).
         // code 를 주면 그 학생 줄만 (꾸미기 출석 계산 — 전체 최근 20000줄 제한에 옛 기록이 잘리지 않게)
@@ -92,7 +96,7 @@ export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid
             if (!logBy.has(c)) { missing.set('l:' + c, async () => { logBy.set(c, await qr('select * from public."접속기록" where "번호"=$1 order by id', [c])); }); return []; }
             return logBy.get(c).map(logObj).concat(accessNew.filter(r => S(r['번호']) === c).map(logObj));
           }
-          if (!logRows) { missing.set('l', async () => { logRows = await qr('select * from public."접속기록" order by id desc limit 20000'); }); return []; }
+          if (!logRows) { missing.set('l', async () => { logRows = vis(await qr('select * from public."접속기록" order by id desc limit 20000')); }); return []; }
           return logRows.map(logObj).reverse().concat(accessNew.map(logObj));
         },
         saveImage: o => {

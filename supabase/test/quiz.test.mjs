@@ -97,7 +97,7 @@ const cnt = async () => +(await q('select count(*) c from public."퀴즈기록"'
 let n0 = await cnt();
 r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 5, n: 5 }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단 번호는 적음');
 r = await quiz.log(q, { rid: 'ZZ999990', cls: '화목반', setName: 'x', first: 5, n: 5 }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단에 없는 번호는 같은 응답 · 안 적음');
-for (const bad of [{ first: 0.5, n: 1 }, { first: -1, n: 0 }, { first: 6, n: 5 }, { first: 1, n: 301 }, { first: 'a', n: 5 }]) {
+for (const bad of [{ first: 0.5, n: 1 }, { first: -1, n: 0 }, { first: 6, n: 5 }, { first: 1, n: 101 }, { first: 'a', n: 5 }]) {
   r = await quiz.log(q, Object.assign({ rid: 'ZZ999990', cls: '화목반', setName: 'x' }, bad), NOW); assert.deepStrictEqual(r, { ok: false, error: 'score' });
   r = await quiz.log(q, Object.assign({ rid: 'AB123450', cls: '화목반', setName: 'x' }, bad), NOW); assert.deepStrictEqual(r, { ok: false, error: 'score' });
 }
@@ -114,4 +114,24 @@ assert.ok(rkA.lists['cls|전체|week'].top.some(x => x.ini === '테'));
 assert.deepStrictEqual(rkB.lists, rkA.lists, '번호 없이 이름만 적어 보낸 기록은 랭킹을 바꾸지 못함'); ok('rank: 새 기록은 번호가 있어야 들어감');
 const st3 = await quiz.stats(q, 'key-test', '');
 assert.ok(st3.rows.some(x => x[1] === '테스트학생' && x[4] === '0/10'), '강사 화면에는 적어 보낸 이름 그대로 남음'); ok('stats: 이름만 온 새 기록');
+// 10) 본판 서버 모드: 개발 전용 번호(DEV_ONLY)는 없는 학생처럼 — 로그인·번호 확인·랭킹·기록 모두. DB 줄은 그대로
+for (const f of ['003_char.sql', '005_char_bg.sql']) await db.exec(fs.readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));   // 위에서 지운 캐릭터 표를 다시 만듦
+const HIDE = new Set(['AB123450']);
+const prodRun = (a, p, o) => makeRunner({ Logic, q, tx, hide: HIDE, prod: true, now: () => NOW, uuid: () => 'ptok-' + (++seq), storage: { remove: async () => {}, upload: async () => {}, download: async () => null } }).run(a, p, o);
+const devRun = (a, p, o) => makeRunner({ Logic, q, tx, now: () => NOW, uuid: () => 'dtok-' + (++seq), storage: { remove: async () => {}, upload: async () => {}, download: async () => null } }).run(a, p, o);
+r = await prodRun('login', { code: 'AB123450', dev: 'pp' }); assert.strictEqual(r.ok, false, '본판: 숨긴 번호는 로그인 안 됨');
+r = await devRun('login', { code: 'AB123450', dev: 'dd' }); assert.ok(r.ok, '개발판: 그대로 로그인');
+r = await prodRun('login', { code: 'KM482919', dev: 'pp2' }); assert.ok(r.ok, '본판: 다른 학생은 그대로'); ok('prod: 숨긴 번호 로그인 거절');
+assert.deepStrictEqual(await quiz.who(q, 'AB123450', NOW, HIDE), { ok: true, member: false }); assert.strictEqual((await quiz.who(q, 'AB123450', NOW)).member, true); ok('prod: who');
+n0 = await cnt(); r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'p', first: 5, n: 5 }, new Date(NOW.getTime() + 3600e3), HIDE); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0); ok('prod: log 안 적음');
+const rkP = await quiz.rank(q, DEC, HIDE), rkD = await quiz.rank(q, DEC);
+assert.ok(!JSON.stringify(rkP.lists).includes('셋○○생') && JSON.stringify(rkD.lists).includes('셋○○생'), '본판 랭킹에는 없고 개발판에는 있음'); ok('prod: rank');
+const before10 = +(await q(`select count(*) c from public."원생"`))[0].c;
+await q(`insert into public.kv_props(k,v) values('CHAR_UNLOCK_ALL','Y') on conflict(k) do update set v='Y'`);
+const tokP = (await prodRun('login', { code: 'KM482919', dev: 'pp3' })).data.tok, tokD = (await devRun('login', { code: 'KM482919', dev: 'dd3' })).data.tok;
+const cgP = await prodRun('charGet', { tok: tokP }), cgD = await devRun('charGet', { tok: tokD });
+assert.ok(cgP.ok && cgD.ok); assert.ok(cgD.data.items.filter(x => x.grade !== 'shop').every(x => x.owned), '개발판: 전부 열림'); assert.ok(cgP.data.items.some(x => x.grade !== 'shop' && !x.owned), '본판: 설정이 있어도 안 열림'); ok('prod: CHAR_UNLOCK_ALL 무시');
+r = await prodRun('charSet', { tok: tokP, body: 'lavender' }, { write: true }); assert.ok(r.ok, r.error);
+assert.strictEqual(+(await q(`select count(*) c from public."원생"`))[0].c, before10, '본판 쓰기가 숨긴 학생 줄을 지우지 않음');
+assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일련번호"='AB123450'`))[0].c, 1); ok('prod: 쓰기 뒤에도 숨긴 줄 그대로');
 console.log('quiz.test 통과');

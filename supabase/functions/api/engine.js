@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '0dac09b813';
+  var VERSION = 'ae7d06a4d1';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1338,7 +1338,7 @@ var Logic = (function () {
    * 출석 = 그 수업 날짜에 내 퇴근 미션 기록(연습·원외생 제외)이 있음. 사이트에 출석부가 없어서 이 기록을 씀.
    * 수업 날 상태(att): 'yes' 출석 · 'no' 지난 날인데 기록 없음 · 'free' 지난 날인데 그 반 아무도 미션 기록이 없음(미션을 안 한 날 — 결석으로 안 셈) · 없음(아직 안 온 날, 오늘 아직 안 냄)
    * 완강(한 반의 한 달) = 모든 수업 날이 yes/free 이고 yes 가 절반 이상. 완강 1번 = 별 CHAR_FULL_STAR 개 */
-  var CHAR_FULL_STAR = 30;
+  var CHAR_FULL_STAR = 20;   // 2026-11-30 선생님: 30 → 20
   function planDate(v, ym) {
     var d = normDate(v); if (d) return d;
     var m = /(\d{1,2})\s*월\s*(\d{1,2})/.exec(S(v)) || /(\d{1,2})\s*\/\s*(\d{1,2})/.exec(S(v));
@@ -1646,7 +1646,7 @@ var Logic = (function () {
   /** 한 학생의 꾸미기 조건 계산값. cut('YYYY-MM-DD')를 주면 그날 전(cut 미만)까지의 기록만 셈 — 이번 달 별(달 첫날 전과 비교)용 */
   function charStats(env, stu, cut) {
     var before = function (v) { if (!cut) return true; var d = normDate(v); return !!d && d < cut; };
-    var code = stu.code, days = {}, seen1 = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, pracQ: 0, hwOnTime: 0, qna: 0, rareWin: 0 };
+    var code = stu.code, days = {}, seen1 = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, passStar: 0, pracQ: 0, hwOnTime: 0, qna: 0, rareWin: 0 };
     quizRowsOf(env, code).forEach(function (r) {
       if (!before(r['시각'])) return;
       var cls = S(r['반']).trim(); if (cls === '원외생') return;
@@ -1656,6 +1656,7 @@ var Logic = (function () {
       // 같은 날 같은 범위는 첫 기록만 셈 — 다시 풀어서(또는 기록을 여러 번 보내서) 별·횟수를 불리지 못하게 (2026-11-30 보안 점검)
       var k1 = (d || '') + '|' + S(r['범위']).trim(); if (seen1[k1]) return; seen1[k1] = 1;
       o.quizN++; if (+m[1] === +m[2]) o.passN++;
+      o.passStar += quizStar(+m[1]);
     });
     var log = [];
     try { log = env.readLog ? env.readLog(code) || [] : []; } catch (e) { log = []; }
@@ -1693,7 +1694,7 @@ var Logic = (function () {
     });
     return o;
   }
-  function charUnlockAll(env) { return S(env.props.get('CHAR_UNLOCK_ALL')).trim().toUpperCase() === 'Y'; }
+  function charUnlockAll(env) { return !env.prod && S(env.props.get('CHAR_UNLOCK_ALL')).trim().toUpperCase() === 'Y'; }   // 개발판 서버에서만(본판 서버는 env.prod — 같은 설정 표를 써도 안 열림)
   /** [{id,kind,grade,name,owned,cond,progress}] + 규칙으로 얻은 개수(기본 제외) */
   function charItemsFor(env, stu, st) {
     var all = charUnlockAll(env), earned = 0, bought = charBought(env, stu.code);
@@ -1715,7 +1716,9 @@ var Logic = (function () {
     return o;
   }
   /** 모은 별(쓴 것 빼기 전) */
-  function starOf(env, stu, st, cut) { return charItemsFor(env, stu, st).earned * 10 + st.passN * 2 + fullMonths(env, stu, cut) * CHAR_FULL_STAR; }
+  /** 퇴근 미션 한 번의 별 (2026-11-30 선생님): 첫 시도에 맞힌 문제가 20개부터 10개마다 1개 — 20~29개 = 2, 30~39개 = 3 … (20개 미만은 0). 같은 날 같은 범위는 첫 기록만 */
+  function quizStar(first) { return first >= 20 ? Math.floor(first / 10) : 0; }
+  function starOf(env, stu, st, cut) { return charItemsFor(env, stu, st).earned * 10 + st.passStar + fullMonths(env, stu, cut) * CHAR_FULL_STAR; }
   function monthFirst(env) { return C.dateOf(env.now()).slice(0, 8) + '01'; }
   function charRow(env, code) {
     var rows; try { rows = env.store.all('캐릭터'); } catch (e) { return null; }
@@ -1732,7 +1735,7 @@ var Logic = (function () {
     return ok(charData(env, stu));
   }
   function charData(env, stu) {
-    var row = charRow(env, stu.code), st = charStats(env, stu), it = charItemsFor(env, stu, st), full = fullMonths(env, stu), total = it.earned * 10 + st.passN * 2 + full * CHAR_FULL_STAR;
+    var row = charRow(env, stu.code), st = charStats(env, stu), it = charItemsFor(env, stu, st), full = fullMonths(env, stu), total = it.earned * 10 + st.passStar + full * CHAR_FULL_STAR;
     var cut = monthFirst(env), month = total - starOf(env, stu, charStats(env, stu, cut), cut);
     return { state: charStateOf(row), show: !row || S(row['표시']).trim() !== 'N', star: Math.max(0, total - charBought(env, stu.code).spent), starTotal: total, starMonth: Math.max(0, month), fullMonths: full, items: it.items };
   }

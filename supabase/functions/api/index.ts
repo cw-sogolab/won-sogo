@@ -29,8 +29,20 @@ const supaStorage = {
 };
 // 사진: kv_props 에 PHOTO_URL·PHOTO_KEY 가 있으면 선생님 구글 드라이브, 없으면 Supabase Storage
 const storage = makeStorage({ q, fallback: supaStorage });
+// 이 파일은 개발판 서버(api)용. 본판 서버(api-prod)는 tools/promote.sh server 가 이 폴더를 통째로 복사하면서 아래 한 줄만 true 로 바꿈.
+const IS_PROD = false;
+// 본판 서버에서 숨길 번호 = 설정(kv_props) DEV_ONLY (쉼표로 구분, 개발판에서만 쓰는 QA 계정). 60초 기억
+let hideMemo: { at: number; set: Set<string> } | null = null;
+async function devOnly(): Promise<Set<string> | null> {
+  if (!IS_PROD) return null;
+  if (hideMemo && Date.now() - hideMemo.at < 60000) return hideMemo.set;
+  const r = await q("select v from public.kv_props where k='DEV_ONLY'");
+  const set = new Set(String(r.length ? r[0].v : "").split(",").map((s) => s.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean));
+  hideMemo = { at: Date.now(), set };
+  return set;
+}
 // 요청마다 새 러너 — 러너 안의 「읽어 둔 표」를 겹친 요청끼리 같이 쓰면 서로 지워서 저장이 실패하거나 꼬임 (2026-11-30)
-const run = (action: string, payload: unknown, opt?: Record<string, unknown>) => makeRunner({ Logic, q, tx, storage }).run(action, payload, opt);
+const run = async (action: string, payload: unknown, opt?: Record<string, unknown>) => makeRunner({ Logic, q, tx, storage, hide: await devOnly(), prod: IS_PROD }).run(action, payload, opt);
 const KO = /^[가-힣「]/;   // 우리 코드가 낸 안내 문구만 그대로 보냄. 그 밖의 오류(SQL 등)는 속 내용을 내보내지 않음
 const errText = (e: unknown) => { const m = String((e as Error)?.message || e); return KO.test(m) ? m : "서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 주세요."; };
 const WRITES = new Set(Logic.WRITES);
@@ -46,17 +58,18 @@ Deno.serve(async (req) => {
       ? new Response(cb + "(" + JSON.stringify(o) + ")", { headers: { ...CORS, "content-type": "text/javascript; charset=utf-8" } })   // 예전 JSONP 방식도 받음
       : json(o);
     try {
-      if (mode === "who") return out(await quiz.who(q, u.searchParams.get("id") || ""));
-      if (mode === "rank") return out(await quiz.rank(q));
-      if (mode === "stats") return out(await quiz.stats(q, u.searchParams.get("key") || "", u.searchParams.get("token") || ""));
+      const hide = await devOnly();
+      if (mode === "who") return out(await quiz.who(q, u.searchParams.get("id") || "", new Date(), hide));
+      if (mode === "rank") return out(await quiz.rank(q, new Date(), hide));
+      if (mode === "stats") return out(await quiz.stats(q, u.searchParams.get("key") || "", u.searchParams.get("token") || "", hide));
     } catch (e) { console.error(mode, e); return out({ ok: false, error: "server" }); }
-    return json({ ok: true, data: { app: "성적노트", time: new Date().toISOString() }, ver: Logic.VERSION });
+    return json({ ok: true, data: { app: "성적노트", time: new Date().toISOString() }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   }
   let body: { action?: string; payload?: Record<string, unknown> } = {};
   try { body = await req.json(); } catch { return json({ ok: false, error: "요청을 읽지 못했어요." }); }
   const action = String(body.action || ""), payload = body.payload || {};
-  if (action === "quizLog") { try { return json(await quiz.log(q, payload as never)); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }
-  if (action === "quizStats") { try { return json(await quiz.stats(q, "", String(payload.token || ""))); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답은 mode=stats 와 같은 {ok,head,rows,at}
+  if (action === "quizLog") { try { return json(await quiz.log(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }
+  if (action === "quizStats") { try { return json(await quiz.stats(q, "", String(payload.token || ""), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답은 mode=stats 와 같은 {ok,head,rows,at}
   if (action === "cron") {   // 정기 작업(GitHub Actions 가 부름): CRON_KEY 를 아는 쪽만. job = keepalive | cleanupPhotos
     const rows = await q("select v from public.kv_props where k='CRON_KEY'");
     if (!rows.length || String(payload.key || "") !== String(rows[0].v)) return json({ ok: false, error: "key" });
@@ -66,7 +79,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, data: { job: "keepalive", time: new Date().toISOString() } });
     } catch (e) { console.error(e); return json({ ok: false, error: errText(e) }); }
   }
-  if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString() }, ver: Logic.VERSION });
+  if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString() }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   try {
     return json(await run(action, payload, { write: WRITES.has(action) }));
   } catch (e) {

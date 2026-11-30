@@ -186,7 +186,7 @@
   /* ---------- 수업 맵 ----------
    * 반 하나의 「이번 달」(오늘이 든 달 → 없으면 다음 수업이 있는 달 → 없으면 회차가 있는 가장 최근 달) 회차(휴강 뺌)를 날짜순으로 칸에 놓음.
    * 출석은 서버가 줌(att, 2026-11-30): 'yes' 출석(그날 퇴근 미션 기록) · 'no' 결석(지난 날, 기록 없음) · 'free' 미션을 안 한 날(결석 아님). att 가 없고 날짜 < 오늘이면(옛 서버) 완료.
-   * 오늘 이후 첫 회차(오늘 포함, 아직 안 냄) = 진행 중, 나머지 = 잠김. 완강 = 남은 날·결석 없이 출석이 절반 이상 → 별 30개. 끝 칸 = 완강 보상. */
+   * 오늘 이후 첫 회차(오늘 포함, 아직 안 냄) = 진행 중, 나머지 = 잠김. 완강 = 남은 날·결석 없이 출석이 절반 이상 → 별 20개. 끝 칸 = 완강 보상. */
   function mapMonthOf(c) {
     var ym = todayIso().slice(0, 7), i;
     for (i = 0; i < c.months.length; i++) if (c.months[i].month === ym && c.months[i].count) return c.months[i];
@@ -251,7 +251,7 @@
       var p = pts[i], bd = nd.st === 'done' ? '<i class="cur-bd">' + IC.check + '</i>' : nd.st === 'miss' ? '<i class="cur-bd">' + IC.miss + '</i>' : nd.st === 'lock' ? '<i class="cur-bd">' + IC.lock + '</i>' : '';
       return '<li class="cur-nd ' + nd.st + '" style="left:' + pctX(p.x) + ';top:' + p.y + 'px" title="' + esc(nodeLabel(nd)) + '"' + (nd.st === 'now' ? ' aria-current="step"' : '') + '><span class="cur-vh">' + esc(nodeLabel(nd)) + '</span><b aria-hidden="true">' + nd.no + '</b>' + bd + '</li>';
     }).join('');
-    nodes += '<li class="cur-nd goal' + (all ? ' got' : '') + '" style="left:' + pctX(goal.x) + ';top:' + goal.y + 'px"><span class="cur-vh">' + (all ? '완강 보상 — 받았어요' : '완강 보상') + '</span><i class="cur-gi">' + IC.gift + '</i><span class="cur-cap">' + (all ? '완강!' : '완강하면 별 30') + '</span></li>';
+    nodes += '<li class="cur-nd goal' + (all ? ' got' : '') + '" style="left:' + pctX(goal.x) + ';top:' + goal.y + 'px"><span class="cur-vh">' + (all ? '완강 보상 — 받았어요' : '완강 보상') + '</span><i class="cur-gi">' + IC.gift + '</i><span class="cur-cap">' + (all ? '완강!' : '완강하면 별 20') + '</span></li>';
     // 말풍선 + 내 몽글이
     var extra = '', who;
     if (nowI >= 0) {
@@ -267,7 +267,7 @@
       var it = nowNd.it;
       info = '<div class="cur-nowc"><span class="cur-nowl">' + (it.pd && it.pd.iso === todayIso() ? '오늘 수업' : '다음 수업') + ' · <b class="num">' + nowNd.no + '</b>회' + (it.pd ? ' · <b class="num">' + dateText(it.pd) + '</b>(' + wd(it.pd.iso) + ')' : '') + '</span>' +
         '<p class="cur-nowt">' + (it.content ? esc(it.content) : '<span class="cur-dim">내용 미정</span>') + '</p>' + (it.range ? '<p class="cur-rg"><span>범위</span>' + esc(it.range) + '</p>' : '') + '</div>';
-    } else info = '<div class="cur-nowc done"><span class="cur-nowl">' + esc(monthLabel(md.m.month).replace(/^\d+년 /, '')) + ' 수업</span><p class="cur-nowt">' + (all ? (md.att ? '이번 달 수업을 다 들었어요. 완강 별 30개!' : '이번 달 수업을 다 들었어요') : '이번 달 수업이 끝났어요') + '</p></div>';
+    } else info = '<div class="cur-nowc done"><span class="cur-nowl">' + esc(monthLabel(md.m.month).replace(/^\d+년 /, '')) + ' 수업</span><p class="cur-nowt">' + (all ? (md.att ? '이번 달 수업을 다 들었어요. 완강 별 20개!' : '이번 달 수업을 다 들었어요') : '이번 달 수업이 끝났어요') + '</p></div>';
     if (md.att) info += '<p class="cur-att">출석은 수업 날 퇴근 미션 기록으로 세요.' + (md.missed ? ' 결석 <b class="num">' + md.missed + '</b>회' : '') + '</p>';
     var sj = subjOf(c.name);
     return '<div class="cur-card cur-mapc"><div class="cur-maph">' +

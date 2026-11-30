@@ -27,11 +27,11 @@ async function chars(q, ids) {
   return out;
 }
 
-async function roster(q) {
+async function roster(q, hide) {   // hide = 본판 서버에서 숨길 번호(개발 전용 계정)
   const R = { ids: {}, base: {}, full: {} };
   for (const r of await q('select "일련번호" a, "이름" b, "상태" c from public."원생"')) {
     const id = sidNorm(r.a), name = String(r.b || '').trim();
-    if (!SID_RE.test(id) || !name) continue;
+    if (!SID_RE.test(id) || !name || (hide && hide.has(id))) continue;
     R.ids[id] = { name, out: String(r.c || '').trim() === '차단' };
     (R.base[base(name)] = R.base[base(name)] || []).push(id);
     R.full[name.replace(/\s+/g, '')] = id;
@@ -55,24 +55,24 @@ async function bump(q, key, min) {
                      on conflict(k) do update set v=(public.kv_cache.v::int+1)::text returning v`, [key, min]);
   return +c[0].v;
 }
-const LOG_MAX_N = 300, LOG_PER_MIN = 300, LOG_PER_ID = 30;
+const LOG_MAX_N = 100, LOG_PER_MIN = 300, LOG_PER_ID = 30;
 // 번호 없이 이름만 온 기록을 명단 학생과 이름으로 잇는 것은 이날 전 기록까지만(옛 구글 폼 기록용). 그 뒤로는 번호가 있는 기록만 학생 기록으로 봄 — 남의 이름을 적어 보내는 것 방지
 const NAME_MATCH_UNTIL = new Date('2026-12-01T00:00:00+09:00');
 
-export async function who(q, idRaw, now = new Date()) {
+export async function who(q, idRaw, now = new Date(), hide = null) {
   const id = sidNorm(idRaw);
   if (!SID_RE.test(id)) return { ok: false, error: 'id' };
   const mk = 'qwho:' + Math.floor(now.getTime() / 60000);   // 1분에 120번 넘게 물으면 잠시 막음 (번호 마구 넣어 보기 방지)
   const c = await q(`insert into public.kv_cache(k,v,exp) values($1,'1',now()+interval '2 minutes')
                      on conflict(k) do update set v=(public.kv_cache.v::int+1)::text returning v`, [mk]);
   if (+c[0].v > 120) return { ok: false, error: 'busy' };
-  const R = await roster(q), r = R.ids[id];
+  const R = await roster(q, hide), r = R.ids[id];
   if (!r || r.out) return { ok: true, member: false };
   return { ok: true, member: true, nm: mask(r.name) };
 }
 
-export async function rank(q, now = new Date()) {
-  const R = await roster(q), skip = new Set(String(await prop(q, 'RANK_EXCLUDE')).split(',').map(s => s.replace(/\s+/g, '')).filter(Boolean));
+export async function rank(q, now = new Date(), hide = null) {
+  const R = await roster(q, hide), skip = new Set(String(await prop(q, 'RANK_EXCLUDE')).split(',').map(s => s.replace(/\s+/g, '')).filter(Boolean));
   const dow = kst(now).getUTCDay() || 7;                                   // 1=월 … 7=일
   const weekStart = day(new Date(now.getTime() - (dow - 1) * 864e5)), monthStart = day(now).slice(0, 7) + '-01';
   const from = weekStart < monthStart ? weekStart : monthStart;
@@ -81,6 +81,7 @@ export async function rank(q, now = new Date()) {
   const add = (k, key, name, f, qn, t, sid) => { const m = agg[k] || (agg[k] = {}); const x = m[key] || (m[key] = { name, f: 0, q: 0, c: 0, t: 0, sid }); x.name = name; x.f += f; x.q += qn; x.c++; x.t += t; };
   for (const r of rows) {
     const cls = String(r.cls || '').trim(); if (cls === GUEST_CLS) continue;
+    if (hide && hide.has(sidNorm(r.no))) continue;
     const raw = String(r.no || r.nm || '').trim(), hasNo = SID_RE.test(sidNorm(r.no));
     if (!hasNo && new Date(r.t) >= NAME_MATCH_UNTIL) continue;   // 새 기록은 번호가 있어야 랭킹에 들어감
     const mt = match(R, raw) || match(R, r.nm);
@@ -129,14 +130,14 @@ export async function isAdmin(q, token) {
 
 // 강사 화면 「학생 분석」: 예전 구글 시트와 같은 열 모양으로 돌려줌.
 // 허용: 관리자 토큰(허브 강사 로그인 · token) 또는 QUIZ_KEY(옛 화면 · key). 토큰이 틀리면 성적노트 강사 요청과 같은 needLogin 응답.
-export async function stats(q, key, token) {
+export async function stats(q, key, token, hide = null) {
   const t = String(token || ''), k = String(key || '');
   let allowed = false;
   if (t && await isAdmin(q, t)) allowed = true;
   if (!allowed && k) { const want = await prop(q, 'QUIZ_KEY'); allowed = !!want && k === want; }
   if (!allowed) return t ? { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true } : { ok: false, error: 'key' };
-  const R = await roster(q);
-  const rows = await q('select "시각" t, "번호" no, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" order by "시각", id');
+  const R = await roster(q, hide);
+  const rows = (await q('select "시각" t, "번호" no, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" order by "시각", id')).filter(r => !(hide && hide.has(sidNorm(r.no))));
   return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수'],
     rows: rows.map(r => {
       const nameOnly = !SID_RE.test(sidNorm(r.no)) && new Date(r.t) >= NAME_MATCH_UNTIL;   // 새 기록인데 번호가 없으면 적어 보낸 이름 그대로(명단 학생으로 잇지 않음)
@@ -146,13 +147,13 @@ export async function stats(q, key, token) {
 }
 
 // 결과 기록. 원생은 일련번호(rid)로 오고 서버가 명단 이름을 붙임. 원외생·이름만 온 것은 그대로.
-export async function log(q, p, now = new Date()) {
+export async function log(q, p, now = new Date(), hide = null) {
   const s = (v, n) => String(v == null ? '' : v).slice(0, n);
   // 점수부터 봄(정수 · 문항 수 1~LOG_MAX_N). 그다음 번호 — 명단에 없는 번호는 「받았다」고만 답하고 적지 않음(번호가 맞는지 알려 주지 않게, 2026-11-30)
   const first = Number(p.first), n = Number(p.n);
   if (!(Number.isInteger(first) && Number.isInteger(n) && n > 0 && n <= LOG_MAX_N && first >= 0 && first <= n)) return { ok: false, error: 'score' };
   if (await bump(q, 'qlog:' + Math.floor(now.getTime() / 60000), 2) > LOG_PER_MIN) return { ok: false, error: 'busy' };
-  const R = await roster(q), rid = sidNorm(p.rid || '');
+  const R = await roster(q, hide), rid = sidNorm(p.rid || '');
   let no = '', nm = s(p.name, 40);
   if (SID_RE.test(rid)) {
     const r = R.ids[rid]; if (!r || r.out) return { ok: true };

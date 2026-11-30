@@ -808,7 +808,7 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   assert.deepStrictEqual(pick(d.items, 'hat', 'hood').progress, { now: 2, goal: 10 }, '숙제 기한 내 2번(H1·H2)');
   assert.deepStrictEqual(pick(d.items, 'glasses', 'star').progress, { now: 0, goal: 1 }, '희귀는 성적 달성 횟수');
   assert.strictEqual(pick(d.items, 'glasses', 'star').cond, '성적 달성 1번');
-  assert.strictEqual(d.star, 6 * 10 + 6 * 2, '별 = 얻은 아이템 6 × 10 + 통과 6 × 2');
+  assert.strictEqual(d.star, 6 * 10 + 6 * 2, '별 = 얻은 아이템 6 × 10 + 첫 시도 20문제 6번 × 2');
   const b = R('charGet', { tok: tokOf('BD774119') }).data;   // 퇴근 미션 3번(만점 2번) + 늦게 낸 숙제 2개
   assert.deepStrictEqual(pick(b.items, 'hat', 'beanie').progress, { now: 3, goal: 10 }); assert.deepStrictEqual(pick(b.items, 'hat', 'hood').progress, { now: 0, goal: 10 }, '늦게 낸 숙제는 안 셈');
   assert.deepStrictEqual(b.state, { body: 'lavender', hat: 'cap', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' });
@@ -884,7 +884,7 @@ t('별 상점: 산 것만 가짐 · 남은 별 = 모은 별 − 쓴 별 · 모�
   assert.strictEqual(a.star, a.starTotal, '아직 쓴 별 없음');
   assert.ok(!R('charSet', { tok, body: 'coral' }).ok, '안 산 상점 아이템은 못 입음');
   const need = 200 - a.star;   // 퇴근 미션 첫 도전 통과(2개씩)로 별을 채움
-  for (let i = 0; i < Math.ceil(need / 2) + 1; i++) T['퀴즈기록'].push({ '시각': '2026-10-15 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '보충 ' + i, '첫시도정답': '5/5', '시도횟수': '1' });
+  for (let i = 0; i < Math.ceil(need / 2) + 1; i++) T['퀴즈기록'].push({ '시각': '2026-10-15 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '보충 ' + i, '첫시도정답': '20/20', '시도횟수': '1' });
   const b = R('charGet', { tok }).data; assert.ok(b.star >= 200, String(b.star));
   const r = R('charBuy', { tok, kind: 'body', id: 'night' }); assert.ok(r.ok, r.error);
   assert.strictEqual(r.data.star, b.star - 40); assert.strictEqual(r.data.starTotal, b.starTotal, '모은 별은 그대로');
@@ -902,9 +902,9 @@ t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난
   const r0 = R('starRank', { tok }); assert.ok(r0.ok, r0.error);
   assert.strictEqual(r0.data.month, '2026-10'); assert.strictEqual(r0.data.lists.length, 1); assert.strictEqual(r0.data.lists[0].code, 'all');
   const me0 = r0.data.lists[0].rows.find(x => x.me);
-  T['퀴즈기록'].push({ '시각': '2026-09-20 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '지난달', '첫시도정답': '5/5', '시도횟수': '1' });
+  T['퀴즈기록'].push({ '시각': '2026-09-20 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '지난달', '첫시도정답': '20/20', '시도횟수': '1' });
   assert.strictEqual(R('starRank', { tok }).data.lists[0].rows.find(x => x.me).star, me0.star, '지난달 통과는 이번 달 별에 안 들어감');
-  T['퀴즈기록'].push({ '시각': '2026-10-19 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '이번 달', '첫시도정답': '5/5', '시도횟수': '1' });
+  T['퀴즈기록'].push({ '시각': '2026-10-19 18:00', '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '이번 달', '첫시도정답': '20/20', '시도횟수': '1' });
   const r = R('starRank', { tok }).data, l = r.lists[0];
   assert.ok(r.total >= l.rows.length - 1 && l.rows.some(x => x.me), '내 줄이 있음');
   assert.ok(l.rows.length > 2, '여러 반 학생이 한 줄에');
@@ -921,7 +921,7 @@ t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난
   e._props.RANK_EXCLUDE = T['원생'].filter(y => y['일련번호'] !== 'KM482919').map(y => y['이름']).join(',');
   const after = R('starRank', { tok }).data; assert.ok(after.total < before && after.total === 1, 'RANK_EXCLUDE 는 빠짐'); assert.ok(full);
 });
-t('출석·완강: 수업 날 퇴근 미션 기록이 출석 · 아무도 안 낸 날은 free · 한 반의 한 달을 다 채우면 별 30', () => {
+t('출석·완강: 수업 날 퇴근 미션 기록이 출석 · 아무도 안 낸 날은 free · 한 반의 한 달을 다 채우면 별 20', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   const rows = T['계획서'].filter(r => r['월'] === '2026-10' && r['반종류'] === '개념' && r['과목'] === '경제').slice(0, 3);
   ['10월6일', '10월8일', '10월13일'].forEach((d, i) => { rows[i]['날짜'] = d; });
@@ -936,7 +936,7 @@ t('출석·완강: 수업 날 퇴근 미션 기록이 출석 · 아무도 안 �
   T['퀴즈기록'].push(rec('KM482919', '2026-10-08'));
   assert.deepStrictEqual(att(), ['yes', 'yes', 'free']);
   const b = R('charGet', { tok }).data; assert.strictEqual(b.fullMonths, 1);
-  assert.strictEqual(b.starTotal - a.starTotal, 30 + (own(b) - own(a)) * 10, '완강 별 30');
+  assert.strictEqual(b.starTotal - a.starTotal, 20 + (own(b) - own(a)) * 10, '완강 별 20');
   assert.strictEqual(b.starMonth - a.starMonth, b.starTotal - a.starTotal, '이번 달 완강은 이번 달 별');
   T['퀴즈기록'] = []; assert.strictEqual(R('charGet', { tok }).data.fullMonths, 0, '내 기록이 없으면 완강 아님(미션 없는 달이어도)');
 });
@@ -964,12 +964,17 @@ t('보안 점검(2026-11-30): 같은 날 같은 범위는 첫 기록만 별 · �
   const { e, T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   const s0 = R('charGet', { tok }).data.starTotal;
   const row = (t, f) => ({ '시각': t, '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '보안 점검 세트', '첫시도정답': f, '시도횟수': '1' });
-  T['퀴즈기록'].push(row('2026-10-18 18:00', '5/5'));
-  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '첫 도전 통과 +2');
-  T['퀴즈기록'].push(row('2026-10-18 18:05', '5/5')); T['퀴즈기록'].push(row('2026-10-18 18:09', '5/5'));
+  T['퀴즈기록'].push(row('2026-10-18 18:00', '20/20'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '첫 시도에 20문제 = 별 2');
+  T['퀴즈기록'].push(row('2026-10-18 18:05', '20/20')); T['퀴즈기록'].push(row('2026-10-18 18:09', '30/30'));
   assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '같은 날 같은 범위를 또 풀어도 그대로');
-  T['퀴즈기록'].push(row('2026-10-19 18:00', '3/5')); T['퀴즈기록'].push(row('2026-10-19 18:10', '5/5'));
-  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '그날 첫 기록이 통과가 아니면 다시 풀어 맞혀도 별 없음');
+  T['퀴즈기록'].push(row('2026-10-19 18:00', '13/20')); T['퀴즈기록'].push(row('2026-10-19 18:10', '20/20'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '그날 첫 기록이 20개 미만이면 다시 풀어 맞혀도 별 없음');
+  const row2 = (t, set, f) => Object.assign(row(t, f), { '범위': set });
+  T['퀴즈기록'].push(row2('2026-10-17 18:00', '30문제 세트', '30/30'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 5, '30문제 = 별 3');
+  T['퀴즈기록'].push(row2('2026-10-16 18:00', '30문제 세트', '25/30')); T['퀴즈기록'].push(row2('2026-10-15 18:00', '20문제 세트', '19/20')); T['퀴즈기록'].push(row2('2026-10-14 18:00', '10문제 세트', '10/10'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 7, '25개 = 별 2 · 19개 = 0 · 10문제 다 맞혀도 0');
   const a = R('login', { code: 'KM482919', dev: 'dp' }).data.tok;
   assert.strictEqual(R('login', { code: 'KM482919', dev: 'dp', auto: 1, poll: 1, tok: a }).data.tok, a, '자동 갱신은 같은 열쇠');
   assert.notStrictEqual(R('login', { code: 'KM482919', dev: 'dp', auto: 1, poll: 1, tok: 'no-such' }).data.tok, 'no-such', '모르는 열쇠면 새로 발급');
