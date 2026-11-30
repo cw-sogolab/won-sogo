@@ -952,7 +952,8 @@
         var b = dk + 12, h = b - tp;
         return R(xc - wd, tp, wd * 0.62, h, 2, U('br')) + R(xc + wd * 0.38, tp, wd * 0.62, h, 2, U('br')) +
           R(xc - wd, tp + h * 0.08, wd * 2, wd * 0.5, 1.5, U('br')) + R(xc - wd, tp + h * 0.36, wd * 2, wd * 0.5, 1.5, U('br')) + R(xc - wd, tp + h * 0.62, wd * 2, wd * 0.45, 1.5, U('br')) +
-          R(xc - wd + 1.4, tp + 2, wd * 0.18, h - 4, 1, '#fff', ' opacity=".28"') + R(xc - wd - 1.5, tp - 3, wd * 0.62 + 3, 4, 1.5, '#A8301F') + R(xc + wd * 0.38 - 1.5, tp - 3, wd * 0.62 + 3, 4, 1.5, '#A8301F');
+          R(xc - wd + 1.4, tp + 2, wd * 0.18, h - 4, 1, '#fff', ' opacity=".28"') + R(xc - wd - 1.5, tp - 3, wd * 0.62 + 3, 4, 1.5, '#A8301F') + R(xc + wd * 0.38 - 1.5, tp - 3, wd * 0.62 + 3, 4, 1.5, '#A8301F') +
+          LN('M' + fx(xc - wd * 0.7) + ' ' + (tp + 4) + 'V' + (b - 2) + 'M' + fx(xc + wd * 0.7) + ' ' + (tp + 4) + 'V' + (b - 2), '#8E2A1C', 0.9, 0.5);   // 기둥 홈 결
       }
       var cy = dk - 6, P1 = [(tL + tR) / 2, 2 * cy - (tLt + top) / 2];
       for (i = 1; i < 16; i++) { t = i / 16; x = (1 - t) * (1 - t) * tL + 2 * (1 - t) * t * P1[0] + t * t * tR; y = (1 - t) * (1 - t) * tLt + 2 * (1 - t) * t * P1[1] + t * t * top; hs += 'M' + fx(x) + ' ' + fx(y) + 'V' + dk; }
@@ -960,39 +961,51 @@
         side = 'M' + tR + ' ' + top + 'Q' + fx(tR + (w - tR) * 0.5) + ' ' + (dk - 30) + ' ' + (w + 6) + ' ' + (dk - 4) + 'M' + tL + ' ' + tLt + 'Q' + fx(tL * 0.5) + ' ' + (dk - 18) + ' -6 ' + (dk - 2);
       return [
         lg('a', [[0, '#7FB8F2'], [0.5, '#FFC9A8'], [1, '#FFE6C9']]) + lg('s', [[0, '#5AA2D6'], [1, '#9AD2EE']]) + lg('br', [[0, '#F0613D'], [1, '#B83322']], 'x1="0" y1="0" x2="1" y2="0"') +
-        lg('g', [[0, '#B9DE9C'], [1, '#86C77D']]) + lg('p', [[0, '#F7EFE0'], [1, '#E2D3BC']]) + CLOUD_G + fd('h', '#FFF3DC', 0.8) + fd('sg', '#FFE3A8', 0.9),
+        lg('g', [[0, '#B9DE9C'], [1, '#86C77D']]) + lg('p', [[0, '#F7EFE0'], [1, '#E2D3BC']]) + CLOUD_G + fd('h', '#FFF3DC', 0.8) + fd('sg', '#FFE3A8', 0.9) + '<filter id="$fg" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter>',
         R(0, 0, w, 240, 0, U('a')) + sL(k, 0, C(40, 118, 60, U('sg')) + C(40, 118, 16, '#FFF2C8')) + E(M, 130, 160, 70, U('h'), ' opacity=".6"') +
         Pa('M0 146Q' + fx(w * 0.18) + ' 124 ' + fx(w * 0.36) + ' 142T' + fx(w * 0.74) + ' 136T' + w + ' 144V152H0Z', '#9BB0C6', ' opacity=".75"') +
         R(0, 148, w, 44, 0, U('s')) + LN('M' + fx(w * 0.1) + ' 166h16M' + fx(w * 0.3) + ' 176h12M' + fx(w * 0.7) + ' 170h18M' + fx(w * 0.88) + ' 180h12', '#fff', 1.6, 0.5) +
         tower(tL, tLt, sq ? 5 : 6) + tower(tR, top, sq ? 7 : 9) +
         LN(hs, '#E2553A', 0.9, 0.8) + LN(cab, '#C9422C', sq ? 2.2 : 2.8) + LN(side, '#C9422C', sq ? 2 : 2.6) +
         R(-4, dk, w + 8, 6, 0, '#D64A31') + R(-4, dk + 6, w + 8, 4, 0, '#8E2A1C') + LN('M-4 ' + (dk + 1.4) + 'H' + (w + 4), '#fff', 1.2, 0.4) +
-        sL(k, 0, cloud(30, dk + 14, 0.55)) + sR(w, k, 0, cloud(-30, dk + 18, 0.5)) +
-        Pa('M0 192Q' + M + ' 172 ' + w + ' 192V240H0Z', U('g')) + Pa(path0(M, 184), U('p'))
+        '<g opacity=".85" filter="' + U('fg') + '">' + sL(k, 0, cloud(30, dk + 14, 0.7) + cloud(110, dk + 20, 0.5)) + sR(w, k, 0, cloud(-30, dk + 18, 0.6)) + '</g>' +
+        Pa('M0 192Q' + M + ' 172 ' + w + ' 192V240H0Z', U('g')) + Pa(path0(M, 184), U('p')) +
+        sL(k, 224, flower(22, 220) + flower(48, 230, '#FFF3A6')) + sR(w, k, 224, flower(-24, 222, '#FFF3A6') + flower(-50, 230))
       ];
     },
-    /* 에펠탑: 아침 하늘 + 오른쪽 철탑(격자) + 왼쪽 가로수 + 잔디·길 */
+    /* 에펠탑(시안 A): 아침 하늘 + 먼 도시 두 겹(멀수록 흐리고 푸르게) + 오른쪽 철탑(격자·층·뒤 빛) + 왼쪽 가로수(명암) + 잔디·길 */
     eiffel: function (w) {
       var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1;
-      var EF = 'M-36 0C-26 -28 -16 -58 -9 -96L-5 -146L-2 -172H2L5 -146L9 -96C16 -58 26 -28 36 0H24C17 -16 8 -24 0 -24C-8 -24 -17 -16 -24 0Z';
-      var tw = E(0, -70, 60, 96, U('tg')) + Pa(EF, U('tw')) +
-        '<g clip-path="' + U('tc') + '">' + LN('M-30 -6L22 -40M30 -6L-22 -40M-22 -40L12 -70M22 -40L-12 -70M-12 -70L7 -96M12 -70L-7 -96M-8 -100L4 -130M8 -100L-4 -130M-5 -134L2 -160M5 -134L-2 -160', '#4E3628', 1.1, 0.5) + R(-40, -180, 14, 180, 0, '#fff', ' opacity=".16"') + '</g>' +
-        R(-21, -64, 42, 5.5, 1.5, '#5A4031') + R(-12.5, -104, 25, 4.5, 1.5, '#5A4031') + R(-6, -150, 12, 4, 1.2, '#5A4031') + LN('M0 -172V-186', '#5A4031', 1.6) + C(0, -187, 1.6, '#FF7A6A');
-      var trees = puffs([[10, 168, 18], [40, 172, 16], [70, 176, 14], [100, 180, 11]], U('t2')) + puffs([[22, 160, 14], [54, 166, 12], [84, 172, 10]], U('t1'));
+      var EF = 'M-38 0C-28 -26 -18 -56 -10 -96L-6 -146L-2.2 -176H2.2L6 -146L10 -96C18 -56 28 -26 38 0H25C18 -15 9 -23 0 -23C-9 -23 -18 -15 -25 0Z';
+      var tw = E(0, -80, 52, 96, '#FFF4E6', ' opacity=".3" filter="' + U('gw') + '"') + Pa(EF, U('tw')) +
+        '<g clip-path="' + U('tc') + '">' + R(-40, -180, 80, 180, 0, U('lat')) + R(-40, -180, 24, 180, 0, '#fff', ' opacity=".18"') + '</g>' +
+        R(-22, -66, 44, 6, 2, '#5A3A2C') + R(-22, -66, 44, 2, 1, '#E7C7A8', ' opacity=".6"') + R(-13, -106, 26, 5, 2, '#5A3A2C') + R(-7, -150, 14, 4, 1.5, '#5A3A2C') +
+        LN('M0 -176V-192', '#5A3A2C', 1.8) + C(0, -193, 1.8, '#FF7A6A');
+      function tree(x, y, g, sc) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')">' + E(0, 2, 22, 4, '#2F6B43', ' opacity=".25"') + R(-2.5, -14, 5, 16, 2, '#7A5A45') + '<g fill="' + U(g) + '"><circle cx="-10" cy="-22" r="13"/><circle cx="8" cy="-24" r="14"/><circle cx="0" cy="-36" r="13"/></g>' + E(-4, -38, 5, 3, '#fff', ' opacity=".45"') + '</g>'; }
+      var far = 'M0 170V150H18V142H30V150H44V136H52V128H56V136H64V150H80V146H96V138C96 128 110 128 110 138V146H124V152H150V144H164V152H200V148H230V140H244V150H270V146H300V156H400V170Z';
+      var mid = 'M0 180V162L10 156H40L46 162V180ZM44 180V158L52 152H86L92 158V180ZM90 180V166L96 160H124L130 166V180Z', win = '', i;
+      [[14, 166], [24, 166], [34, 166], [56, 162], [66, 162], [76, 162], [100, 170], [112, 170]].forEach(function (p) { win += R(p[0], p[1], 4, 6, 1, '#E9ECFA', ' opacity=".85"'); });
       return [
-        lg('a', [[0, '#9CCEFF'], [0.55, '#FFE0EA'], [1, '#FFF4E4']]) + lg('tw', [[0, '#B48A6E'], [1, '#6E4C3B']], 'x1="0" y1="0" x2="1" y2="0"') + fd('tg', '#FFE9D6', 0.6) +
-        rg('t1', [[0, '#C9F0A8'], [1, '#62B866']]) + rg('t2', [[0, '#A9E39A'], [1, '#4A9E5E']]) + lg('g', [[0, '#C5E9A2'], [1, '#93D087']]) + lg('p', [[0, '#F6EEDD'], [1, '#E2D2B6']]) + CLOUD_G + fd('h', '#ffffff', 0.6) +
+        lg('a', [[0, '#7DB8F7'], [0.45, '#BFD9FA'], [0.78, '#FFE0E6'], [1, '#FFF1DE']]) + lg('tw', [[0, '#C99A7A'], [0.45, '#9C6E55'], [1, '#6A4636']], 'x1="0" y1="0" x2="1" y2="0"') +
+        '<pattern id="$lat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6M0 0H6" stroke="#3E271C" stroke-width=".8" opacity=".55"/></pattern>' +
+        lg('far', [[0, '#D8DFF5'], [1, '#E9E6F4']]) + lg('mid', [[0, '#B7C0E6'], [1, '#CFCBE6']]) +
+        rg('t1', [[0, '#C8F0A6'], [0.55, '#7CC777'], [1, '#3F8F5A']]) + rg('t2', [[0, '#A7DE95'], [0.6, '#5FAE69'], [1, '#2F7448']]) + lg('g', [[0, '#BFE5A0'], [1, '#86C67B']]) + lg('p', [[0, '#F8EEDD'], [1, '#E5D2B4']]) + CLOUD_G +
+        '<filter id="$gw" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="14"/></filter><filter id="$fb"><feGaussianBlur stdDeviation=".8"/></filter>' +
         '<clipPath id="$tc"><path d="' + EF + '"/></clipPath>',
-        R(0, 0, w, 240, 0, U('a')) + C(30, 10, 130, U('h')) + sL(k, 0, cloud(70, 52, 0.7)) + sR(w, k, 0, cloud(-150, 40, 0.45)) +
-        Pa('M0 176Q' + fx(w * 0.3) + ' 160 ' + fx(w * 0.6) + ' 172T' + w + ' 168V200H0Z', '#D3ECC2') +
-        '<g transform="translate(' + (sq ? w - 44 : w - 86) + ' 190) scale(' + (sq ? 0.86 : 1) + ')">' + tw + '</g>' + sL(k, 190, trees) +
-        Pa('M0 188Q' + M + ' 178 ' + w + ' 188V240H0Z', U('g')) + Pa(path0(M, 182), U('p')) + E(M, 150, 130, 84, U('h'), ' opacity=".5"')
+        R(0, 0, w, 240, 0, U('a')) + sL(k, 0, C(96, 70, 17, '#FFF7DE') + cloud(70, 40, 0.8)) + sR(w, k, 0, cloud(-150, 30, 0.55) + cloud(-45, 62, 0.45)) +
+        '<g filter="' + U('fb') + '">' + sL(k, 170, Pa(far, U('far'))) + '</g>' + sL(k, 180, Pa(mid, U('mid')) + win) +
+        '<g transform="translate(' + (sq ? w - 46 : w - 82) + ' 196) scale(' + (sq ? 0.86 : 1) + ')">' + tw + '</g>' +
+        Pa('M0 186Q' + fx(w * 0.3) + ' 172 ' + M + ' 180T' + w + ' 176V240H0Z', U('g')) + Pa(path0(M, 180), U('p')) +
+        LN('M' + (M - 14) + ' 190H' + (M + 14) + 'M' + (M - 24) + ' 206H' + (M + 24) + 'M' + (M - 36) + ' 224H' + (M + 36), '#D9C4A2', 1.2, 0.7) +
+        sL(k, 200, tree(26, 196, 't2', 1.15) + tree(62, 190, 't1', 0.95) + tree(94, 186, 't1', 0.75) + tree(122, 183, 't2', 0.55)) + sR(w, k, 200, tree(-12, 200, 't2', 1.2)) +
+        sL(k, 226, flower(20, 222, '#FF9DB8') + flower(42, 230, '#FFF3A6') + flower(64, 218)) + sR(w, k, 226, flower(-52, 224, '#FF9DB8') + flower(-30, 232) + flower(-16, 218, '#FFF3A6'))
       ];
     },
     /* 그리니치 천문대: 맑은 하늘 + 오른쪽 언덕 위 붉은 벽돌 천문대(돔·시보 공) + 바닥에 금빛 본초 자오선 */
     greenwich: function (w) {
       var M = w / 2, sq = w < 300, k = sq ? 0.74 : 1;
-      var obs = R(-46, -46, 92, 46, 3, U('bk')) + R(-46, -50, 92, 6, 2, '#F4EEE2') + R(-46, -4, 92, 4, 0, '#D9CDB8') +
+      var bricks = ''; for (var by = -42; by < -6; by += 6) bricks += LN('M-46 ' + by + 'H46', '#7E3326', 0.6, 0.35);
+      var obs = R(-46, -46, 92, 46, 3, U('bk')) + bricks + R(-46, -50, 92, 6, 2, '#F4EEE2') + R(-46, -4, 92, 4, 0, '#D9CDB8') +
         R(-36, -38, 12, 20, 6, '#3E4D6E') + R(-6, -38, 12, 20, 6, '#3E4D6E') + R(24, -38, 12, 20, 6, '#3E4D6E') + R(-36, -38, 12, 6, 3, '#fff', ' opacity=".25"') +
         R(-22, -76, 44, 28, 3, U('bk')) + R(-22, -80, 44, 5, 2, '#F4EEE2') + R(-8, -70, 16, 18, 8, '#3E4D6E') +
         Pa('M-18 -80A18 18 0 0 1 18 -80Z', U('dm')) + LN('M-12 -84A14 14 0 0 1 4 -95', '#fff', 1.6, 0.5) + R(-1.2, -102, 2.4, 6, 1, '#7C8AA8') +
@@ -1003,7 +1016,7 @@
         rg('t1', [[0, '#C9F0A8'], [1, '#62B866']]) + rg('t2', [[0, '#A9E39A'], [1, '#4A9E5E']]) + lg('hl', [[0, '#A8DE8E'], [1, '#6FBF6E']]) + lg('g', [[0, '#C1E8A0'], [1, '#8DCB80']]) + lg('p', [[0, '#F6F0E3'], [1, '#E0D5C2']]) + fd('h', '#ffffff', 0.6),
         R(0, 0, w, 240, 0, U('a')) + C(26, 6, 120, U('h')) + sL(k, 0, cloud(60, 50, 0.7)) + sR(w, k, 0, cloud(-40, 30, 0.45)) +
         Pa('M' + fx(w * 0.45) + ' 200C' + fx(w * 0.62) + ' 150 ' + fx(w * 0.78) + ' 128 ' + (w + 4) + ' 124V200Z', U('hl')) +
-        '<g transform="translate(' + (sq ? w - 50 : w - 92) + ' 138) scale(' + (sq ? 0.72 : 1) + ')">' + obs + '</g>' + sL(k, 186, trees) +
+        '<g transform="translate(' + (sq ? w - 50 : w - 92) + ' ' + (sq ? 146 : 150) + ') scale(' + (sq ? 0.72 : 1) + ')">' + obs + '</g>' + sL(k, 186, trees) +
         Pa('M0 188Q' + M + ' 176 ' + w + ' 190V240H0Z', U('g')) + Pa(path0(M, 182), U('p')) +
         LN('M' + fx(M + 6) + ' 182L' + fx(M - 26) + ' 240', '#E9B23C', 3.2) + LN('M' + fx(M + 6) + ' 182L' + fx(M - 26) + ' 240', '#FFF3C4', 1.2, 0.8) +
         E(M, 150, 130, 84, U('h'), ' opacity=".5"')
@@ -1039,7 +1052,8 @@
         R(-54, -60, 26, 3, 1, '#F2C14E', ' opacity=".8"') + R(28, -60, 26, 3, 1, '#F2C14E', ' opacity=".8"') +
         Pa('M-74 -76Q-60 -80 -52 -96H52Q60 -80 74 -76Q60 -72 0 -72Q-60 -72 -74 -76Z', U('rf')) +
         Pa('M-44 -96Q0 -104 44 -96L36 -106Q0 -112 -36 -106Z', U('rf')) + R(-38, -110, 76, 4, 2, '#2A2730') +
-        LN('M-66 -77Q0 -73 66 -77', '#fff', 1.2, 0.3) + LN('M-40 -99Q0 -105 40 -99', '#fff', 1, 0.25);
+        LN('M-66 -77Q0 -73 66 -77', '#fff', 1.2, 0.3) + LN('M-40 -99Q0 -105 40 -99', '#fff', 1, 0.25) +
+        LN('M-48 -94L-60 -79M-36 -95L-44 -78M-24 -96L-29 -77M-12 -96L-14 -77M0 -96V-77M12 -96L14 -77M24 -96L29 -77M36 -95L44 -78M48 -94L60 -79', '#0E0C14', 0.8, 0.45);   // 기와 골
       function gk(x, y, g) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + g + ')">' + LN('M0 0V-40', '#8A6A50', 6) + puffs([[0, -58, 26], [-20, -44, 18], [20, -46, 18], [0, -84, 18]], U('gk')) + puffs([[-6, -64, 14], [10, -78, 10]], U('g2')) + '</g>'; }
       var P = [[0.3, 200, 20], [0.42, 222, -30], [0.6, 208, 50], [0.7, 228, -10], [0.2, 230, 70], [0.82, 214, 30], [0.5, 236, -50]];
       for (i = 0; i < P.length; i++) lv += '<path d="M0 0C-4 -2 -6 -6 -5 -9L0 -4L5 -9C6 -6 4 -2 0 0Z" transform="translate(' + fx(w * P[i][0]) + ' ' + P[i][1] + ') rotate(' + P[i][2] + ') scale(1.2)" fill="#F5C33B" opacity=".9"/>';
@@ -1059,6 +1073,7 @@
       var barn = Pa('M-34 0V-40L-22 -60H22L34 -40V0Z', U('rb')) + Pa('M-38 -38L-24 -62H24L38 -38L34 -40L22 -58H-22L-34 -40Z', '#F4F1EA') +
         R(-14, -34, 28, 34, 1, '#7A2418') + LN('M-14 -34L14 0M14 -34L-14 0', '#F4F1EA', 2.2) + R(-14, -34, 28, 34, 1, 'none', ' stroke="#F4F1EA" stroke-width="2.2"') +
         R(-6, -52, 12, 8, 1, '#F4F1EA') + R(-30, -30, 9, 9, 1, '#F4F1EA') + R(21, -30, 9, 9, 1, '#F4F1EA') +
+        LN('M-26 -38V-2M-20 -38V-2M20 -38V-2M26 -38V-2', '#7A2418', 0.7, 0.45) +
         R(38, -70, 18, 70, 9, U('si')) + Pa('M38 -61A9 9 0 0 1 56 -61Z', '#8C94A8') + LN('M40 -50H54M40 -36H54M40 -22H54', '#7F879A', 1, 0.5);
       function fence(x0, x1, y) { var o = LN('M' + x0 + ' ' + (y - 10) + 'H' + x1 + 'M' + x0 + ' ' + (y - 4) + 'H' + x1, '#FFFFFF', 2.4), x; for (x = x0; x <= x1; x += 16) o += R(x - 1.6, y - 14, 3.2, 15, 1, '#FFFFFF') + R(x - 1.6, y - 14, 3.2, 3, 1, '#C9C3B8'); return o; }
       function cow(x, y, g) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + g + ')">' + E(0, 0, 9, 5.2, '#FFFFFF', ' stroke="#3A3A44" stroke-width=".8"') + E(-3, -1, 3, 2.2, '#2E2E38') + E(4, 1.5, 2.4, 1.8, '#2E2E38') + E(9.6, -2.6, 3.4, 2.6, '#FFFFFF', ' stroke="#3A3A44" stroke-width=".8"') + R(-6, 3.5, 1.6, 4, 0.6, '#3A3A44') + R(4.5, 3.5, 1.6, 4, 0.6, '#3A3A44') + '</g>'; }
@@ -1091,11 +1106,26 @@
       '<clipPath id="$cpBg"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" rx="' + fx(vb[2] * 0.15) + '"/></clipPath>';
   }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  /* 시안 A 「깊이감 일러스트」(2026-12-01 선생님 선택): 모든 배경 위에 햇살(낮) · 지평선 안개 · 비네트 · 종이 결을 얹음.
+   * lite = 꾸미기 칸 아이콘처럼 작을 때 — 결(필터)은 빼서 가볍게 */
+  function scene(id, w, lite) {
+    var sc = SCENE[id](w), dk = !!DARKBG[id], M = w / 2, sx = fx(w * 0.2);
+    var defs = sc[0] +
+      '<radialGradient id="$aSun" cx="' + fx(sx / w) + '" cy=".22" r=".6"><stop offset="0" stop-color="#FFFBEA" stop-opacity=".55"/><stop offset=".4" stop-color="#FFF1D2" stop-opacity=".18"/><stop offset="1" stop-color="#FFF1D2" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="$aHz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + (dk ? '#B9A6F0' : '#FFFFFF') + '" stop-opacity="0"/><stop offset=".5" stop-color="' + (dk ? '#B9A6F0' : '#FFFFFF') + '" stop-opacity="' + (dk ? 0.16 : 0.34) + '"/><stop offset="1" stop-color="' + (dk ? '#B9A6F0' : '#FFFFFF') + '" stop-opacity="0"/></linearGradient>' +
+      '<radialGradient id="$aVg" cx=".5" cy=".55" r=".78"><stop offset=".58" stop-color="' + (dk ? '#05061C' : '#2B1F4A') + '" stop-opacity="0"/><stop offset="1" stop-color="' + (dk ? '#05061C' : '#2B1F4A') + '" stop-opacity="' + (dk ? 0.34 : 0.2) + '"/></radialGradient>' +
+      '<filter id="$aBl" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6"/></filter>' +
+      (lite ? '' : '<filter id="$aGr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ' + (dk ? 0.09 : 0.07) + ' 0"/></filter>');
+    var rays = dk ? '' : R(0, 0, w, 240, 0, U('aSun')) +
+      '<g opacity=".22" fill="#FFFBEA" filter="' + U('aBl') + '">' + Pa('M' + sx + ' -10L' + fx(sx - 90) + ' 240H' + fx(sx - 40) + 'Z', '#FFFBEA') + Pa('M' + sx + ' -10L' + fx(sx + 30) + ' 240H' + fx(sx + 80) + 'Z', '#FFFBEA') + Pa('M' + sx + ' -10L' + fx(sx + 150) + ' 240H' + fx(sx + 185) + 'Z', '#FFFBEA') + '</g>';
+    var haze = E(M, 172, fx(w * 0.62), 20, U('aHz'), ' filter="' + U('aBl') + '"');
+    return [defs, sc[1] + haze + rays + R(0, 0, w, 240, 0, U('aVg')) + (lite ? '' : R(0, 0, w, 240, 0, '#000', ' filter="' + U('aGr') + '"'))];
+  }
   function backdrop(id, opts) {
     opts = opts && typeof opts === 'object' ? opts : {};
     id = id == null ? '' : String(id);
     if (id === 'none' || !has(VALID.bg, id) || !has(SCENE, id)) return '';
-    var w = opts.square ? 240 : 400, sc = SCENE[id](w), I = 'hm' + (++seq) + '-';
+    var w = opts.square ? 240 : 400, sc = scene(id, w), I = 'hm' + (++seq) + '-';
     return finish('<svg xmlns="' + SVGNS + '" class="hm-bd" data-bg="' + id + '" data-tone="' + (DARKBG[id] ? 'dark' : 'light') + '" viewBox="0 0 ' + w + ' 240" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" style="display:block" aria-hidden="true" focusable="false">' +
       '<defs>' + sc[0] + '</defs>' + sc[1] + '</svg>', P, I);
   }
@@ -1207,7 +1237,7 @@
     var shadow = opts.shadow !== false;
     var anim = opts.anim == null ? (!px || px >= 64) : !!opts.anim;
     var vb = shadow ? [-7, 2, 234, 234] : [-2, 2, 224, 224];
-    var held = st.hand !== 'none', bgOn = opts.bg === true && st.bg !== 'none', sc = bgOn ? SCENE[st.bg](240) : null;
+    var held = st.hand !== 'none', bgOn = opts.bg === true && st.bg !== 'none', sc = bgOn ? scene(st.bg, 240, px > 0 && px < 120) : null;
     var ox = fx((110 - vb[0]) / vb[2] * 100), oy = fx((214 - vb[1]) / vb[3] * 100);
     var style = (px ? '' : 'width:100%;height:auto;') + 'transform-origin:' + ox + '% ' + oy + '%' +
       (anim ? ';--hm-d:' + fx(-((id * 0.83) % 3.2)) + 's;--hm-d2:' + fx(-((id * 1.37) % 5.2)) + 's' : '');
@@ -1261,7 +1291,7 @@
       vb = [20, 38, 180, 180];
     } else if (ok && id !== 'none' && kind === 'bg') {
       /* 배경: 정사각 판을 둥근 네모로 잘라 낸 축소판 */
-      var sc = SCENE[id](240);
+      var sc = scene(id, 240, true);
       xdefs = sc[0] + '<clipPath id="$cpBg"><rect x="8" y="8" width="224" height="224" rx="46"/></clipPath>';
       art = '<g clip-path="url(#$cpBg)">' + sc[1] + '</g><rect x="8" y="8" width="224" height="224" rx="46" fill="none" stroke="#2B1F6B" stroke-opacity=".14" stroke-width="2.5"/>';
       vb = [0, 0, 240, 240];
