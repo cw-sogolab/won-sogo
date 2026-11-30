@@ -555,3 +555,14 @@
 
 /* 옛 app.css 의 label 여백(위 16px·아래 7px)이 퇴근 미션 칸 위를 벌려서 없앰 — 칸 사이 간격은 .field 의 gap 이 정함 (2026-11-30) */
 .qz label{margin:0}
+
+/* 기후 그래프 배경 투명 — 시안 A (2026-11-30): 옅은 눈금, 막대 하늘색, 기온선 빨강, 하이더그래프는 보라 선 + 빨간 점 */
+.qz .mapbox:has(> .clim){background:transparent;padding:0;border-radius:0}
+.qz .clim .grid{stroke:var(--line);stroke-width:.7}
+.qz .clim .bar{fill:var(--sky)}
+.qz .clim .hdot{fill:var(--warn)}
+/* 눈금 숫자를 작은 화면에서도 읽히게 (2026-11-30 QA 32): 글자 9 → 11.5, 좁은 화면 그래프 높이 27vh → 32vh */
+.qz .clim text{font-size:11.5px;font-weight:600}
+.qz .clim .mlab{font-size:12px;font-weight:800}
+@media (max-width:430px){.qz .clim{max-height:32vh}}
+

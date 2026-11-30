@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '5e8f3e6845';
+  var VERSION = '6787ba877e';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1748,9 +1748,10 @@ var Logic = (function () {
       return { name: maskName(s.name), ini: s.name.charAt(0), star: star, me: s.code === stu.code, char: show ? charStateOf(r) : null, sortName: s.name };
     }).sort(function (a, b) { return b.star - a.star || (a.sortName < b.sortName ? -1 : a.sortName > b.sortName ? 1 : 0); });
     rows.forEach(function (r) { delete r.sortName; r.rank = 1 + rows.filter(function (o) { return o.star > r.star; }).length; });
-    var top = rows.slice(0, STAR_TOP), mine = rows.filter(function (r) { return r.me; })[0];
+    var top = rows.slice(0, STAR_TOP), mine = rows.filter(function (r) { return r.me; })[0], at = rows.indexOf(mine);
+    var around = at < 0 ? [] : rows.slice(Math.max(0, at - 2), at + 4);   // 화면의 「내 주변」(위 2명 · 나 · 아래 3명)
     if (mine && top.indexOf(mine) < 0) top.push(mine);
-    return ok({ month: cut.slice(0, 7), total: rows.length, lists: [{ code: 'all', name: '전체', rows: top }] });
+    return ok({ month: cut.slice(0, 7), total: rows.length, lists: [{ code: 'all', name: '전체', rows: top, around: around }] });
   }
   /** 학생: 입기·끄기 저장. 빠진 칸은 지금 것 그대로. 새로 입는 아이템은 얻은 것만(지금 입고 있는 것은 그대로 둘 수 있음) */
   function charSet(env, p) {

@@ -143,36 +143,35 @@
 .closet .cl-pv.has-bg .ped{opacity:0}
 .closet .by-pv svg{border-radius:20px}
 
-/* 별 랭킹 창 (2026-11-30 새 디자인 — 퇴근 미션 랭킹 시안 B 와 같은 꼴) */
+/* 별 랭킹 창 — 시안 E (2026-11-30): 내 순위 큰 카드 · TOP 3 · 내 주변 */
 .closet .gd-body{scrollbar-width:thin;scrollbar-color:var(--track) transparent}
-.closet .sr-me{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-radius:20px;background:var(--ing-b)}
-.closet .sr-me-big small{display:block;font-size:12px;font-weight:800;color:var(--ing-t)}
-.closet .sr-me-big b{display:flex;align-items:center;gap:7px;font:800 30px/1.2 var(--fn);color:var(--ink)}
-.closet .sr-me .ic{width:24px;height:24px;display:inline-grid}
-.closet .sr-me .ic svg{width:100%;height:100%}
-.closet .sr-me dl{display:flex;gap:8px;margin:0}
-.closet .sr-me dl>div{min-width:68px;padding:7px 10px;border-radius:13px;background:var(--card);text-align:center}
-.closet .sr-me dt{font-size:11px;font-weight:800;color:var(--sub)}
-.closet .sr-me dd{margin:0;font:800 17px var(--fn);color:var(--ink)}
-.closet .sr-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:22px 2px 10px}
-.closet .sr-head h3{margin:0;font-size:17px;font-weight:800;color:var(--ink)}
+.closet .sr-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:18px;border-radius:24px;background:linear-gradient(150deg,#6B5BFF,#9A7BFF 60%,#FFB86B);color:#fff}
+.closet .sr-hero .av{display:grid;place-items:center;line-height:0}
+.closet .sr-hero .tx{min-width:0}
+.closet .sr-hero small{display:block;font-size:12px;font-weight:800;opacity:.9}
+.closet .sr-hero .rank{display:flex;align-items:baseline;gap:2px;font-size:17px;font-weight:800}
+.closet .sr-hero .rank>.num{font:800 40px/1.15 var(--fn)}
+.closet .sr-hero .st{display:inline-flex;align-items:center;gap:5px;margin-left:auto;align-self:center;height:30px;padding:0 13px 0 8px;border-radius:15px;background:rgba(255,255,255,.95);color:#1E1B3A;font:800 16px var(--fn)}
+.closet .sr-hero .st .ic{width:18px;height:18px;display:inline-grid}
+.closet .sr-hero .st .ic svg{width:100%;height:100%}
+.closet .sr-hero p{margin:2px 0 0!important;font-size:13.5px!important;font-weight:700;color:#fff!important}
+.closet .sr-hero .track{height:10px;margin-top:9px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}
+.closet .sr-hero .track i{display:block;height:100%;border-radius:99px;background:#fff}
+@media (prefers-reduced-motion:no-preference){.closet .sr-hero .track i{animation:by-fill .8s cubic-bezier(.2,.8,.2,1) .2s both}}
+.closet .sr-wallet{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0!important;font-size:12.5px!important;font-weight:700;color:var(--sub)!important}
+.closet .sr-wallet b{font:800 14px var(--fn);color:var(--ink)}
+.closet .sr-wallet i{width:1px;height:12px;background:var(--line);margin:0 6px}
+.closet .sr-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:20px 2px 8px}
+.closet .sr-head h3{margin:0;font-size:15px;font-weight:800;color:var(--ink)}
 .closet .sr-head span{font-size:12px;font-weight:700;color:var(--sub)}
 .closet .sr-msg{margin-top:18px!important;text-align:center;color:var(--sub)!important;font-size:13.5px!important}
-.closet .sr-hero{position:relative;overflow:hidden;border-radius:24px;padding:14px 14px 16px;background:linear-gradient(150deg,#6B5BFF,#9A7BFF 60%,#FFB86B);color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:8px}
-.closet .sr-hero .tag{position:relative;font:800 12px var(--fn);background:rgba(255,255,255,.24);border-radius:10px;padding:3px 10px}
-.closet .sr-hero .who{position:relative;display:flex;justify-content:center;gap:18px;width:100%}
-.closet .sr-hero .who>div{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;flex:0 1 110px}
-.closet .sr-hero .av{display:grid;place-items:center;line-height:0}
-.closet .sr-hero b{font-size:15px;font-weight:800;white-space:nowrap}
-.closet .sr-hero b em{font-style:normal;font-size:10.5px;color:#4A3AFF;background:#fff;border-radius:7px;padding:1px 6px}
-.closet .sr-hero .st{position:relative;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px 0 10px;border-radius:17px;background:rgba(255,255,255,.95);color:#1E1B3A;font:800 18px var(--fn)}
-.closet .sr-hero .st .ic{width:20px;height:20px;display:inline-grid}
-.closet .sr-hero .st .ic svg{width:100%;height:100%}
-.closet .sr-hero .cf{position:absolute;inset:0;pointer-events:none}
-.closet .sr-hero .cf i{position:absolute;top:0;width:7px;height:7px;border-radius:2px;opacity:.9}
-@media (prefers-reduced-motion:no-preference){.closet .sr-hero .cf i{animation:sr-fall 2.6s linear infinite}}
-@media (prefers-reduced-motion:reduce){.closet .sr-hero .cf{display:none}}
-@keyframes sr-fall{0%{transform:translateY(-20px) rotate(0)}100%{transform:translateY(200px) rotate(300deg);opacity:0}}
+.closet .sr-top3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.closet .sr-top3>div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border-radius:18px;background:var(--soft);text-align:center;min-width:0}
+.closet .sr-top3>div.me{box-shadow:inset 0 0 0 2px var(--pt)}
+.closet .sr-top3 em{font:800 12px var(--fn);font-style:normal;color:var(--sub)}
+.closet .sr-top3 em.r1{color:var(--gold)} .closet .sr-top3 em.r2{color:#9AA3B5} .closet .sr-top3 em.r3{color:#C98B54}
+.closet .sr-top3 .av{display:grid;place-items:center;line-height:0;height:48px}
+.closet .sr-top3 b{font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap}
 .closet .sr-list{list-style:none;margin:0;padding:0}
 .closet .sr-list li{display:grid;grid-template-columns:28px 32px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 12px;border-radius:14px}
 .closet .sr-list li+li{border-top:1px solid var(--line2)}
@@ -184,12 +183,6 @@
 .closet .sr-nm em{font-style:normal;font-size:11px;color:var(--pt);background:var(--card);border-radius:7px;padding:1px 6px;margin-left:4px}
 .closet .sr-st{display:inline-flex;align-items:center;gap:4px;font:800 15px var(--fn);color:var(--ink)}
 .closet .sr-note{margin:10px 2px 0!important;font-size:12px!important;color:var(--sub)!important}
-.closet .sr-mybar{position:sticky;bottom:-24px;margin:12px -4px -8px;display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:18px;background:var(--ink);color:var(--card);box-shadow:var(--sh)}
-.closet .sr-mybar>span:first-child{font-size:12.5px;font-weight:800;opacity:.8}
-.closet .sr-mybar b{font:800 19px var(--fn)}
-.closet .sr-mybar i{flex:1}
-.closet .sr-mybar .sr-st{color:var(--card);opacity:1;font-size:17px}
-
 /* 별이 모자랄 때 (2026-11-30) */
 .closet .by-need{padding:16px;border-radius:20px;background:var(--ing-b)}
 .closet .by-need-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px}

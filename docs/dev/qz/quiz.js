@@ -222,30 +222,31 @@ function landSVG(x){
   return `<svg class="jzoom" viewBox="${vx.toFixed(0)} ${vy.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="img" aria-label="일본 지도 확대"><rect class="sea" x="${vx-5}" y="${vy-5}" width="${w+10}" height="${h+10}"/><g stroke-width="${(0.9*u).toFixed(2)}">${paths}</g>${feat}</svg>`;
 }
 const T_MIN=-30, T_MAX=40, P_MAX=600;
+const LOCK_SEC=10;   // 두 번 연속 틀렸을 때 「확인했어요」가 잠기는 시간(초)
 function climSVG(st, mode){
-  const L=36, R=284, T=16, B=186, H=B-T;
+  const L=38, R=282, T=20, B=188, H=B-T;   // 눈금 글자를 키워서 여백을 조금 넓힘 (2026-11-30 QA 32)
   const ty = t => B - (t-T_MIN)/(T_MAX-T_MIN)*H;
   let g = "";
-  for(let t=T_MIN; t<=T_MAX; t+=10){ g += `<line class="${t===0?'zero':'grid'}" x1="${L}" x2="${R}" y1="${ty(t)}" y2="${ty(t)}"/><text x="${L-4}" y="${ty(t)+3}" text-anchor="end">${t}</text>`; }
+  for(let t=T_MIN; t<=T_MAX; t+=10){ g += `<line class="${t===0?'zero':'grid'}" x1="${L}" x2="${R}" y1="${ty(t)}" y2="${ty(t)}"/><text x="${L-5}" y="${ty(t)+4}" text-anchor="end">${t}</text>`; }
   if(mode==="ondo"){
     const mw=(R-L)/12, py = p => B - p/P_MAX*H;
-    for(let p=0; p<=P_MAX; p+=100) g += `<text x="${R+4}" y="${py(p)+3}">${p}</text>`;
+    for(let p=0; p<=P_MAX; p+=100) g += `<text x="${R+5}" y="${py(p)+4}">${p}</text>`;
     let bars="", pts=[];
     for(let m=0;m<12;m++){
       const x=L+mw*m+mw/2;
       if(st.p){ const v=Math.min(st.p[m],P_MAX); bars += `<rect class="bar" x="${(x-mw*0.32).toFixed(1)}" y="${py(v).toFixed(1)}" width="${(mw*0.64).toFixed(1)}" height="${(B-py(v)).toFixed(1)}"/>`; }
       pts.push([x, ty(st.t[m])]);
-      g += `<text x="${x}" y="${B+12}" text-anchor="middle">${m+1}</text>`;
+      g += `<text x="${x}" y="${B+14}" text-anchor="middle">${m+1}</text>`;
     }
-    const line = `<polyline class="tline" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}"/>` + pts.map(p=>`<circle class="tdot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4"/>`).join("");
-    return `<svg class="clim" viewBox="0 0 320 212" role="img" aria-label="기후 그래프"><text x="${L-4}" y="${T-6}" text-anchor="end">℃</text><text x="${R+4}" y="${T-6}">mm</text><text x="${(L+R)/2}" y="${B+24}" text-anchor="middle">월</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/>${bars}${line}${st.p?"":`<text x="${(L+R)/2}" y="${T+14}" text-anchor="middle">강수량 관측 없음</text>`}</svg>`;
+    const line = `<polyline class="tline" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}"/>` + pts.map(p=>`<circle class="tdot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.8"/>`).join("");
+    return `<svg class="clim" viewBox="0 0 320 222" role="img" aria-label="기후 그래프"><text x="${L-4}" y="${T-8}" text-anchor="end">℃</text><text x="${R+4}" y="${T-8}">mm</text><text x="${(L+R)/2}" y="${B+29}" text-anchor="middle">월</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/>${bars}${line}${st.p?"":`<text x="${(L+R)/2}" y="${T+14}" text-anchor="middle">강수량 관측 없음</text>`}</svg>`;
   }
   // 하이더그래프: 가로 강수량, 세로 기온
   const px = p => L + Math.min(p,P_MAX)/P_MAX*(R-L);
-  for(let p=0; p<=P_MAX; p+=100) g += `<line class="grid" x1="${px(p)}" x2="${px(p)}" y1="${T}" y2="${B}"/><text x="${px(p)}" y="${B+12}" text-anchor="middle">${p}</text>`;
+  for(let p=0; p<=P_MAX; p+=100) g += `<line class="grid" x1="${px(p)}" x2="${px(p)}" y1="${T}" y2="${B}"/><text x="${px(p)}" y="${B+14}" text-anchor="middle">${p}</text>`;
   const pts = st.t.map((t,m)=>[px(st.p[m]), ty(t)]);
   const lab = [0,6].map(m=>`<text class="mlab" x="${(pts[m][0]+5).toFixed(1)}" y="${(pts[m][1]-4).toFixed(1)}">${m+1}월</text>`).join("");
-  return `<svg class="clim" viewBox="0 0 320 212" role="img" aria-label="하이더그래프"><text x="${L-4}" y="${T-6}" text-anchor="end">℃</text><text x="${(L+R)/2}" y="${B+24}" text-anchor="middle">강수량(mm)</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/><polygon class="hline" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}"/>${pts.map(p=>`<circle class="hdot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6"/>`).join("")}${lab}</svg>`;
+  return `<svg class="clim" viewBox="0 0 320 222" role="img" aria-label="하이더그래프"><text x="${L-4}" y="${T-8}" text-anchor="end">℃</text><text x="${(L+R)/2}" y="${B+29}" text-anchor="middle">강수량(mm)</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/><polygon class="hline" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}"/>${pts.map(p=>`<circle class="hdot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3"/>`).join("")}${lab}</svg>`;
 }
 const CLIM_CONF = {Af:["Am","Aw","Cfa"], Am:["Af","Aw","Cw"], Aw:["Am","Cw","BS","Af"], BW:["BS","Cs","Aw"], BS:["BW","Cs","Aw","Dw"],
   Cs:["Cfb","BS","Cfa","Cw"], Cfb:["Cfa","Cs","Df"], Cfa:["Cfb","Cw","Df","Cs"], Cw:["Cfa","Aw","Dw"], Df:["Dw","Cfb","ET"], Dw:["Df","Cw","BS"], ET:["EF","Df","Dw"], EF:["ET","Df","Dw"]};
@@ -1100,7 +1101,7 @@ function renderQuiz(){
   if(S.answered){
     const ok=S.lastOk, firstTry = S.round===1 && S.firstOk.has(S.queue[S.pos]);
     fb = `<section class="fbsheet"><div class="fb ${ok?"ok":"ng"}">${ok? okSVG() : ""}
-        <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div>${q.explain}</div>${S.locked?`<span class="lock" id="lock">두 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">5</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
+        <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div>${q.explain}</div>${S.locked?`<span class="lock" id="lock">두 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">${LOCK_SEC}</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
         ${ok? `<div class="ch">${myMg(42,"happy","m-check-happy")}</div>` : ""}</div>
       <button class="btn" id="next" ${S.locked?"disabled":""}>${ok?"다음":"확인했어요"}</button></section>`;
   }
@@ -1120,7 +1121,7 @@ function bindQuiz(){
   document.querySelectorAll(".choice[data-i]").forEach(b=>b.onclick=()=>choose(+b.dataset.i));
   const nx=$("#next"); if(nx) nx.onclick=advance;
   if(S.just){ S.just=false; const fs=$(".fbsheet"); if(fs && fs.scrollIntoView){ const rm=window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; try{ fs.scrollIntoView({block:"nearest", behavior:rm?"auto":"smooth"}); }catch(e){} } }
-  if(S.locked){ let n=5; lockTimer=setInterval(()=>{ n--; const el=$("#lockn"); if(el) el.textContent=n; if(n<=0){ clearInterval(lockTimer); S.locked=false; const b=$("#next"); if(b) b.disabled=false; const l=$("#lock"); if(l) l.textContent="이제 넘어갈 수 있어요."; } },1000); }
+  if(S.locked){ let n=LOCK_SEC; clearInterval(lockTimer); lockTimer=setInterval(()=>{ n--; const el=$("#lockn"); if(el) el.textContent=n; if(n<=0){ clearInterval(lockTimer); S.locked=false; const b=$("#next"); if(b) b.disabled=false; const l=$("#lock"); if(l) l.textContent="이제 넘어갈 수 있어요."; } },1000); }
 }
 function choose(i){
   if(S.answered) return;
@@ -1131,8 +1132,8 @@ function choose(i){
   const ok = q.order ? S.sel.every((v,k)=>v===q.correctOrder[k]) : i===q.answer;
   const idx=S.queue[S.pos];
   S.answered=true; S.lastOk=ok; S.just=true;
-  if(ok){ S.cleared.add(idx); S.streak[idx]=0; if(S.round===1) S.firstOk.add(idx); S.locked=false; }
-  else { S.streak[idx]=(S.streak[idx]||0)+1; S.next.push(idx); if(S.round===1) S.firstWrong.push(idx); S.locked = S.streak[idx]>=2; }
+  if(ok){ S.cleared.add(idx); S.streak[idx]=0; S.missRun=0; if(S.round===1) S.firstOk.add(idx); S.locked=false; }
+  else { S.streak[idx]=(S.streak[idx]||0)+1; S.missRun=(S.missRun||0)+1; S.next.push(idx); if(S.round===1) S.firstWrong.push(idx); S.locked = S.missRun>=2; }   // 문제가 달라도 두 번 연속 틀리면 잠금 (2026-11-30 QA 36)
   render();
 }
 function advance(){
