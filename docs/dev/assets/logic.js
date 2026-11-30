@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '8d7bd3a1b1';
+  var VERSION = '0dac09b813';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -81,6 +81,7 @@ var Logic = (function () {
   /* 한 요청 안에서 같은 표를 여러 번 계산하지 않게 (저장하면 비움) */
   var M = {};
   function memo(k, fn) { return Object.prototype.hasOwnProperty.call(M, k) ? M[k] : (M[k] = fn()); }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
   function upsert(env, t, pred, obj) {
     if (env.store.update(t, pred, obj) === 0) env.store.append(t, obj);
@@ -563,11 +564,12 @@ var Logic = (function () {
       var left = lockFail(env, 's:' + dev);
       return fail(left ? '없는 번호예요. 선생님께 받은 번호를 다시 확인해 주세요. (남은 기회 ' + left + '번)' : '5번 틀렸어요. 1분 뒤에 다시 해 주세요.');
     }
-    env.cache.remove('fail:s:' + dev);
+    if (env.cache.get('fail:s:' + dev)) env.cache.remove('fail:s:' + dev);
     logAccess(env, stu, p);
     // 학생 열쇠: 숙제 제출은 번호 대신 이 열쇠로만 받음 (번호를 넣어 보며 맞히는 길을 막음)
-    var tok = env.uuid();
-    env.cache.put('stu:' + tok, stu.code, STU_TTL);
+    // 자동 갱신(poll)이 자기 열쇠를 같이 보내면 그 열쇠를 그대로 씀 — 10초마다 캐시에 새 줄이 쌓이지 않게 (2026-11-30)
+    var tok = p.poll && S(p.tok) && S(env.cache.get('stu:' + S(p.tok))) === stu.code ? S(p.tok) : '';
+    if (!tok) { tok = env.uuid(); env.cache.put('stu:' + tok, stu.code, STU_TTL); }
     var v = studentView(env, stu); v.tok = tok;
     v.classToday = hasClassToday(env, stu);   // 홈 「오늘 할 일」에 퇴근 미션을 넣을지 (2026-11-30)
     return ok(v);
@@ -1137,13 +1139,15 @@ var Logic = (function () {
   }
 
   /* ---------- QnA (2026-11-24): 학생이 질문(공개/비공개는 질문마다) → 선생님이 답변 ----------
-   * 답변이 달린 공개 질문은 모든 학생이 봄(작성자는 「배○성」식으로 가림, 번호·이름은 안 보냄).
+   * 답변이 달린 공개 질문은 모든 학생이 봄(작성자는 「홍○동」식으로 가림, 번호·이름은 안 보냄).
    * 사진: 질문·답변 각각 최대 3장. 파일 이름에 학생 번호를 넣지 않음(공개 질문 사진의 파일ID 가 다른 학생에게 가므로). 학생은 qnaPhoto 로만 읽음. */
   var QNA_SUBJECTS = ['정치', '경제', '현대사회', '지리', '역사', '기타'];
   var QNA_TITLE_MAX = 80, QNA_BODY_MAX = 2000, QNA_ANSWER_MAX = 3000, QNA_PHOTOS = 3, QNA_RATE = 5, QNA_RATE_SEC = 60, QNA_PUB_MAX = 300;
   function qnaRows(env) {
-    var rows; try { rows = env.store.all('질문'); } catch (e) { return []; }
-    return rows.filter(function (r) { return S(r['질문ID']); });
+    return memo('qnaRows', function () {
+      var rows; try { rows = env.store.all('질문'); } catch (e) { return []; }
+      return rows.filter(function (r) { return S(r['질문ID']); });
+    });
   }
   function ids(v) { return S(v).split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
   function maskName(n) {
@@ -1352,21 +1356,28 @@ var Logic = (function () {
   var CHAR_RATE = 30, CHAR_RATE_SEC = 60;   // 꾸미기 저장은 1분에 30번까지
   function charItem(kind, id) { return CHAR_ITEMS.filter(function (x) { return x.kind === kind && x.id === id; })[0] || null; }
   function quizRows(env) {
-    var rows; try { rows = env.store.all('퀴즈기록'); } catch (e) { return []; }   // Apps Script 등 표가 없으면 빈 목록
-    return rows || [];
+    return memo('quizRows', function () {
+      var rows; try { rows = env.store.all('퀴즈기록'); } catch (e) { return []; }   // Apps Script 등 표가 없으면 빈 목록
+      return rows || [];
+    });
+  }
+  function quizRowsOf(env, code) {
+    return memo('quizBy', function () { var by = {}; quizRows(env).forEach(function (r) { var c = C.normCode(r['번호']); (by[c] || (by[c] = [])).push(r); }); return by; })[code] || [];
   }
   function dayNum(d) { return Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000; }
   /** 한 학생의 꾸미기 조건 계산값. cut('YYYY-MM-DD')를 주면 그날 전(cut 미만)까지의 기록만 셈 — 이번 달 별(달 첫날 전과 비교)용 */
   function charStats(env, stu, cut) {
     var before = function (v) { if (!cut) return true; var d = normDate(v); return !!d && d < cut; };
-    var code = stu.code, days = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, pracQ: 0, hwOnTime: 0, qna: 0, rareWin: 0 };
-    quizRows(env).forEach(function (r) {
-      if (C.normCode(r['번호']) !== code || !before(r['시각'])) return;
+    var code = stu.code, days = {}, seen1 = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, pracQ: 0, hwOnTime: 0, qna: 0, rareWin: 0 };
+    quizRowsOf(env, code).forEach(function (r) {
+      if (!before(r['시각'])) return;
       var cls = S(r['반']).trim(); if (cls === '원외생') return;
       var m = /(\d+)\s*\/\s*(\d+)/.exec(S(r['첫시도정답'])); if (!m || !+m[2]) return;
       if (cls === '연습' || /^연습 · /.test(S(r['범위']))) { o.pracQ += +m[2]; return; }
-      o.quizN++; if (+m[1] === +m[2]) o.passN++;
       var d = normDate(r['시각']); if (d) days[d] = 1;
+      // 같은 날 같은 범위는 첫 기록만 셈 — 다시 풀어서(또는 기록을 여러 번 보내서) 별·횟수를 불리지 못하게 (2026-11-30 보안 점검)
+      var k1 = (d || '') + '|' + S(r['범위']).trim(); if (seen1[k1]) return; seen1[k1] = 1;
+      o.quizN++; if (+m[1] === +m[2]) o.passN++;
     });
     var log = [];
     try { log = env.readLog ? env.readLog(code) || [] : []; } catch (e) { log = []; }
@@ -1382,22 +1393,25 @@ var Logic = (function () {
     o.qna = qnaRows(env).filter(function (r) { return S(r['번호']) === code && before(r['작성일']); }).length;
     // 성적 달성(희귀, 2026-11-30 선생님): 개념·단풀 = 월말테스트에서 반 3등 안 · 실전 = EJU 기출 회차에서 1등(실전반 전체를 합친 등수, groupKey).
     //   RARE_MIN(4)명 이상 응시한 시험만. 같은 점수는 같은 등수. 문항 수보다 큰 점수(입력 오타)는 뺌. 달성 1번 = 시험 하나
-    var exById = {}, kindOfCls = {};
-    classes(env).forEach(function (c) { kindOfCls[c.code] = c.kind; });
-    exams(env).forEach(function (e) { if (!cut || before(e.date || (e.month ? e.month + '-01' : ''))) exById[e.id] = e; });
-    var grp = {};
-    results(env).forEach(function (r) {
-      var e = exById[r.exam]; if (!e || !e.total || r.score > e.total) return;
-      var kind = kindOfCls[e.cls], need = 0;
-      if ((kind === '개념' || kind === '단풀') && e.kind === '월말테스트') need = 3;
-      else if (kind === '실전' && /EJU/.test(e.label)) need = 1;
-      if (!need) return;
-      var g = groupKey(e, kindOfCls); (grp[g] || (grp[g] = { need: need, rs: [] })).rs.push(r);
+    var grp = memo('rareGrp:' + (cut || ''), function () {
+      var exById = {}, kindOfCls = {}, g0 = {};
+      classes(env).forEach(function (c) { kindOfCls[c.code] = c.kind; });
+      exams(env).forEach(function (e) { if (!cut || before(e.date || (e.month ? e.month + '-01' : ''))) exById[e.id] = e; });
+      results(env).forEach(function (r) {
+        var e = exById[r.exam]; if (!e || !e.total || r.score > e.total) return;
+        var kind = kindOfCls[e.cls], need = 0;
+        if ((kind === '개념' || kind === '단풀') && e.kind === '월말테스트') need = 3;
+        else if (kind === '실전' && /EJU/.test(e.label)) need = 1;
+        if (!need) return;
+        var g = groupKey(e, kindOfCls), x = g0[g] || (g0[g] = { need: need, rs: [], takers: {}, n: 0 });
+        x.rs.push(r); if (!x.takers[r.code]) { x.takers[r.code] = 1; x.n++; }
+      });
+      return g0;
     });
     Object.keys(grp).forEach(function (g) {
+      if (!grp[g].takers[code] || grp[g].n < RARE_MIN) return;
       var rs = grp[g].rs, me = rs.filter(function (r) { return r.code === code; })[0];
-      var takers = {}; rs.forEach(function (r) { takers[r.code] = 1; });
-      if (me && Object.keys(takers).length >= RARE_MIN && 1 + rs.filter(function (r) { return r.score > me.score; }).length <= grp[g].need) o.rareWin++;
+      if (me && 1 + rs.filter(function (r) { return r.score > me.score; }).length <= grp[g].need) o.rareWin++;
     });
     return o;
   }
@@ -1418,7 +1432,7 @@ var Logic = (function () {
   }
   /** 별 상점에서 산 것: {has:{'kind:id':1}, spent:<쓴 별 합>} */
   function charBought(env, code) {
-    var rows, o = { has: {}, spent: 0 }; try { rows = env.store.all('별구매'); } catch (e) { return o; }
+    var rows, o = { has: {}, spent: 0 }; try { rows = memo('starBuy', function () { return env.store.all('별구매'); }); } catch (e) { return o; }
     rows.forEach(function (r) { if (C.normCode(r['번호']) !== code) return; o.has[S(r['종류']).trim() + ':' + S(r['아이템']).trim()] = 1; o.spent += num(r['별']); });
     return o;
   }
@@ -1522,8 +1536,8 @@ var Logic = (function () {
     try {
       if (action === 'ping') res = ok({ time: stamp(env2) });
       else if (action === 'adminLogin') res = adminLogin(env2, p);
-      else if (STUDENT[action]) res = STUDENT[action](env2, p);
-      else if (ADMIN[action]) res = isAdmin(env2, p.token) ? ADMIN[action](env2, p) : { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true };
+      else if (own(STUDENT, action)) res = STUDENT[action](env2, p);
+      else if (own(ADMIN, action)) res = isAdmin(env2, p.token) ? ADMIN[action](env2, p) : { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true };
       else res = fail('알 수 없는 요청이에요: ' + action);
     } catch (e) {
       res = fail(e && e.message ? e.message : String(e));
@@ -1534,8 +1548,8 @@ var Logic = (function () {
     return res;
   }
 
-  /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용) */
-  var WRITES = ['hwPhoto', 'hwFinish', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
+  /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용). adminLogin 은 틀린 횟수를 세므로 한 번에 하나씩(동시에 여러 번 넣어 보기 방지, 2026-11-30) */
+  var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
     'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy'];
 
   return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats };

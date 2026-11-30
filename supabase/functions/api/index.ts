@@ -29,7 +29,10 @@ const supaStorage = {
 };
 // 사진: kv_props 에 PHOTO_URL·PHOTO_KEY 가 있으면 선생님 구글 드라이브, 없으면 Supabase Storage
 const storage = makeStorage({ q, fallback: supaStorage });
-const runner = makeRunner({ Logic, q, tx, storage });
+// 요청마다 새 러너 — 러너 안의 「읽어 둔 표」를 겹친 요청끼리 같이 쓰면 서로 지워서 저장이 실패하거나 꼬임 (2026-11-30)
+const run = (action: string, payload: unknown, opt?: Record<string, unknown>) => makeRunner({ Logic, q, tx, storage }).run(action, payload, opt);
+const KO = /^[가-힣「]/;   // 우리 코드가 낸 안내 문구만 그대로 보냄. 그 밖의 오류(SQL 등)는 속 내용을 내보내지 않음
+const errText = (e: unknown) => { const m = String((e as Error)?.message || e); return KO.test(m) ? m : "서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 주세요."; };
 const WRITES = new Set(Logic.WRITES);
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey", "access-control-allow-methods": "POST, OPTIONS" };
@@ -58,15 +61,16 @@ Deno.serve(async (req) => {
     const rows = await q("select v from public.kv_props where k='CRON_KEY'");
     if (!rows.length || String(payload.key || "") !== String(rows[0].v)) return json({ ok: false, error: "key" });
     try {
-      if (payload.job === "cleanupPhotos") return json({ ok: true, data: await runner.run("cleanupPhotos", {}, { write: true, fn: (env: unknown, h: { trash: (id: string) => void }) => Logic.cleanupPhotos(env, h.trash, 200) }) });
+      if (payload.job === "cleanupPhotos") return json({ ok: true, data: await run("cleanupPhotos", {}, { write: true, fn: (env: unknown, h: { trash: (id: string) => void }) => Logic.cleanupPhotos(env, h.trash, 200) }) });
+      await q("delete from public.kv_cache where exp < now()");   // 기한 지난 캐시 줄 치우기(지우는 곳이 없어 계속 쌓였음)
       return json({ ok: true, data: { job: "keepalive", time: new Date().toISOString() } });
-    } catch (e) { console.error(e); return json({ ok: false, error: String((e as Error)?.message || e) }); }
+    } catch (e) { console.error(e); return json({ ok: false, error: errText(e) }); }
   }
   if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString() }, ver: Logic.VERSION });
   try {
-    return json(await runner.run(action, payload, { write: WRITES.has(action) }));
+    return json(await run(action, payload, { write: WRITES.has(action) }));
   } catch (e) {
     console.error(action, e);
-    return json({ ok: false, error: String((e as Error)?.message || e) });
+    return json({ ok: false, error: errText(e) });
   }
 });

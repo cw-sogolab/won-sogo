@@ -92,4 +92,26 @@ await db.exec('drop table public."캐릭터"');
 const rk2 = await quiz.rank(q, NOW);
 assert.deepStrictEqual(rk2.lists['cls|전체|week'].top[1].char, { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' }, '캐릭터 표가 없어도(003 실행 전) 랭킹은 됨');
 ok('rank: 캐릭터 표가 없어도 동작');
+// 9) 결과 기록(log) 방어 (2026-11-30 보안 점검)
+const cnt = async () => +(await q('select count(*) c from public."퀴즈기록"'))[0].c;
+let n0 = await cnt();
+r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 5, n: 5 }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단 번호는 적음');
+r = await quiz.log(q, { rid: 'ZZ999990', cls: '화목반', setName: 'x', first: 5, n: 5 }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단에 없는 번호는 같은 응답 · 안 적음');
+for (const bad of [{ first: 0.5, n: 1 }, { first: -1, n: 0 }, { first: 6, n: 5 }, { first: 1, n: 301 }, { first: 'a', n: 5 }]) {
+  r = await quiz.log(q, Object.assign({ rid: 'ZZ999990', cls: '화목반', setName: 'x' }, bad), NOW); assert.deepStrictEqual(r, { ok: false, error: 'score' });
+  r = await quiz.log(q, Object.assign({ rid: 'AB123450', cls: '화목반', setName: 'x' }, bad), NOW); assert.deepStrictEqual(r, { ok: false, error: 'score' });
+}
+assert.strictEqual(await cnt(), n0 + 1); ok('log: 이상한 점수는 번호와 상관없이 같은 거절');
+for (let i = 0; i < 40; i++) await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'y' + i, first: 1, n: 5 }, NOW);
+assert.strictEqual(await cnt(), n0 + 30, '한 학생 10분에 30건까지만'); ok('log: 한 번호가 몰아 보내면 버림');
+// 12월부터는 번호 없는 기록을 명단 학생으로 잇지 않고 랭킹에도 넣지 않음
+const DEC = new Date('2026-12-02T12:00:00+09:00');
+await q(`insert into public."퀴즈기록"("시각","번호","이름","반","범위","첫시도정답","걸린시간") values('2026-12-02 10:01+09','KM482919','테스트학생','화목반','경제 2회','10/10','100')`);
+const rkA = await quiz.rank(q, DEC);
+await q(`insert into public."퀴즈기록"("시각","번호","이름","반","범위","첫시도정답","걸린시간") values('2026-12-02 10:00+09','','테스트학생','화목반','경제 2회','0/10','100'),('2026-12-02 10:02+09','','지어낸이름','화목반','경제 2회','10/10','100')`);
+const rkB = await quiz.rank(q, DEC);
+assert.ok(rkA.lists['cls|전체|week'].top.some(x => x.ini === '테'));
+assert.deepStrictEqual(rkB.lists, rkA.lists, '번호 없이 이름만 적어 보낸 기록은 랭킹을 바꾸지 못함'); ok('rank: 새 기록은 번호가 있어야 들어감');
+const st3 = await quiz.stats(q, 'key-test', '');
+assert.ok(st3.rows.some(x => x[1] === '테스트학생' && x[4] === '0/10'), '강사 화면에는 적어 보낸 이름 그대로 남음'); ok('stats: 이름만 온 새 기록');
 console.log('quiz.test 통과');

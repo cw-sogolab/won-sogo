@@ -56,10 +56,10 @@ t('명단 파싱: 시간·종류로 반 찾기, 여러 반, 모르는 반', () =
 });
 t('aca 출석 체크 캡처 글자 → 반·이름', () => {
   const ocr = '출석 체크\n2026.11.01 (일)\n[11월]종과개념(정치)(화목20:20)\n출석 결석 지각 조퇴 보강\n0 0 0 0 0\n문자발송 전체출석 저장하기\n학생 출결사항\n' +
-    '★홍유진\n출석 결석 지각 조퇴 보강\n김나윤(검정) 출석 결석 지각 조퇴 보강\n김이원\n김지원 (양천)\n김나윤(검정)\n박지혁';
+    '★예시하나\n출석 결석 지각 조퇴 보강\n예시두리(검정) 출석 결석 지각 조퇴 보강\n예시세나\n예시네모 (양천)\n예시두리(검정)\n예시다온';
   const r = Core.parseAcaOcr(ocr);
   assert.strictEqual(r.cls, '종과개념(정치)(화목20:20)');
-  assert.deepStrictEqual(r.names, ['홍유진', '김나윤(검정)', '김이원', '김지원(양천)', '박지혁']);
+  assert.deepStrictEqual(r.names, ['예시하나', '예시두리(검정)', '예시세나', '예시네모(양천)', '예시다온']);
   assert.strictEqual(Core.matchClass(r.cls, [{ code: 'GN-HM', name: '개념반 화목 20:20', kind: '개념', time: '화목 20:20' }, { code: 'DP-SS', name: '단풀반 토일 13:00', kind: '단풀', time: '토일 13:00' }]), 'GN-HM');
 });
 t('Core.gs·Logic.gs가 개발판 파일과 같은지', () => {
@@ -667,8 +667,8 @@ t('가림 이름: 2자·3자·4자·괄호(지역) 이름', () => {
   assert.strictEqual(R('qnaList', { tok: tokOf('KM482919') }).data.pub[0].who, '배○');
   T['원생'].find(s => s['일련번호'] === 'TR520615')['이름'] = '남궁 민수(서울)';
   assert.strictEqual(R('qnaList', { tok: tokOf('KM482919') }).data.pub[0].who, '남○○수');
-  T['원생'].find(s => s['일련번호'] === 'TR520615')['이름'] = '배대성';
-  assert.strictEqual(R('qnaList', { tok: tokOf('KM482919') }).data.pub[0].who, '배○성');
+  T['원생'].find(s => s['일련번호'] === 'TR520615')['이름'] = '홍길동';
+  assert.strictEqual(R('qnaList', { tok: tokOf('KM482919') }).data.pub[0].who, '홍○동');
 });
 t('qnaAsk: 저장·공개 선택·사진(최대 3장, JPEG만, 3MB)·길이 제한·빈 값 거절', () => {
   const { R, T, tokOf } = qEnv(), tok = tokOf('NP882013'), n0 = T['질문'].length;
@@ -960,6 +960,24 @@ t('명단: 이름과 반을 한 칸만 띄워도 읽음 · 띄어 쓴 이름·�
   assert.deepStrictEqual(p('홍길동, 개념반 화목 20:20').rows, [{ name: '홍길동', classes: ['GN-HM'] }]);
   const bad = p('홍길동 개념반\n김하나\n다나카 유키'); assert.deepStrictEqual(bad.rows, []); assert.strictEqual(bad.unknown.length, 3);
 });
+t('보안 점검(2026-11-30): 같은 날 같은 범위는 첫 기록만 별 · 자동 갱신은 열쇠를 다시 씀 · adminLogin 은 쓰기 잠금 · 없는 요청 이름', () => {
+  const { e, T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  const s0 = R('charGet', { tok }).data.starTotal;
+  const row = (t, f) => ({ '시각': t, '번호': 'KM482919', '이름': '', '반': 'GN-HM', '범위': '보안 점검 세트', '첫시도정답': f, '시도횟수': '1' });
+  T['퀴즈기록'].push(row('2026-10-18 18:00', '5/5'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '첫 도전 통과 +2');
+  T['퀴즈기록'].push(row('2026-10-18 18:05', '5/5')); T['퀴즈기록'].push(row('2026-10-18 18:09', '5/5'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '같은 날 같은 범위를 또 풀어도 그대로');
+  T['퀴즈기록'].push(row('2026-10-19 18:00', '3/5')); T['퀴즈기록'].push(row('2026-10-19 18:10', '5/5'));
+  assert.strictEqual(R('charGet', { tok }).data.starTotal, s0 + 2, '그날 첫 기록이 통과가 아니면 다시 풀어 맞혀도 별 없음');
+  const a = R('login', { code: 'KM482919', dev: 'dp' }).data.tok;
+  assert.strictEqual(R('login', { code: 'KM482919', dev: 'dp', auto: 1, poll: 1, tok: a }).data.tok, a, '자동 갱신은 같은 열쇠');
+  assert.notStrictEqual(R('login', { code: 'KM482919', dev: 'dp', auto: 1, poll: 1, tok: 'no-such' }).data.tok, 'no-such', '모르는 열쇠면 새로 발급');
+  const other = tokOf('TR520615');
+  assert.notStrictEqual(R('login', { code: 'KM482919', dev: 'dp', poll: 1, tok: other }).data.tok, other, '남의 열쇠는 안 받음');
+  assert.ok(Logic.WRITES.includes('adminLogin'));
+  ['constructor', 'toString', '__proto__', 'hasOwnProperty'].forEach(n => { const r = R(n, {}); assert.strictEqual(r.ok, false); assert.ok(/알 수 없는 요청/.test(r.error), n); });
+});
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
 t('희귀: 실전반은 EJU 기출 회차 1등(실전반 합친 등수), 4명 이상 — 3명이면 인정 안 됨', () => {
@@ -976,4 +994,3 @@ t('희귀: 실전반은 EJU 기출 회차 1등(실전반 합친 등수), 4명 �
   T['시험결과'].find(r => r['번호'] === 'NP882013' && r['시험ID'] === 'S1')['맞은개수'] = 35;   // 공동 1등
   assert.ok(pick(R('charGet', { tok }).data.items, 'glasses', 'star').owned, '1등');
 });
-

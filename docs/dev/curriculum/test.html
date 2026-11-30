@@ -34,7 +34,7 @@ body.clash *{font-family:serif}
   <a href="?demo&case=noplan">계획서 없음</a>
   <a href="?demo&case=error">오류</a>
   <a href="?demo&case=slow">느린 응답</a>
-  <a href="?live&code=KM482919">?live (서울 서버)</a>
+  <a href="?live">?live&amp;code=번호 (서울 서버 — 번호는 주소에 직접)</a>
   <a href="?demo&clash">충돌 테스트</a>
   <a href="?demo&unmount">mount→unmount→mount</a>
   <a href="?demo&theme=light">라이트</a> <a href="?demo&theme=dark">다크</a>
@@ -114,7 +114,7 @@ var fake = {
 };
 var cfg = (window.SEISEKI_CONFIG || {}).API_URL || {};
 function mk() {
-  if (LIVE) { HubSession.init({ code: Q.get('code') || 'KM482919', env: 'dev', apiUrl: Q.get('api') || cfg.dev }); return HubSession; }
+  if (LIVE) { HubSession.init({ code: Q.get('code') || '', env: 'dev', apiUrl: cfg.dev }); return HubSession; }
   return fake;
 }
 function go() { HubCurriculum.mount(document.getElementById('root'), { session: mk(), today: Q.get('today') || '2026-11-11', onAuthError: function (m) { console.warn('auth error:', m); }, open: function (w) { location.href = '../course/test.html' + (Q.get('theme') ? '?theme=' + Q.get('theme') : ''); } }); }

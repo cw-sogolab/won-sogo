@@ -46,7 +46,7 @@
   }
   function ensureTok() {
     if (S.tok) return Promise.resolve({ ok: true });
-    return post('login', { code: S.code, dev: deviceId() }).then(function (r) { if (r.ok && r.data && r.data.tok) { S.tok = r.data.tok; S.view = r.data; return { ok: true }; } return r.ok ? { ok: false, error: '로그인 열쇠를 받지 못했어요.' } : r; });
+    return post('login', { code: S.code, dev: deviceId() }).then(function (r) { if (r.ok && r.data && r.data.tok) { S.tok = r.data.tok; S.view = r.data; if (r.data.name) S.name = r.data.name; return { ok: true }; } return r.ok ? { ok: false, error: '로그인 열쇠를 받지 못했어요.' } : r; });
   }
   function call(action, payload, again) {
     return ensureTok().then(function (t) {

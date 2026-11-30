@@ -211,12 +211,14 @@
     if (around.length) h += '<div class="sr-head"><h3>내 주변</h3></div><ol class="sr-list">' + around.map(line).join('') + '</ol>';
     return h + '<p class="sr-note">반 구분 없이 전체 학생을 이번 달 1일부터 모은 별로 줄 세워요. 상점에서 써도 줄지 않아요.</p>';
   }
-  var lastRank = null;
+  var lastRank = null, lastRankAt = 0;
   function openStar() {
-    openSheet(sheet('별 랭킹', starBody(null), 'star'));
+    var fresh = lastRank && lastRank.ok && Date.now() - lastRankAt < 60000;   // 1분 안에 다시 열면 받은 것을 그대로(서버가 전체 학생을 다시 계산하지 않게)
+    openSheet(sheet('별 랭킹', starBody(fresh ? lastRank : null), 'star'));
+    if (fresh) return;
     var g = gen;
     if (!O.session.starRank) { lastRank = { ok: false, error: '아직 준비 중이에요.' }; drawStar(); return; }
-    O.session.starRank().then(function (r) { if (g !== gen || !root) return; lastRank = r; drawStar(); });
+    O.session.starRank().then(function (r) { if (g !== gen || !root) return; lastRank = r; lastRankAt = Date.now(); drawStar(); });
   }
   function drawStar() { var b = root && root.querySelector('.cl-gd.star .gd-body'); if (b) b.innerHTML = starBody(lastRank); }
   function closeGuide() {

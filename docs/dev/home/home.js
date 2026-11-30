@@ -120,7 +120,7 @@
 
   function render() {
     if (!root) return;
-    var view = DATA.view || {}, ch = DATA.ch, name = O.name || view.name || '';
+    var view = DATA.view || {}, ch = DATA.ch, name = view.name || O.name || '';   // 인사는 로그인 응답의 내 이름으로(번호 확인 단계의 이름은 「홍○동」처럼 가려져 있음)
     var show = !ch || ch.show !== false, st = ch && ch.state || null;
     var done = missionDoneToday(O.session && O.session.code, name, O.session && O.session.env);
     var todo = todoItems(view, done), left = todo.filter(function (x) { return !x.done; }).length, has = classToday(view);

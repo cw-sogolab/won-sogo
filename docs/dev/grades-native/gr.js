@@ -883,7 +883,7 @@
     if (Date.now() - lastTouch > IDLE_MS || $('#gr-panel .up')) return;
     var a = document.activeElement; if (a && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     var g = gen; polling = true;
-    call('login', { code: code, auto: 1, poll: 1 }).then(function (r) {
+    call('login', { code: code, auto: 1, poll: 1, tok: tok }).then(function (r) {   // 내 열쇠를 같이 보내면 서버가 새 열쇠를 만들지 않음
       polling = false;
       if (g !== gen || !r || !r.ok || !view || $('#gr-panel .up')) return;
       tok = r.data.tok || tok;

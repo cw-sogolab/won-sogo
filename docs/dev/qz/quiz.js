@@ -833,6 +833,7 @@ function reloadNew(){
   location.replace(location.pathname+"?"+p.toString()+location.hash);
 }
 async function checkV(){
+  if(window.HUB) return;   // 허브 index.html 에는 APP_V 가 없어 5분마다 페이지를 통째로 받고 버리기만 했음 (2026-11-30)
   if(document.hidden || newV) return;
   if(CONFIG.auth!=="serial" && today()>=SERIAL_FROM){   // 시작일 0시가 지나도록 열려 있던 이름 입력 화면 → 새로고침해서 일련번호로
     let tried=null; try{ tried=sessionStorage.getItem(SK+"updTried"); }catch(e){}
@@ -1272,7 +1273,7 @@ function bindResult(){
   $("#to-rank").onclick=()=>{ S=null; openRank("prac", "practice"); };
 }
 function bindTicket(){
-  clearInterval(clockTimer); clockTimer=setInterval(()=>{ const c=$("#clock"); if(c) c.textContent=fmtTime(new Date()); },1000);
+  clearInterval(clockTimer); clockTimer=setInterval(()=>{ const c=$("#clock"); if(!c || document.hidden || !c.offsetParent) return; c.textContent=fmtTime(new Date()); },1000);   // 다른 탭·꺼진 화면에서는 쉬기
   $("#again").onclick=()=>{ S=null; go(home()); };
   $("#to-mine").onclick=()=>{ clearInterval(clockTimer); openMine(home()); };
   $("#to-rank").onclick=()=>{ clearInterval(clockTimer); openRank("cls", home()); };
@@ -1434,7 +1435,7 @@ function bindRank(){
   const rt=$("#rk-retry"); if(rt) rt.onclick=()=>rankLoad(true);
   if(!RK.data && !RK.loading && !RK.err) rankLoad(false);
   else if(RK.data && Date.now()-RK.at>60000 && !RK.loading) rankLoad(true);
-  clearInterval(rankTimer); rankTimer=setInterval(()=>{ if(view!=="rank"){ clearInterval(rankTimer); return; } if(!RK.loading && Date.now()-RK.at>=60000) rankLoad(true); }, 15000);
+  clearInterval(rankTimer); rankTimer=setInterval(()=>{ if(view!=="rank"){ clearInterval(rankTimer); return; } if(document.hidden) return; if(!RK.loading && Date.now()-RK.at>=60000) rankLoad(true); }, 15000);
 }
 let rankTimer=null;
 
@@ -1766,6 +1767,8 @@ function render(){
 }
 document.addEventListener("keydown",e=>{
   if(view!=="quiz"||!S) return;
+  const tg=e.target, app=$("#app");   // 글자를 쓰는 칸이거나 퇴근 미션 화면이 안 보일 때(다른 탭)는 숫자·엔터를 가로채지 않음
+  if((tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName||"")) || (app && !app.getClientRects().length)) return;
   if(!S.answered && /^[1-4]$/.test(e.key)){ const i=+e.key-1; if(i<S.q.choices.length) choose(i); }
   else if(S.answered && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); advance(); }
 });

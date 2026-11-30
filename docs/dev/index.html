@@ -28,19 +28,19 @@
 <!-- 옛 토큰(app.css — 아직 그 이름을 쓰는 모듈용)을 먼저 두고 바로 위에 디자인 토큰 ds.css 를 얹음(같은 이름은 ds 가 이김).
      아래 <style> 첫 규칙이 옛 이름을 ds 토큰에 이어 붙여, 옛 모듈도 data-theme 를 따라가게 함 -->
 <link rel="stylesheet" href="assets/app.css">
-<link rel="stylesheet" href="assets/ds.css?v=20261130v">
+<link rel="stylesheet" href="assets/ds.css?v=20261130w">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261130v">
-<link rel="stylesheet" href="grades-native/gr.css?v=20261130v">
-<link rel="stylesheet" href="home/home.css?v=20261130v">
-<link rel="stylesheet" href="closet/closet.css?v=20261130v">
-<link rel="stylesheet" href="settings/settings.css?v=20261130v">
-<link rel="stylesheet" href="course/course.css?v=20261130v">
-<link rel="stylesheet" href="curriculum/cur.css?v=20261130v">
-<link rel="stylesheet" href="qna/qna.css?v=20261130v">
-<link rel="stylesheet" href="grades-admin/ga.css?v=20261130v">
+<link rel="stylesheet" href="qz/quiz.css?v=20261130w">
+<link rel="stylesheet" href="grades-native/gr.css?v=20261130w">
+<link rel="stylesheet" href="home/home.css?v=20261130w">
+<link rel="stylesheet" href="closet/closet.css?v=20261130w">
+<link rel="stylesheet" href="settings/settings.css?v=20261130w">
+<link rel="stylesheet" href="course/course.css?v=20261130w">
+<link rel="stylesheet" href="curriculum/cur.css?v=20261130w">
+<link rel="stylesheet" href="qna/qna.css?v=20261130w">
+<script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261130w">');   // 강사 화면 CSS 는 강사만 받음</script>
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -171,11 +171,9 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </main>
 <nav class="hub-bar" role="tablist" id="h-bar" aria-label="메뉴"></nav>
 
-<!-- 옛 마스코트(아직 쓰는 모듈용) · 몽글이 · 허브 아이콘 -->
-<script src="assets/mascots.js"></script>
-<script>HubMascots.mount();</script>
-<script src="assets/mongle.js?v=20261130v"></script>
-<script src="home/icons.js?v=20261130v"></script>
+<!-- 몽글이 · 허브 아이콘. 옛 마스코트(assets/mascots.js)는 몽글이가 없을 때의 대체 그림일 뿐이라 뺌 — 스프라이트 요소 1,700개가 매번 body 에 붙었음 (2026-11-30) -->
+<script src="assets/mongle.js?v=20261130w"></script>
+<script src="home/icons.js?v=20261130w"></script>
 <script>
   HubIcons.mount();
   if (window.HubMongle) {
@@ -186,11 +184,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </script>
 <script src="../assets/config.js"></script>
 <script src="assets/core.js"></script>
-<script src="hub-session.js?v=20261130v"></script>
+<script src="hub-session.js?v=20261130w"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261130v';
+  var V = '20261130w';
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL.dev) || '';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';
   var KEY = 'hub-dev.sid';
@@ -238,21 +236,23 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   function mountQuiz() {
     window.HUB = 1; window.HUB_ENV = ENV;
     if (!teacher) { try { localStorage.setItem((ENV === 'dev' ? 'kitaku-dev.' : 'kitaku.') + 'me', JSON.stringify({ id: sid, nm: myName })); } catch (e) {} }
-    return loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').catch(function () {})
-      .then(function () { return loadScript('qz/data.js?v=' + V); }).then(function () { return loadScript('qz/quiz.js?v=' + V); });
+    return (teacher ? loadOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').catch(function () {}) : Promise.resolve())   // QR 은 강사 화면(학생용 링크)에서만 씀
+      .then(function () { return loadOnce('qz/data.js?v=' + V); }).then(function () { return loadScript('qz/quiz.js?v=' + V); });
   }
   function mountCurriculum(el) { return loadScript('curriculum/cur.js?v=' + V).then(function () { HubCurriculum.mount(el, { session: HubSession, open: openSub }); }, function () { soon(el, '수업'); }); }
   function mountQna(el) { return loadScript('qna/qna.js?v=' + V).then(function () { HubQna.mount(el, { session: HubSession }); }, function () { soon(el, '질문'); }); }
-  function relogin() { HubSession.clear(); $('#h-top').hidden = true; PANES.forEach(function (p) { $('#' + p).hidden = true; }); loaded = {}; $('#h-gate').hidden = false; $('#h-pwerr').textContent = '로그인이 풀렸어요. 다시 입력해 주세요.'; $('#h-pw').value = ''; $('#h-pw').focus(); }
+  function relogin() {
+    try { if (window.HubGradesAdmin && HubGradesAdmin.unmount) HubGradesAdmin.unmount(); if (window.HubQnaAdmin && HubQnaAdmin.unmount) HubQnaAdmin.unmount(); } catch (e) { /* 다시 붙일 때 정리됨 */ }
+    HubSession.clear(); $('#h-top').hidden = true; PANES.forEach(function (p) { $('#' + p).hidden = true; }); loaded = {}; $('#h-gate').hidden = false; $('#h-pwerr').textContent = '로그인이 풀렸어요. 다시 입력해 주세요.'; $('#h-pw').value = ''; $('#h-pw').focus(); }
   function mountGradesAdmin(el) {
-    return loadScript('grades-admin/ga.js?v=' + V).then(function () {
+    return loadOnce('grades-admin/ga.js?v=' + V).then(function () {   // loadOnce: 다시 로그인해도 스크립트를 또 실행하지 않음(옛 화면·데이터가 남지 않게)
       HubGradesAdmin.mount(el, { session: HubSession, apiUrl: API, env: ENV, onAuthError: relogin });
     }, function () {   // 새 강사 화면이 아직 없으면 옛 화면을 그대로 끼워 씀
       var f = $('#f-a'); el.hidden = true; f.hidden = false; f.src = 'grades.html?embed=1#teacher';
     });
   }
   function mountQnaAdmin(el) {
-    return loadScript('qna/qna.js?v=' + V).then(function () { HubQnaAdmin.mount(el, { session: HubSession, onPending: function (n) { badge('qna', n); }, onAuthError: relogin }); }, function () { soon(el, '질문 관리'); });
+    return loadOnce('qna/qna.js?v=' + V).then(function () { HubQnaAdmin.mount(el, { session: HubSession, onPending: function (n) { badge('qna', n); }, onAuthError: relogin }); }, function () { soon(el, '질문 관리'); });
   }
   function badge(id, n) { document.querySelectorAll('.hub-tab[data-id="' + id + '"] .bd').forEach(function (b) { b.remove(); }); if (n > 0) document.querySelectorAll('.hub-tab[data-id="' + id + '"]').forEach(function (t) { var b = document.createElement('span'); b.className = 'bd'; b.textContent = n > 99 ? '99+' : n; t.appendChild(b); }); }
 
@@ -379,7 +379,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     var hm = /[#&]sid=([A-Za-z0-9 -]{6,12})/.exec(location.hash), saved = store(KEY);
     if (hm) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} login(hm[1], false); }
     else if (saved) { $('#h-rem').checked = true; login(saved, true, true); }
-    else $('#h-sid').focus();
+    else { wipeInner(); $('#h-sid').focus(); }   // 기억하지 않은 기기에는 지난 사람의 번호를 남기지 않음
   }
 })();
 </script>

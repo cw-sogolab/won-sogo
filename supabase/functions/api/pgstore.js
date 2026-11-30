@@ -6,6 +6,7 @@
 // q(text, params) → Promise<rows[]>  /  tx(fn) → fn(q) 를 한 트랜잭션으로
 const S = v => (v === null || v === undefined ? '' : String(v));
 const Q = s => '"' + String(s).replace(/"/g, '""') + '"';
+const LAZY = new Set(['숙제사진', '평가', '질문']);   // 로그인 같은 흔한 요청이 읽지 않는 큰 표 — 필요할 때만 읽음
 
 export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid = () => crypto.randomUUID(), rand32 = () => crypto.getRandomValues(new Uint32Array(1))[0] }) {
   const base = {};          // 표 이름 → [{id, ...열}]   (읽어 온 그대로, 요청 동안 안 바뀜)
@@ -30,7 +31,7 @@ export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid
   }
   // 왕복 줄이기: 첫 왕복에 모든 표(접속기록 제외)와 설정을 한 번에 읽음 → 대부분 요청이 두 번째 판에서 끝남
   async function preload(qr) {
-    const names = Object.keys(Logic.TABLES);
+    const names = Object.keys(Logic.TABLES).filter(t => !LAZY.has(t));   // 큰 표는 쓸 때만 읽음(아래 T 의 missing 길)
     const sqlText = names.map(t => "select '" + t.replace(/'/g, "''") + "' as t, coalesce(json_agg(row_to_json(x) order by x.id), '[]'::json) as d from public." + Q(t) + " x")
       .concat("select 'kv_props' as t, coalesce(json_object_agg(k, v), '{}'::json) as d from public.kv_props").join(' union all ');
     for (const r of await qr(sqlText)) {
@@ -41,6 +42,15 @@ export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid
   }
   async function go(qr, inTx, action, payload, fn) {
     await preload(qr);
+    // 요청에서 미리 알 수 있는 캐시 열쇠(잠금·열쇠·득점등화)를 한 번에 읽음 → 「한 판 돌려 보고 다시 읽기」가 대부분 없어짐
+    {
+      const p = payload || {}, dev = S(p.dev).slice(0, 40) || 'anon';
+      const want = ['gfail', 'agfail', 'lock:s:' + dev, 'fail:s:' + dev, 'lock:a:' + dev, 'fail:a:' + dev];
+      if (p.tok) want.push('stu:' + S(p.tok));
+      if (p.token) want.push('adm:' + S(p.token));
+      const rows = await qr("select k, v from public.kv_cache where exp>now() and (k = any($1::text[]) or k like 'eq1:%')", [want]);
+      want.forEach(k => kv.set(k, null)); rows.forEach(r => kv.set(r.k, r.v));
+    }
     for (let attempt = 0; attempt < 60; attempt++) {
       stats.passes++;
       const work = {}, cacheW = new Map(), accessNew = [], uploads = [], removes = [], missing = new Map();
@@ -126,7 +136,8 @@ export function makeRunner({ Logic, q, tx, storage, now = () => new Date(), uuid
     const b = base[t] || [], bm = new Map(b.map(r => [r.id, r]));
     const ins = w.rows.filter(r => r.id === null);
     const keep = w.rows.filter(r => r.id !== null);
-    const del = b.filter(r => !keep.some(k => k.id === r.id)).map(r => r.id);
+    const keepIds = new Set(keep.map(r => r.id));   // 줄 수의 제곱으로 비교하지 않게 (숙제사진처럼 큰 표에서 몇 초씩 걸렸음)
+    const del = b.filter(r => !keepIds.has(r.id)).map(r => r.id);
     const upd = keep.filter(r => cols(t).some(h => S(r[h]) !== S(bm.get(r.id)[h])));
     return { ins, del, upd, any: ins.length || del.length || upd.length };
   }
