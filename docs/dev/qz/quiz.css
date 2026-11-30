@@ -109,7 +109,7 @@
 .qz .prog>i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--pt);box-shadow:inset 0 3px 3px rgba(255,255,255,.5),inset 0 -3px 4px rgba(20,10,120,.32);transition:width .45s cubic-bezier(.2,.8,.2,1);min-width:14px}
 .qz .prog .rider{position:absolute;bottom:4px;width:30px;margin-left:-15px;transition:left .45s cubic-bezier(.2,.8,.2,1);z-index:1}
 .qz .prog .rider .mg{width:30px}
-.qz .ichouse{width:28px;height:28px;flex:none;display:block}
+.qz .ichouse{width:28px;height:28px;flex:none;display:block;transform-origin:50% 90%}
 .qz .ichouse .roof{fill:var(--peach)} .qz .ichouse .wall{fill:var(--butter)} .qz .ichouse .door{fill:var(--sky)} .qz .ichouse .base{fill:var(--ped-s)}
 .qz .q{display:flex;flex-direction:column;gap:14px}
 .qz .qcard{padding:20px}
@@ -216,7 +216,7 @@
 .qz .clim .grid{stroke:var(--line);stroke-width:.6}
 .qz .clim .zero{stroke:var(--sub);stroke-width:.8;stroke-dasharray:3 3}
 .qz .clim text{font-family:var(--f);font-size:9px;fill:var(--sub)}
-.qz .clim .bar{fill:var(--bar)}
+.qz .clim .pbar{fill:var(--bar)}   /* .bar 는 옛 app.css 전역 규칙(height:6px)이 SVG 막대 높이를 덮어써서 이름을 바꿈 */
 .qz .clim .tline{fill:none;stroke:var(--map-hl);stroke-width:2.2;stroke-linejoin:round}
 .qz .clim .tdot{fill:var(--map-hl)}
 .qz .clim .hline{fill:none;stroke:var(--pt);stroke-width:1.8;stroke-linejoin:round}
@@ -559,10 +559,48 @@
 /* 기후 그래프 배경 투명 — 시안 A (2026-11-30): 옅은 눈금, 막대 하늘색, 기온선 빨강, 하이더그래프는 보라 선 + 빨간 점 */
 .qz .mapbox:has(> .clim){background:transparent;padding:0;border-radius:0}
 .qz .clim .grid{stroke:var(--line);stroke-width:.7}
-.qz .clim .bar{fill:var(--sky)}
+.qz .clim .pbar{fill:var(--sky)}
 .qz .clim .hdot{fill:var(--warn)}
 /* 눈금 숫자를 작은 화면에서도 읽히게 (2026-11-30 QA 32): 글자 9 → 11.5, 좁은 화면 그래프 높이 27vh → 32vh */
 .qz .clim text{font-size:11.5px;font-weight:600}
 .qz .clim .mlab{font-size:12px;font-weight:800}
 @media (max-width:430px){.qz .clim{max-height:32vh}}
+
+/* 집에 가까워질수록 · 첫 시도 세리머니 · 정답률 (2026-11-30 선생님) */
+.qz .qprog .c{display:inline-flex;align-items:center;gap:8px}
+.qz .qprog .acc{font:800 12px var(--f);padding:3px 8px;border-radius:9px;background:var(--soft);color:var(--sub)}
+.qz .qprog .acc b{font:800 13px var(--fn)}
+.qz .qprog .acc.hi{background:var(--ok-bg);color:var(--ok)} .qz .qprog .acc.mid{background:var(--pt-l);color:var(--pt)} .qz .qprog .acc.lo{background:var(--no-b);color:var(--no-t)}
+.qz .qprog .almost{color:var(--warn)}
+.qz .qprog .home{position:relative;flex:none;display:block;width:28px;height:28px}
+.qz .qprog .home .sp{position:absolute;width:8px;height:8px;opacity:0;pointer-events:none;background:radial-gradient(circle,#FFE27A 0 30%,transparent 32%),linear-gradient(#FFD24D,#FFD24D) center/2px 100% no-repeat,linear-gradient(#FFD24D,#FFD24D) center/100% 2px no-repeat}
+.qz .qprog .home .s1{left:-6px;top:-6px} .qz .qprog .home .s2{right:-7px;top:-2px} .qz .qprog .home .s3{right:-2px;bottom:-5px}
+@media (prefers-reduced-motion:no-preference){
+  .qz .prog .rider.hop .mg{animation:qz-hop .55s cubic-bezier(.3,1.5,.5,1)}
+  .qz .qprog.near .rider{animation:qz-run .42s ease-in-out infinite}
+  .qz .qprog.near .prog>i{background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%) 0 0/220% 100% no-repeat,var(--pt);animation:qz-shim 1.3s linear infinite}
+  .qz .qprog.near .ichouse{animation:qz-homebob 1.1s ease-in-out infinite;filter:drop-shadow(0 0 6px rgba(255,196,64,.85))}
+  .qz .qprog.last .ichouse{animation-duration:.6s;filter:drop-shadow(0 0 10px rgba(255,196,64,1))}
+  .qz .qprog.near .home .sp{animation:qz-spark 1.4s ease-in-out infinite}
+  .qz .qprog .home .s2{animation-delay:.45s!important} .qz .qprog .home .s3{animation-delay:.9s!important}
+  .qz .qprog.last .num{display:inline-block;animation:qz-numpop .9s ease-in-out infinite}
+  .qz .fb .ch.cel-spin{animation:qz-cel-spin 1.1s cubic-bezier(.3,.7,.3,1) .15s both}
+  .qz .fb .ch.cel-head{animation:qz-cel-head 1.9s ease-in-out .15s both}
+  .qz .fb .ch.cel-flip{animation:qz-cel-flip 1s cubic-bezier(.3,.7,.4,1) .15s both}
+  .qz .fb .ch.cel-dance{animation:qz-cel-dance 1.3s ease-in-out .15s both}
+  .qz .fb .ch.cel-boing{animation:qz-cel-boing 1.2s ease-out .15s both}
+}
+.qz .fb .ch{transform-origin:50% 60%}
+.qz .fb .ch.cel-head{perspective:200px}
+@keyframes qz-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-11px) rotate(-8deg)}70%{transform:translateY(0) scale(1.08,.9)}}
+@keyframes qz-run{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes qz-shim{0%{background-position:120% 0,0 0}100%{background-position:-120% 0,0 0}}
+@keyframes qz-homebob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.12)}}
+@keyframes qz-spark{0%,100%{opacity:0;transform:scale(.3) rotate(0)}40%{opacity:1;transform:scale(1.1) rotate(45deg)}70%{opacity:0;transform:scale(.6) rotate(90deg)}}
+@keyframes qz-numpop{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+@keyframes qz-cel-spin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(380deg) scale(1.2)}100%{transform:rotate(720deg) scale(1)}}
+@keyframes qz-cel-head{0%{transform:translateY(0) rotate(0) rotateY(0)}14%{transform:translateY(-16px) rotate(180deg) rotateY(0)}24%{transform:translateY(-6px) rotate(180deg) rotateY(0)}76%{transform:translateY(-6px) rotate(180deg) rotateY(1080deg)}90%{transform:translateY(-16px) rotate(360deg) rotateY(1080deg)}100%{transform:translateY(0) rotate(360deg) rotateY(1080deg)}}
+@keyframes qz-cel-flip{0%{transform:translateY(0) rotate(0) scale(1,1)}12%{transform:translateY(2px) rotate(0) scale(1.15,.85)}50%{transform:translateY(-28px) rotate(-200deg) scale(1,1)}78%{transform:translateY(0) rotate(-360deg) scale(1,1)}88%{transform:translateY(0) rotate(-360deg) scale(1.15,.85)}100%{transform:translateY(0) rotate(-360deg) scale(1,1)}}
+@keyframes qz-cel-dance{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-5px) rotate(-16deg)}30%{transform:translateX(5px) rotate(16deg)}45%{transform:translateX(-5px) rotate(-16deg) translateY(-6px)}60%{transform:translateX(5px) rotate(16deg)}75%{transform:translateX(-3px) rotate(-10deg) translateY(-4px)}90%{transform:translateX(2px) rotate(6deg)}}
+@keyframes qz-cel-boing{0%{transform:translateY(0) scale(1,1)}15%{transform:translateY(0) scale(1.25,.75)}35%{transform:translateY(-22px) scale(.85,1.2)}55%{transform:translateY(0) scale(1.2,.8)}70%{transform:translateY(-9px) scale(.95,1.08)}85%{transform:translateY(0) scale(1.08,.94)}100%{transform:translateY(0) scale(1,1)}}
 

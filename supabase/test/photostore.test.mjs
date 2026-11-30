@@ -9,8 +9,8 @@ const fetchImpl = async (url, o) => {
   let r;
   if (b.key !== KEY) r = { ok: false, error: 'key' };
   else if (b.action === 'upload') { drive.set(b.path, { mime: b.mime, b64: b.b64 }); r = { ok: true }; }
-  else if (b.action === 'get') r = drive.has(b.path) ? Object.assign({ ok: true }, drive.get(b.path)) : { ok: true, missing: true };
-  else if (b.action === 'remove') { drive.delete(b.path); r = { ok: true }; }
+  else if (b.action === 'get') { const k = b.id !== undefined ? 'id:' + b.id : b.path; r = drive.has(k) ? Object.assign({ ok: true }, drive.get(k)) : { ok: true, missing: true }; }
+  else if (b.action === 'remove') { drive.delete(b.id !== undefined ? 'id:' + b.id : b.path); r = { ok: true }; }
   return { text: async () => JSON.stringify(r) };
 };
 const fallback = { upload: async (p, m, b) => { supa.set(p, { mime: m, b64: b }); }, download: async p => supa.get(p) || null, remove: async p => { supa.delete(p); } };
@@ -37,4 +37,9 @@ props = [{ k: 'PHOTO_URL', v: URL_ }, { k: 'PHOTO_KEY', v: KEY }]; t += 61000; d
 await assert.rejects(() => st.upload('QNA/q3.jpg', 'image/jpeg', 'C'), /응답하지 않아요/); ok('드라이브가 안 되면 오류');
 props = [{ k: 'PHOTO_URL', v: 'http://evil.example/x' }, { k: 'PHOTO_KEY', v: KEY }]; t += 61000; down = false; calls = [];
 await st.upload('QNA/q4.jpg', 'image/jpeg', 'D'); assert.ok(!calls.length && supa.has('QNA/q4.jpg')); ok('구글 주소가 아니면 쓰지 않음');
+// 옛 성적노트 사진: 파일ID(빗금 없음)는 path 가 아니라 id 로 보냄 (2026-11-30)
+props = [{ k: 'PHOTO_URL', v: URL_ }, { k: 'PHOTO_KEY', v: KEY }]; t += 61000; down = false;
+drive.set('id:1AbCdEfGhIjKlMnOpQrStUvWxYz012345', { mime: 'image/jpeg', b64: 'OLD' });
+assert.deepStrictEqual(await st.download('1AbCdEfGhIjKlMnOpQrStUvWxYz012345'), { mime: 'image/jpeg', b64: 'OLD' }); ok('옛 사진은 드라이브 파일 ID 로 읽음');
+await st.remove('1AbCdEfGhIjKlMnOpQrStUvWxYz012345'); assert.ok(!drive.has('id:1AbCdEfGhIjKlMnOpQrStUvWxYz012345')); ok('옛 사진 지우기도 ID 로');
 console.log(n + ' passed');

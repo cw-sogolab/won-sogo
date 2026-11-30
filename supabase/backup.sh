@@ -5,7 +5,7 @@ REF="${1:?프로젝트 ref 를 적어 주세요}"
 OUT="${2:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/일공/_보관/_백업/supabase/$(date +%Y%m%d)}"
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p "$OUT" || exit 1
-for T in 반 원생 수강 시험 시험결과 숙제 숙제제출 숙제사진 평가 시험지 달력 계획서 계획서머리 접속기록 퀴즈기록; do
+for T in 반 원생 수강 시험 시험결과 숙제 숙제제출 숙제사진 평가 시험지 달력 계획서 계획서머리 접속기록 퀴즈기록 질문 캐릭터 별구매; do
   npx --yes supabase db query --remote="$REF" --read-only -o json "select * from public.\"$T\" order by id" 2>/dev/null \
     | python3 -c 'import sys,json; t=sys.stdin.read(); json.dump(json.loads(t[t.index("{"):])["rows"], open(sys.argv[1],"w"), ensure_ascii=False)' "$OUT/$T.json" \
     && echo "$T ok" || echo "$T 실패"

@@ -236,7 +236,7 @@ function climSVG(st, mode){
     let bars="", pts=[];
     for(let m=0;m<12;m++){
       const x=L+mw*m+mw/2;
-      if(st.p){ const v=Math.min(st.p[m],P_MAX); bars += `<rect class="bar" x="${(x-mw*0.32).toFixed(1)}" y="${py(v).toFixed(1)}" width="${(mw*0.64).toFixed(1)}" height="${(B-py(v)).toFixed(1)}"/>`; }
+      if(st.p){ const v=Math.min(st.p[m],P_MAX); bars += `<rect class="pbar" x="${(x-mw*0.32).toFixed(1)}" y="${py(v).toFixed(1)}" width="${(mw*0.64).toFixed(1)}" height="${(B-py(v)).toFixed(1)}"/>`; }
       pts.push([x, ty(st.t[m])]);
       g += `<text x="${x}" y="${B+14}" text-anchor="middle">${m+1}</text>`;
     }
@@ -1080,11 +1080,20 @@ function loadQ(){
 function railHTML(){
   const left=S.n-S.cleared.size, p=S.cleared.size/S.n*100;
   const lap = !S.practice? (S.round>1? S.round+"번째 도전 · ":"")+(S.pos+1)+" / "+S.queue.length : S.round>1? S.round+"번째 바퀴 · 틀린 것만" : (S.pos+1)+" / "+S.queue.length;
-  return `<div class="qprog">
-    <div class="rowx"><strong>집까지 <span class="num">${left}</span>문제</strong><span class="c">${lap}</span></div>
-    <div class="track"><div class="prog" role="progressbar" aria-label="맞힌 문제" aria-valuemin="0" aria-valuemax="${S.n}" aria-valuenow="${S.cleared.size}"><i style="width:${p}%"></i><span class="rider" style="left:clamp(15px, ${p}%, calc(100% - 15px))">${myMg(30,"base","m-rocket")}</span></div>${HOUSE_SVG}</div>
+  // 첫 시도 정답률 (2026-11-30 선생님): 1바퀴째는 지금까지 처음 푼 문제 중, 그 뒤로는 전체 문제 중
+  const tried=S.firstOk.size+S.firstWrong.length, acc = S.round>1? Math.round(S.firstOk.size/S.n*100) : tried? Math.round(S.firstOk.size/tried*100) : null;
+  // 집에 가까워질수록 (2026-11-30 선생님): 남은 문제가 2할(최소 2) 이하면 near, 1문제면 last — 집이 반짝이고 몽글이가 들썩임
+  const near = left>0 && left<=Math.max(2, Math.ceil(S.n*0.2)), last = left===1;
+  const from = S.railP==null? p : Math.min(S.railP, p); S.railP = p;   // 지난 위치에서 출발해 새 위치로 미끄러지게(bindQuiz 에서 옮김)
+  const at = v => `clamp(15px, ${v}%, calc(100% - 15px))`;
+  return `<div class="qprog${near?" near":""}${last?" last":""}">
+    <div class="rowx"><strong>${last?`<span class="almost">집 앞이에요!</span> `:""}집까지 <span class="num">${left}</span>문제</strong><span class="c">${acc!==null?`<span class="acc ${acc>=80?"hi":acc>=50?"mid":"lo"}">정답률 <b>${acc}</b>%</span>`:""}${lap}</span></div>
+    <div class="track"><div class="prog" role="progressbar" aria-label="맞힌 문제" aria-valuemin="0" aria-valuemax="${S.n}" aria-valuenow="${S.cleared.size}" data-p="${p}" data-from="${from}"><i style="width:${from}%"></i><span class="rider" style="left:${at(from)}">${myMg(30,"base","m-rocket")}</span></div><span class="home">${HOUSE_SVG}${near?`<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i>`:""}</span></div>
   </div>`;
 }
+// 첫 시도에 맞혔을 때 몽글이 세리머니 5가지 — 빙글빙글 · 헤드스핀 · 백덤블링 · 춤 · 통통 (2026-11-30 선생님). 같은 것이 두 번 연달아 나오지 않게
+const CELEB = ["spin","head","flip","dance","boing"];
+function pickCeleb(){ const pool=CELEB.filter(x=>x!==S.cel); return pool[Math.floor(Math.random()*pool.length)]; }
 function renderQuiz(){
   const q=S.q, qs=q.src||S.set, [sn,sc]=SUBJ[qs.subj];
   const keys="1234";
@@ -1105,7 +1114,7 @@ function renderQuiz(){
     const ok=S.lastOk, firstTry = S.round===1 && S.firstOk.has(S.queue[S.pos]);
     fb = `<section class="fbsheet"><div class="fb ${ok?"ok":"ng"}">${ok? okSVG() : ""}
         <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div>${q.explain}</div>${S.locked?`<span class="lock" id="lock">두 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">${LOCK_SEC}</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
-        ${ok? `<div class="ch">${myMg(42,"happy","m-check-happy")}</div>` : ""}</div>
+        ${ok? `<div class="ch${firstTry&&S.cel?" cel-"+S.cel:""}">${myMg(42,"happy","m-check-happy")}</div>` : ""}</div>
       <button class="btn" id="next" ${S.locked?"disabled":""}>${ok?"다음":"확인했어요"}</button></section>`;
   }
   return `<div class="wrap">
@@ -1123,6 +1132,9 @@ function renderQuiz(){
 function bindQuiz(){
   document.querySelectorAll(".choice[data-i]").forEach(b=>b.onclick=()=>choose(+b.dataset.i));
   const nx=$("#next"); if(nx) nx.onclick=advance;
+  const pr=$(".qprog .prog");   // 막대·몽글이를 지난 자리에서 새 자리로 (다시 그려도 미끄러지게) + 한 칸 갈 때 폴짝
+  if(pr && pr.dataset.p!==pr.dataset.from){ const to=pr.dataset.p, fill=pr.querySelector("i"), rd=pr.querySelector(".rider");
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(fill) fill.style.width=to+"%"; if(rd){ rd.style.left=`clamp(15px, ${to}%, calc(100% - 15px))`; rd.classList.add("hop"); } })); }
   if(S.just){ S.just=false; const fs=$(".fbsheet"); if(fs && fs.scrollIntoView){ const rm=window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; try{ fs.scrollIntoView({block:"nearest", behavior:rm?"auto":"smooth"}); }catch(e){} } }
   if(S.locked){ let n=LOCK_SEC; clearInterval(lockTimer); lockTimer=setInterval(()=>{ n--; const el=$("#lockn"); if(el) el.textContent=n; if(n<=0){ clearInterval(lockTimer); S.locked=false; const b=$("#next"); if(b) b.disabled=false; const l=$("#lock"); if(l) l.textContent="이제 넘어갈 수 있어요."; } },1000); }
 }
@@ -1135,7 +1147,7 @@ function choose(i){
   const ok = q.order ? S.sel.every((v,k)=>v===q.correctOrder[k]) : i===q.answer;
   const idx=S.queue[S.pos];
   S.answered=true; S.lastOk=ok; S.just=true;
-  if(ok){ S.cleared.add(idx); S.streak[idx]=0; S.missRun=0; if(S.round===1) S.firstOk.add(idx); S.locked=false; }
+  if(ok){ S.cleared.add(idx); S.streak[idx]=0; S.missRun=0; if(S.round===1){ S.firstOk.add(idx); S.cel=pickCeleb(); } S.locked=false; }
   else { S.streak[idx]=(S.streak[idx]||0)+1; S.missRun=(S.missRun||0)+1; S.next.push(idx); if(S.round===1) S.firstWrong.push(idx); S.locked = S.missRun>=2; }   // 문제가 달라도 두 번 연속 틀리면 잠금 (2026-11-30 QA 36)
   render();
 }

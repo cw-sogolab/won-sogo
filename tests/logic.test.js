@@ -808,7 +808,7 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   assert.deepStrictEqual(pick(d.items, 'charm', 'chain').progress, { now: 15, goal: 30 }, '출석한 날 수');
   assert.deepStrictEqual(pick(d.items, 'hat', 'hood').progress, { now: 2, goal: 10 }, '숙제 기한 내 2번(H1·H2)');
   assert.deepStrictEqual(pick(d.items, 'glasses', 'star').progress, { now: 0, goal: 1 }, '희귀는 성적 달성 횟수');
-  assert.strictEqual(pick(d.items, 'glasses', 'star').cond, '성적 달성 1번');
+  assert.strictEqual(pick(d.items, 'glasses', 'star').cond, '월말테스트 반 3등 안 1번', '개념·단풀만 듣는 학생은 월말 조건으로 풀어 씀');
   assert.strictEqual(d.star, 6 * 10 + 6 * 2, '별 = 얻은 아이템 6 × 10 + 첫 시도 20문제 6번 × 2');
   const b = R('charGet', { tok: tokOf('BD774119') }).data;   // 퇴근 미션 3번(만점 2번) + 늦게 낸 숙제 2개
   assert.deepStrictEqual(pick(b.items, 'hat', 'beanie').progress, { now: 3, goal: 10 }); assert.deepStrictEqual(pick(b.items, 'hat', 'hood').progress, { now: 0, goal: 10 }, '늦게 낸 숙제는 안 셈');

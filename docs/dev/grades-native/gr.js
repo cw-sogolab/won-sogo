@@ -810,10 +810,11 @@
     view.classes.forEach(function (c) { c.hw.forEach(function (x) { if (x.id === hwId) w = x; }); });
     all('#gr-panel .upbox').forEach(function (b) { b.innerHTML = ''; });
     var box = $('#gr-panel [data-box="' + hwId + '"]');
+    var needCnt = !w.done || w.count === null;   // 맞은 개수는 처음 낼 때, 그리고 아직 개수가 없는 숙제(선생님 대리 입력 등)에 사진을 더할 때 필수 (2026-11-30)
     box.innerHTML = '<div class="up"><p class="uphint">문제집을 <b>한 쪽씩 바로 찍어</b> 올려요. 문항 번호가 보이게 찍어 주세요. 앨범에 있던 사진은 올릴 수 없어요.</p>' +
-      '<label class="btn sub block cam" for="gr-ph">📷 사진 찍기' + (w.done ? '' : ' <span class="req">필수</span>') + '</label><input id="gr-ph" class="vh" type="file" accept="image/*" capture="environment">' +
+      '<label class="btn sub block cam" for="gr-ph">📷 사진 찍기' + (w.done && w.photos ? '' : ' <span class="req">필수</span>') + '</label><input id="gr-ph" class="vh" type="file" accept="image/*" capture="environment">' +
       '<div id="gr-th" class="thumbs"></div><p id="gr-phMsg" class="msg" role="status"></p>' +
-      '<label for="gr-cnt">채점해 본 맞은 개수' + (w.total ? ' (' + w.total + '문 중)' : '') + (w.done ? ' <span class="opt">(비우면 그대로)</span>' : ' <span class="req">필수</span>') + '</label><input id="gr-cnt" type="number" inputmode="numeric" min="0"' + (w.total ? ' max="' + w.total + '"' : '') + '>' +
+      '<label for="gr-cnt">채점해 본 맞은 개수' + (w.total ? ' (' + w.total + '문 중)' : '') + (needCnt ? ' <span class="req">필수</span>' : ' <span class="opt">(비우면 그대로)</span>') + '</label><input id="gr-cnt" type="number" inputmode="numeric" min="0"' + (w.total ? ' max="' + w.total + '"' : '') + '>' +
       '<button id="gr-send" class="btn block" type="button">제출하기</button><div class="bar" hidden><i></i></div><p id="gr-upMsg" class="msg" role="status"></p></div>';
     var files = [];
     function drawThumbs() {
@@ -836,13 +837,13 @@
     };
     $('#gr-send').onclick = function () {
       var msg = $('#gr-upMsg'), btn = $('#gr-send'), bar = box.querySelector('.bar'), fill = bar.querySelector('i');
-      var noPh = !files.length, noCnt = $('#gr-cnt').value === '' && !w.done;   // 사진과 맞은 개수 둘 다 있어야 제출
+      var noPh = !files.length, noCnt = $('#gr-cnt').value.trim() === '' && needCnt;   // 사진과 맞은 개수 둘 다 있어야 제출 — 어느 하나라도 없으면 사진을 올리지 않고 멈춤
       if (noPh || noCnt) { msg.className = 'msg err'; msg.textContent = noPh && noCnt ? '사진과 맞은 개수를 모두 넣어 주세요.' : noPh ? '사진을 찍어 주세요.' : '맞은 개수를 적어 주세요.'; return; }
       setBusy(btn, true, '올리는 중…'); bar.hidden = false; msg.className = 'msg'; msg.textContent = '';
       var start = (w.photos || 0) + 1, i = 0, sent = 0, hashes = [], skipped = 0;
       function next() {
         if (i >= files.length) {
-          if (!sent && !w.done) { setBusy(btn, false, '제출하기'); msg.className = 'msg err'; msg.textContent = '이미 올린 사진이에요. 다른 쪽을 찍어 주세요.'; return; }
+          if (!sent && !skipped && !w.done) { setBusy(btn, false, '제출하기'); msg.className = 'msg err'; msg.textContent = '이미 올린 사진이에요. 다른 쪽을 찍어 주세요.'; return; }
           return stuCall('hwFinish', { hw: hwId, count: $('#gr-cnt').value }).then(function (r) {
             setBusy(btn, false, '제출하기');
             if (!r.ok) { msg.className = 'msg err'; msg.textContent = r.error; return; }

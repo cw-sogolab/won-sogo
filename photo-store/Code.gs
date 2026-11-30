@@ -10,9 +10,13 @@
  * 코드를 고치면: 배포 → 배포 관리 → ✏️ → 버전 「새 버전」 → 배포 (주소는 그대로)
  *
  * 저장 위치: 내 드라이브 「일공_사진」/<학생번호 또는 QNA>/<파일 이름>.jpg  — 누구와도 공유하지 않음.
+ * 옛 성적노트 사진(2026-11-30): 「성적노트_숙제사진」 폴더(들)에 있던 파일은 드라이브 파일 ID 로 읽고 지움(get·remove 에 path 대신 id).
+ *   setup 이 그 폴더 ID 를 스크립트 속성 OLD_FOLDERS 에 적어 둠 — 그 폴더 안(아래 폴더 포함)의 파일만 읽을 수 있음.
  */
 var ROOT_NAME = '일공_사진';
 var PATH_RE = /^[A-Za-z0-9._-]{1,80}\/[A-Za-z0-9._-]{1,160}$/;
+var ID_RE = /^[A-Za-z0-9_-]{20,100}$/;
+var OLD_NAME = '성적노트_숙제사진';
 
 function doPost(e) {
   var b = {};
@@ -21,6 +25,17 @@ function doPost(e) {
   if (!key || String(b.key || '') !== key) return out_({ ok: false, error: 'key' });
   try {
     if (b.action === 'ping') return out_({ ok: true });
+    if (b.id !== undefined && b.id !== null && b.id !== '') {   // 옛 성적노트 사진 (드라이브 파일 ID)
+      var id = String(b.id); if (!ID_RE.test(id)) return out_({ ok: false, error: 'id' });
+      var of = oldFile_(id);
+      if (b.action === 'get') {
+        if (!of) return out_({ ok: true, missing: true });
+        var ob = of.getBlob();
+        return out_({ ok: true, mime: ob.getContentType() || 'image/jpeg', b64: Utilities.base64Encode(ob.getBytes()) });
+      }
+      if (b.action === 'remove') { if (of) of.setTrashed(true); return out_({ ok: true }); }
+      return out_({ ok: false, error: 'action' });
+    }
     var path = String(b.path || '');
     if (!PATH_RE.test(path)) return out_({ ok: false, error: 'path' });
     var parts = path.split('/'), folderName = parts[0], name = parts[1];
@@ -70,11 +85,30 @@ function find_(folderName, name) {
   return null;
 }
 
+/** 옛 사진: ID 로 찾되 OLD_FOLDERS 안(아래 폴더 4단계까지)에 있는 파일만. 없거나 지워졌으면 null */
+function oldFile_(id) {
+  var allow = String(PropertiesService.getScriptProperties().getProperty('OLD_FOLDERS') || '').split(',').filter(String);
+  if (!allow.length) return null;
+  var f; try { f = DriveApp.getFileById(id); } catch (e) { return null; }
+  if (f.isTrashed()) return null;
+  var level = [f.getParents()];
+  for (var d = 0; d < 5 && level.length; d++) {
+    var next = [];
+    for (var i = 0; i < level.length; i++) { while (level[i].hasNext()) { var p = level[i].next(); if (allow.indexOf(p.getId()) >= 0) return f; next.push(p.getParents()); } }
+    level = next;
+  }
+  return null;
+}
+
 /** 한 번만 실행: 폴더와 비밀 키를 만들고, Supabase 에 넣을 SQL 을 실행 로그에 보여 줌 (키는 다시 실행해도 안 바뀜) */
 function setup() {
   var props = PropertiesService.getScriptProperties(), key = props.getProperty('PHOTO_KEY');
   if (!key) { key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); props.setProperty('PHOTO_KEY', key); }
   var folder = root_();
+  var olds = [], it = DriveApp.getFoldersByName(OLD_NAME);   // 옛 성적노트 사진 폴더(들) — 그 안의 파일만 ID 로 읽게
+  while (it.hasNext()) { var of = it.next(); if (!of.isTrashed()) olds.push(of.getId()); }
+  props.setProperty('OLD_FOLDERS', olds.join(','));
+  Logger.log('옛 사진 폴더 ' + olds.length + '개 연결');
   Logger.log('폴더: ' + folder.getName() + '\n\n아래 SQL 의 여기에_웹앱_URL 만 바꿔 Supabase SQL Editor 에서 실행하세요. (키는 남에게 보내지 마세요)\n\n' +
     "insert into public.kv_props(k, v) values ('PHOTO_URL', '여기에_웹앱_URL'), ('PHOTO_KEY', '" + key + "')\non conflict (k) do update set v = excluded.v;");
 }

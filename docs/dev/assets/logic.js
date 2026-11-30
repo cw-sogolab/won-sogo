@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'e5ae3e005a';
+  var VERSION = '40ba826554';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1419,6 +1419,13 @@ var Logic = (function () {
   }
   function charUnlockAll(env) { return !env.prod && S(env.props.get('CHAR_UNLOCK_ALL')).trim().toUpperCase() === 'Y'; }   // 개발판 서버에서만(본판 서버는 env.prod — 같은 설정 표를 써도 안 열림)
   /** [{id,kind,grade,name,owned,cond,progress}] + 규칙으로 얻은 개수(기본 제외) */
+  /** 희귀 조건 문구: 「성적 달성 N번」이 무슨 뜻인지 알 수 있게 내 반 종류에 맞춰 풀어 씀 (2026-11-30 선생님) */
+  function rareLabel(env, stu, n) {
+    var kinds = {}; classes(env).forEach(function (c) { if (stu.classes.indexOf(c.code) >= 0) kinds[c.kind] = 1; });
+    var a = kinds['개념'] || kinds['단풀'], b = kinds['실전'];
+    var what = a && b ? '월말 반 3등 안·EJU 기출 1등' : b ? 'EJU 기출 회차 1등' : '월말테스트 반 3등 안';
+    return what + ' ' + n + '번';
+  }
   function charItemsFor(env, stu, st) {
     var all = charUnlockAll(env), earned = 0, bought = charBought(env, stu.code);
     var items = CHAR_ITEMS.map(function (x) {
@@ -1428,7 +1435,7 @@ var Logic = (function () {
       // 진행도: 두 길 중 더 많이 찬 쪽
       var pg = x.grade === 'basic' ? null : { now: Math.min(x.goal, st[x.stat]), goal: x.goal };
       if (pg && x.alt && Math.min(1, st[x.alt.stat] / x.alt.goal) > pg.now / pg.goal) pg = { now: Math.min(x.alt.goal, st[x.alt.stat]), goal: x.alt.goal };
-      return { id: x.id, kind: x.kind, grade: x.grade, name: x.name, owned: all || got, cond: x.cond, progress: pg };
+      return { id: x.id, kind: x.kind, grade: x.grade, name: x.name, owned: all || got, cond: x.stat === 'rareWin' ? rareLabel(env, stu, x.goal) : x.cond, progress: pg };
     });
     return { items: items, earned: earned };
   }
