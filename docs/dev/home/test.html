@@ -40,15 +40,15 @@ HubIcons.mount();
 /* ---- 가짜 데이터 (실제 학생 아님) ---- */
 function d(off) { var x = new Date(); x.setDate(x.getDate() + off); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
 var VIEW = { name: '김예시', classes: [
-  { kind: '개념반', time: '화·목 19:00', current: true,
+  { kind: '개념', name: '개념반 화목 19:00', time: '화목 19:00', current: true,
     hw: [{ label: '정치 3주차 복습', due: d(0) + ' 23:59', done: false }, { label: '경제 1회 문제', due: d(2) + ' 23:59', done: false }, { label: '지난주 숙제', due: d(-2), done: false, overdue: true }],
     tests: [{ label: '11월 2주 소테스트', date: d(-6), score: 17, total: 20 }, { label: '11월 1주 소테스트', date: d(-13), score: 14, total: 20 }] },
-  { kind: '단풀반', time: '토 13:00', current: true, hw: [], tests: [] }] };
+  { kind: '단풀', name: '단풀반 토일 13:00', time: '토일 13:00', current: true, hw: [], tests: [] }] };
 var ITEMS = [];
 HubSession.items().forEach(function (x) {
   var own = x.grade === 'basic' || ['mint', 'beanie', 'sun', 'heart'].indexOf(x.id) > -1 && x.kind !== 'charm' || (x.kind === 'charm' && x.id === 'heart');
   var c = { body: { mint: '퇴근 미션 10회', sky: '7일 연속 출석', butter: '월말 80% 이상' }, hat: { beanie: '퀴즈 30회 참가', headphone: '퇴근 미션 20회', hood: '숙제 기한 내 10번', bucket: '7일 연속 출석', crown: '한 과목 만점' },
-    glasses: { sun: '7일 연속 출석', square: '퇴근 미션 첫 도전 통과 5번', star: '월말 90% 이상' }, charm: { heart: '질문 첫 글', bolt: '퇴근 미션 첫 도전 통과 5번', chain: '14일 연속 출석', fuji: '지난달보다 +10점', sakura: '전 과목 응시' } }[x.kind][x.id] || '';
+    bg: {}, hand: {}, glasses: { sun: '7일 연속 출석', square: '퇴근 미션 첫 도전 통과 5번', star: '월말 90% 이상' }, charm: { heart: '질문 첫 글', bolt: '퇴근 미션 첫 도전 통과 5번', chain: '14일 연속 출석', fuji: '지난달보다 +10점', sakura: '전 과목 응시' } }[x.kind][x.id] || '';
   var pg = { sky: [4, 7], bucket: [4, 7], bolt: [3, 5], hood: [6, 10], chain: [4, 14] }[x.id];
   ITEMS.push({ id: x.id, kind: x.kind, grade: x.grade, owned: !!own, cond: own ? '' : c, progress: !own && pg ? { now: pg[0], goal: pg[1] } : null });
 });
