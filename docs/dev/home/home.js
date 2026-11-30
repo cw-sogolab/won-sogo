@@ -133,8 +133,7 @@
     var overdue = hw.filter(function (x) { return x.h.overdue; }).length;
 
     var bar = '<div class="hm-bar"><div class="who"><div class="hello">' + todayTxt() + '</div><div class="name">' + esc(name) + '</div></div><div class="acts">' +
-      (star !== null ? '<span class="coin" aria-label="별 ' + star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + star + '</span></span>' : '') +
-      '<button class="gearb" type="button" data-open="settings" aria-label="설정">' + ic('gear') + '</button></div></div>';
+      (star !== null ? '<span class="coin" aria-label="별 ' + star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + star + '</span></span>' : '')  + '</div></div>';   // 설정은 위쪽 내 동그라미(허브)에서 — 겹치는 톱니는 뺌(2026-11-30)
 
     var sayTxt = left ? '오늘 할 일 <b class="num">' + left + '</b>개 남음' : '오늘 할 일 끝';
     var todoHtml = '<div class="todo"><small>오늘 할 일</small><div class="big"><span class="num">' + left + '</span><em>개 남음</em></div><ul>' +
