@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지문·문제 구분 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+/* 퇴근 미션 문제 화면: 지문(단서)과 문제 구분 시안 A~C (2026-11-30). 고른 안을 docs/dev/qz 에 입힘. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased;padding:24px 16px 60px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.top{max-width:1180px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top h1{font-size:15px;font-weight:800;color:var(--sub)}
+.top button{height:36px;padding:0 16px;border-radius:18px;background:var(--card);font-weight:800;font-size:13.5px;box-shadow:var(--sh-s)}
+.grid{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:22px;align-items:start}
+.opt>p{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.opt>p b{font:800 13px var(--f);color:#fff;background:var(--pt);border-radius:10px;padding:4px 10px}
+.opt>p span{font-size:13.5px;color:var(--sub);font-weight:700}
+.col{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border-radius:28px;box-shadow:var(--sh);padding:20px;display:flex;flex-direction:column;gap:14px}
+.tags{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sub);font-weight:700}
+.tags b{background:var(--tag-b);color:var(--tag-t);border-radius:12px;padding:4px 10px}
+.ch{display:flex;flex-direction:column;gap:8px}
+.c{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--card);box-shadow:var(--sh-s)}
+.c i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font:800 13px var(--fn);color:var(--sub)}
+.c b{font-size:17px}
+.c small{margin-left:auto;font-size:12px;color:var(--sub);font-weight:600}
+.rank{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px 10px;align-items:center;font-weight:800}
+.rank em{font-style:normal;font:800 13px var(--fn);color:var(--sub)}
+
+/* A 회색 지문 상자 + 아래에 큰 문제 */
+.A .pass{background:var(--soft);border-radius:18px;padding:14px 16px}
+.A .pass .lb{display:block;font-size:11.5px;font-weight:800;color:var(--sub);margin-bottom:6px}
+.A .pass ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.A .pass li{font-size:15px;font-weight:600;line-height:1.5;color:var(--body);padding-left:14px;position:relative}
+.A .pass li::before{content:"";position:absolute;left:0;top:.65em;width:5px;height:5px;border-radius:50%;background:var(--sub)}
+.A .q{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.4}
+
+/* B 문제 먼저, 단서는 아래 카드 */
+.B .band{background:var(--pt-l);margin:-20px -20px 0;padding:18px 20px;border-radius:28px 28px 0 0;display:flex;flex-direction:column;gap:10px}
+.B .q{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.4}
+.B .pass{border:1.5px solid var(--line);border-radius:18px;overflow:hidden}
+.B .pass div{padding:11px 14px;font-size:15px;font-weight:600;line-height:1.5;color:var(--body)}
+.B .pass div+div{border-top:1.5px solid var(--line)}
+
+/* C 번호 단서 + Q 배지 */
+.C .pass{display:flex;flex-direction:column;gap:8px}
+.C .pass div{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;font-size:15px;font-weight:600;line-height:1.5;color:var(--body)}
+.C .pass div i{font-style:normal;width:26px;height:26px;border-radius:9px;background:var(--tag-b);color:var(--tag-t);display:grid;place-items:center;font:800 12.5px var(--fn)}
+.C .qw{border-top:2px dashed var(--line);padding-top:14px;display:flex;gap:10px;align-items:flex-start}
+.C .qw i{font-style:normal;flex:none;width:30px;height:30px;border-radius:11px;background:var(--pt);color:#fff;display:grid;place-items:center;font:800 15px var(--fn)}
+.C .q{font-size:19px;font-weight:800;line-height:1.55;letter-spacing:-.02em}
+</style>
+</head>
+<body>
+<div class="top"><h1>지문(단서)과 문제 구분 시안 A · B · C — 위는 특징 문제, 아래는 순위 문제 예시예요.</h1><button type="button" id="tg">다크로 보기</button></div>
+<div class="grid" id="grid"></div>
+<script>
+var EX = [
+  { tag: '일본 지리', sub: '토도부현 특징', clues: ['일본 유일의 냉대 기후(장마 없음)', '대규모 낙농·밭농사', '개항장 函館', '영토 문제 北方領土'], q: '이 설명에 해당하는 토도부현은?', ch: [['福島県', '후쿠시마현'], ['北海道', '홋카이도']] },
+  { tag: '세계 지리', sub: '통계 순위', ranks: ['중국', '인도', '러시아'], q: '이 순위(상위 3개국)에 해당하는 품목은?', ch: [['밀', '小麦'], ['쌀', '米']] }
+];
+function choices(x) { return '<div class="ch">' + x.ch.map(function (c, i) { return '<div class="c"><i>' + (i + 1) + '</i><b>' + c[0] + '</b><small>' + c[1] + '</small></div>'; }).join('') + '</div>'; }
+function rank(x) { return '<div class="rank">' + x.ranks.map(function (n, i) { return '<em>' + (i + 1) + '위</em><span>' + n + '</span>'; }).join('') + '</div>'; }
+function tags(x) { return '<div class="tags"><b>' + x.tag + '</b>' + x.sub + '</div>'; }
+var OPTS = [
+  ['A', '지문 상자 — 회색 상자 안에 단서, 그 아래 큰 글씨 문제', function (x) { return tags(x) + '<div class="pass"><span class="lb">단서</span>' + (x.clues ? '<ul>' + x.clues.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ul>' : rank(x)) + '</div><p class="q">' + x.q + '</p>'; }],
+  ['B', '문제 먼저 — 색 띠에 문제, 아래에 칸 나눈 단서', function (x) { return '<div class="band">' + tags(x) + '<p class="q">' + x.q + '</p></div><div class="pass">' + (x.clues ? x.clues.map(function (c) { return '<div>' + c + '</div>'; }).join('') : x.ranks.map(function (n, i) { return '<div><b>' + (i + 1) + '위</b>　' + n + '</div>'; }).join('')) + '</div>'; }],
+  ['C', '번호 단서 + Q 배지 — 점선으로 문제를 끊음', function (x) { return tags(x) + '<div class="pass">' + (x.clues || x.ranks).map(function (c, i) { return '<div><i>' + (i + 1) + '</i><span>' + (x.ranks ? c : c) + '</span></div>'; }).join('') + '</div><div class="qw"><i>Q</i><p class="q">' + x.q + '</p></div>'; }]
+];
+document.getElementById('grid').innerHTML = OPTS.map(function (o) {
+  return '<div class="opt"><p><b>' + o[0] + '</b><span>' + o[1] + '</span></p><div class="col">' + EX.map(function (x) { return '<div class="card ' + o[0] + '">' + o[2](x) + choices(x) + '</div>'; }).join('') + '</div></div>';
+}).join('');
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+document.getElementById('tg').onclick = function () { var d = document.documentElement.getAttribute('data-theme') === 'dark'; document.documentElement.setAttribute('data-theme', d ? 'light' : 'dark'); this.textContent = d ? '다크로 보기' : '라이트로 보기'; };
+</script>
+</body>
+</html>
