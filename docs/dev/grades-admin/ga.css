@@ -204,6 +204,11 @@
 .ga table.stab td, .ga table.stab th{white-space:nowrap}
 .ga table.stab tr.click{cursor:pointer}
 .ga table.stab td.wrap{white-space:normal;min-width:160px}
+/* 문항 분석 표는 한 줄씩 낮게 — 40문항을 덜 내려 보게 (2026-11-30) */
+.ga table.itab th,.ga table.itab td{padding:4px 10px;line-height:1.35;height:auto}
+.ga table.itab th{height:30px}
+.ga table.itab td{font-size:13px}
+.ga table.itab td small{margin-left:5px;font-size:11px;font-weight:600}
 .ga table.itab td.ch{color:var(--sub)}
 .ga table.itab td.ch.ok{color:var(--ok);font-weight:800;background:var(--ok-l)}
 .ga table.itab td.ch.tr{color:var(--no-t);font-weight:800;background:var(--no-b)}

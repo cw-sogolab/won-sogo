@@ -1532,7 +1532,7 @@
         rows.map(function (it) {
           var g = it.here.rate !== null && it.cum.rate !== null && A.cum.n > A.here.n ? Math.round((it.here.rate - it.cum.rate) * 10) / 10 : null;
           return '<tr class="' + (it.flags.length ? 'flag' : '') + '"><td class="num"><b>' + it.i + '</b></td><td>' + circ(it.key) + '</td>' + (real ? '<td>' + esc(it.subj) + '</td>' : '') +
-            '<td class="num' + (it.flags.indexOf('low') >= 0 ? ' bad' : '') + '">' + (it.here.rate === null ? '-' : it.here.rate + '%<br><small class="meta">' + cnt(it.here) + '</small>') + '</td><td class="num' + (it.flags.indexOf('cumLow') >= 0 ? ' bad' : '') + '">' + (!hasCum || it.cum.rate === null ? '-' : it.cum.rate + '%<br><small class="meta">' + cnt(it.cum) + '</small>') + '</td>' +
+            '<td class="num' + (it.flags.indexOf('low') >= 0 ? ' bad' : '') + '">' + (it.here.rate === null ? '-' : it.here.rate + '% <small class="meta">' + cnt(it.here) + '</small>') + '</td><td class="num' + (it.flags.indexOf('cumLow') >= 0 ? ' bad' : '') + '">' + (!hasCum || it.cum.rate === null ? '-' : it.cum.rate + '% <small class="meta">' + cnt(it.cum) + '</small>') + '</td>' +
             '<td class="num' + (g !== null && g <= -15 ? ' bad' : g !== null && g >= 0 ? ' good' : '') + '">' + (g === null ? '' : (g > 0 ? '+' : '') + g) + '</td>' +
             chs.map(function (c) { var v = it.here.dist[c]; var cl = c === it.key ? 'ok' : it.here.trap && it.here.trap.ch === c ? 'tr' : ''; return '<td class="num ch ' + cl + '">' + (v ? v + '%' : (it.here.d ? '<span class="z">0</span>' : '')) + '</td>'; }).join('') +
             '<td class="num">' + (it.here.d && it.here.blank ? it.here.blank + '%' : '') + '</td>' +
