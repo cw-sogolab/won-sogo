@@ -70,7 +70,7 @@ window.fetch=function(u,o){ u=String(u);
     if(V==='quiz'){ start(); right(); q.advance(); right(); q.advance(); right(); }
     if(V==='quiz0'){ start(); right(); q.advance(); right(); q.advance(); }
     if(V==='wrong'){ start(); right(); q.advance(); wrong(); }
-    if(V==='lock'){ start(); wrong(); q.advance(); wrong(); }   // 두 번 연속 틀림 → 10초 잠금
+    if(V==='lock'){ start(); wrong(); q.advance(); wrong(); q.advance(); wrong(); }   // 세 번 연속 틀림 → 10초 잠금
     if(V==='lap'){ start(); wrong(); var g3=0; while(g3++<200){ q.advance(); if(document.querySelector('.lapcard')) break; right(); } }
     if(V==='ticket'||V==='result'){ start(); var g=0; while(q.S && !q.S.done && g++<200){ right(); q.advance(); } }
     if(V==='rank'){ q.openRank(P.get('kind')||'cls','entry'); }

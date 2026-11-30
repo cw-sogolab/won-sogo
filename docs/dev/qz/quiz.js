@@ -225,7 +225,7 @@ function landSVG(x){
   return `<svg class="jzoom" viewBox="${vx.toFixed(0)} ${vy.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="img" aria-label="일본 지도 확대"><rect class="sea" x="${vx-5}" y="${vy-5}" width="${w+10}" height="${h+10}"/><g stroke-width="${(0.9*u).toFixed(2)}">${paths}</g>${feat}</svg>`;
 }
 const T_MIN=-30, T_MAX=40, P_MAX=600;
-const LOCK_SEC=10;   // 두 번 연속 틀렸을 때 「확인했어요」가 잠기는 시간(초)
+const LOCK_SEC=10;   // 세 번 연속 틀렸을 때 「확인했어요」가 잠기는 시간(초)
 function climSVG(st, mode){
   const L=38, R=282, T=20, B=188, H=B-T;   // 눈금 글자를 키워서 여백을 조금 넓힘 (2026-11-30 QA 32)
   const ty = t => B - (t-T_MIN)/(T_MAX-T_MIN)*H;
@@ -1114,7 +1114,7 @@ function renderQuiz(){
   if(S.answered){
     const ok=S.lastOk, firstTry = S.round===1 && S.firstOk.has(S.queue[S.pos]);
     fb = `<section class="fbsheet"><div class="fb ${ok?"ok":"ng"}">${ok? okSVG() : ""}
-        <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div>${q.explain}</div>${S.locked?`<span class="lock" id="lock">두 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">${LOCK_SEC}</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
+        <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div>${q.explain}</div>${S.locked?`<span class="lock" id="lock">세 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">${LOCK_SEC}</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
         ${ok? `<div class="ch${firstTry&&S.cel?" cel-"+S.cel:""}">${myMg(42,"happy","m-check-happy")}</div>` : ""}</div>
       <button class="btn" id="next" ${S.locked?"disabled":""}>${ok?"다음":"확인했어요"}</button></section>`;
   }
@@ -1149,7 +1149,7 @@ function choose(i){
   const idx=S.queue[S.pos];
   S.answered=true; S.lastOk=ok; S.just=true;
   if(ok){ S.cleared.add(idx); S.streak[idx]=0; S.missRun=0; if(S.round===1){ S.firstOk.add(idx); S.cel=pickCeleb(); } S.locked=false; }
-  else { S.streak[idx]=(S.streak[idx]||0)+1; S.missRun=(S.missRun||0)+1; S.next.push(idx); if(S.round===1) S.firstWrong.push(idx); S.locked = S.missRun>=2; }   // 문제가 달라도 두 번 연속 틀리면 잠금 (2026-11-30 QA 36)
+  else { S.streak[idx]=(S.streak[idx]||0)+1; S.missRun=(S.missRun||0)+1; S.next.push(idx); if(S.round===1) S.firstWrong.push(idx); S.locked = S.missRun>=3; }   // 문제가 달라도 세 번 연속 틀리면 잠금 (2026-11-30)
   render();
 }
 function advance(){
