@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '11d8409eed';
+  var VERSION = 'ee74e6af9d';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -830,6 +830,25 @@ var Logic = (function () {
     };
   }
 
+  /* 한 번호 = 한 브라우저 (2026-11-30 선생님): 설정 ONE_DEVICE=Y 이면 처음 들어온 브라우저(기기 ID)에 번호를 묶고, 다른 브라우저에서는 로그인을 막음.
+   * 묶음은 캐시 「bind:번호」(400일). 기기를 바꾼 학생은 선생님 화면 「학생별」의 「기기 연결 풀기」(unbindDevice)로 풀면 다음에 들어온 브라우저에 다시 묶임.
+   * 개발 전용 번호(DEV_ONLY — QA 계정)는 묶지 않음. 기기 ID 가 없으면(저장소를 못 쓰는 브라우저) 묶지 않고, 이미 묶인 번호면 막음 */
+  var BIND_SEC = 400 * 86400;
+  function oneDevice(env, stu, dev) {
+    if (S(env.props.get('ONE_DEVICE')).trim().toUpperCase() !== 'Y') return '';
+    var skip = S(env.props.get('DEV_ONLY')).toUpperCase().replace(/[^A-Z0-9,]/g, '').split(',');
+    if (skip.indexOf(stu.code) >= 0) return '';
+    var k = 'bind:' + stu.code, cur = S(env.cache.get(k)), real = dev && dev !== 'anon' && dev !== 'nostore';
+    if (cur && cur === dev) return '';
+    if (!cur) { if (real) env.cache.put(k, dev, BIND_SEC); return ''; }
+    return '이 번호는 다른 브라우저에서 쓰고 있어요. 휴대폰이나 브라우저를 바꿨으면 선생님께 말해 주세요.';
+  }
+  function unbindDevice(env, p) {
+    var code = C.normCode(p.code), stu = findStudent(env, code);
+    if (!stu) return fail('학생을 찾지 못했어요.');
+    env.cache.remove('bind:' + code);
+    return ok({ code: code });
+  }
   function login(env, p) {
     var dev = S(p.dev).slice(0, 40) || 'anon';
     var locked = lockCheck(env, 's:' + dev);
@@ -843,6 +862,7 @@ var Logic = (function () {
       return fail(left ? '없는 번호예요. 선생님께 받은 번호를 다시 확인해 주세요. (남은 기회 ' + left + '번)' : '5번 틀렸어요. 1분 뒤에 다시 해 주세요.');
     }
     if (env.cache.get('fail:s:' + dev)) env.cache.remove('fail:s:' + dev);
+    var bound = oneDevice(env, stu, dev); if (bound) return fail(bound);
     logAccess(env, stu, p);
     // 학생 열쇠: 숙제 제출은 번호 대신 이 열쇠로만 받음 (번호를 넣어 보며 맞히는 길을 막음)
     // 자동 갱신(poll)이 자기 열쇠를 같이 보내면 그 열쇠를 그대로 씀 — 10초마다 캐시에 새 줄이 쌓이지 않게 (2026-11-30)
@@ -1811,7 +1831,7 @@ var Logic = (function () {
     curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank };
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
-    hwPhotos: hwPhotos, ocrRoster: ocrRoster, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, accessLog: accessLog, photo: photo,
+    hwPhotos: hwPhotos, ocrRoster: ocrRoster, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,
     qnaAdminList: qnaAdminList, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto };
 
   function handle(env, action, p) {

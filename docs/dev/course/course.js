@@ -64,11 +64,17 @@
       return '<div><h3>' + esc(x.n) + '<em>特講</em></h3>' + lang(x.lang) + bk(x.book) + '</div>';
     }).join('') + '</div>';
   }
+  /* 교재 구매 문의 (2026-11-30 선생님): 현채원T 카카오톡 오픈프로필 — 퇴근 미션 「수업 문의하기」와 같은 주소 */
+  var KAKAO = 'https://open.kakao.com/o/sFh5or9h';
+  function buy() {
+    return '<a class="crs-buy" href="' + KAKAO + '" target="_blank" rel="noopener"><span class="crs-buy-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4C7 4 3 7.1 3 11c0 2.5 1.7 4.7 4.2 6l-1 3.6c-.1.4.3.7.6.5l4.2-2.8c.3 0 .7.1 1 .1 5 0 9-3.1 9-7s-4-7.4-9-7.4z" fill="currentColor"/></svg></span>' +
+      '<span class="crs-buy-t"><b>교재 구매는 현채원T 카카오톡으로 문의해 주세요</b><span>WON 시리즈 교재 · 가격 · 받는 방법</span></span><span class="crs-buy-go">카카오톡 문의 ›</span></a>';
+  }
   function html() {
     return '<div class="crs-bar"><button type="button" class="crs-back" data-back aria-label="수업으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>수업</span></div>' +
       '<article class="crs-sheet"><header class="crs-top"><div><small>WON SOGO · 종합과목</small><h1>현채원T 전체 커리큘럼</h1></div>' +
       '<div class="crs-subj"><span>정치</span><span>경제</span><span>현대사회</span><span>역사</span><span>지리</span></div></header>' +
-      table() + cards() + special() +
+      table() + cards() + special() + buy() +
       '</article>';
   }
   function mount(rootEl, o) {
@@ -78,7 +84,7 @@
     root.innerHTML = html();
     onClick = function (e) {
       var c = e.target.closest && e.target.closest('[data-cover]');
-      if (c) { root.insertAdjacentHTML('beforeend', '<button type="button" class="crs-big" data-close aria-label="닫기"><img src="' + BASE + c.getAttribute('data-cover') + '-lg.jpg" alt="교재 표지"></button>');   // 크게 보기는 가로 900px 그림 return; }
+      if (c) { root.insertAdjacentHTML('beforeend', '<button type="button" class="crs-big" data-close aria-label="닫기"><img src="' + BASE + c.getAttribute('data-cover') + '-lg.jpg" alt="교재 표지"></button>'); return; }   // 크게 보기는 가로 900px 그림(-lg)
       var x = e.target.closest && e.target.closest('[data-close]'); if (x) { x.remove(); return; }
       var b = e.target.closest && e.target.closest('[data-back]'); if (b && o.back) o.back(); };
     root.addEventListener('click', onClick);

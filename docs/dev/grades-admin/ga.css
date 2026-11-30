@@ -412,3 +412,4 @@
 @media (prefers-reduced-motion:reduce){.ga .loadline i{width:100%;opacity:.5}
   .ga *{transition:none!important;animation:none!important}
 }
+.ga .ounbind{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}

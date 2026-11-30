@@ -1225,12 +1225,15 @@
       $('#ga-oNav').innerHTML = '<div class="stunav"><button type="button" class="btn sub sm" data-oo="' + (prev ? esc(prev.code) : '') + '"' + (prev ? '' : ' disabled') + '>‹ ' + (prev ? esc(prev.name) : '') + '</button>' +
         '<div style="text-align:center"><b>' + esc(me.name) + '</b><div class="meta">' + esc(Core.fmtCode(me.code)) + (me.classes.length ? ' · ' + me.classes.map(function (c) { return esc(clsName(c)); }).join(', ') : ' · 지금 수강 없음') + '</div></div>' +
         '<button type="button" class="btn sub sm" data-oo="' + (next ? esc(next.code) : '') + '"' + (next ? '' : ' disabled') + '>' + (next ? esc(next.name) : '') + ' ›</button></div>' +
-        '<div id="ga-oAcc" class="oacc" data-code="' + esc(me.code) + '"><span class="meta">접속 기록 불러오는 중…</span></div>';
+        '<div id="ga-oAcc" class="oacc" data-code="' + esc(me.code) + '"><span class="meta">접속 기록 불러오는 중…</span></div>' +
+        '<div class="ounbind"><button type="button" class="btn sub sm" data-unbind="' + esc(me.code) + '">기기 연결 풀기</button><span class="meta" id="ga-ubMsg">휴대폰·브라우저를 바꾼 학생 — 풀면 다음에 들어오는 브라우저로 다시 묶여요</span></div>';
       if (acc.rows[me.code]) accDraw(me.code);
       else (function (c) { accLoad(c, function (err) { if (err) { var b = $('#ga-oAcc'); if (b && b.getAttribute('data-code') === c) b.innerHTML = '<span class="meta">접속 기록: ' + esc(err) + '</span>'; return; } accDraw(c); }); })(me.code);
       if (prevCode !== me.code || !$('#ga-oFr .ga-prev')) prevOpen(me.code);
     }
     all('#ga-view [data-oo]').forEach(function (b) { b.onclick = function () { var c = b.getAttribute('data-oo'); if (!c) return; oneCode = c; oneDraw(); scrollToEl($('#ga-oCard')); }; });
+    all('#ga-view [data-unbind]').forEach(function (b) { b.onclick = function () {   // 한 번호 = 한 브라우저 — 기기를 바꾼 학생 풀어 주기 (2026-11-30)
+      b.disabled = true; req('unbindDevice', { code: b.getAttribute('data-unbind') }).then(function (r) { b.disabled = false; var m = $('#ga-ubMsg'); if (m) m.textContent = r.ok ? '풀었어요. 학생이 새 브라우저에서 다시 들어오면 돼요.' : (r.error || '풀지 못했어요.'); }); }; });
   }
   /* 학생 화면 미리보기: 서버 studentAs(강사 전용 — 접속기록에 안 남음)가 준 데이터를 HubGrades(허브의 학생 화면 모듈)가
    * 「로그인 응답」으로 받아 그리게 함. HubGrades 에 미리보기 옵션이 아직 없어서, 미리보기가 떠 있는 동안만 window.SeisekiMock.api 를

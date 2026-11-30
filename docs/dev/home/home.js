@@ -72,19 +72,14 @@
   }
   /* 때에 맞춘 인사말 (2026-11-30) */
   function greet() { var h = new Date().getHours(); return h >= 5 && h < 11 ? '좋은 아침이에요' : h >= 11 && h < 18 ? '안녕하세요' : '좋은 저녁이에요'; }
-  /** 이번 주 할 일 (2026-11-30 선생님: 「오늘 할 일」 → 「이번 주 할 일」): 이번 주(월~일) 남은 수업 날의 퇴근 미션 + 이번 주 마감 숙제.
+  /** 이번 주 할 일 (2026-11-30 선생님: 「오늘 할 일」 → 「이번 주 할 일」): 이번 주(월~일) 마감 숙제만 (퇴근 미션은 넣지 않음).
    *  지난 주 이전에 마감이 지난 숙제는 넣지 않음(아래 「숙제」 칸의 「마감 지남」). 수업 요일은 반의 요일시간(예: 「화목 20:20」)에서 읽음 */
   function todoItems(view, done) {
     var cls = (view && view.classes || []).filter(function (c) { return c.current; }), now = new Date(), t = ymd(now), out = [];
     var DOW = '일월화수목금토', dw = now.getDay(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (dw + 6) % 7), days = [], i;
     for (i = 0; i < 7; i++) days.push(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i));
     var md = function (d) { return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW.charAt(d.getDay()) + ')'; };
-    var wk = {}; cls.forEach(function (c) { String(c.time || c.name || '').replace(/[^일월화수목금토]/g, '').split('').forEach(function (ch) { wk[DOW.indexOf(ch)] = 1; }); });
-    days.forEach(function (d) {
-      var k = ymd(d); if (k < t) return;
-      var on = k === t ? (done || classToday(view)) : !!wk[d.getDay()];
-      if (on) out.push({ label: '퇴근 미션', sub: k === t ? (done ? '마침' : '오늘 수업 끝') : md(d), done: k === t && !!done, go: 'quiz', at: k + ' 99' });
-    });
+    // 퇴근 미션은 넣지 않음 (2026-11-30 선생님: 수업 때 선생님이 정해서 냄)
     var w0 = ymd(days[0]), w6 = ymd(days[6]);
     cls.forEach(function (c) {
       (c.hw || []).forEach(function (h) {

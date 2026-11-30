@@ -78,3 +78,14 @@
 .crs .crs-big{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:28px;background:rgba(18,16,40,.7);border:0;cursor:zoom-out}
 .crs .crs-big img{max-width:100%;max-height:100%;width:auto;border-radius:10px;box-shadow:var(--sh-big)}
 .crs .crs-big img{width:min(440px,100%);object-fit:contain}
+/* 교재 구매 문의 (카카오톡) */
+.crs .crs-buy{margin-top:22px;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:20px;background:#FEE500;color:#191600;text-decoration:none;box-shadow:var(--sh-s);transition:transform .16s var(--spring)}
+.crs .crs-buy:active{transform:scale(.98)}
+.crs .crs-buy-ic{width:40px;height:40px;flex:none;border-radius:12px;background:#191600;color:#FEE500;display:grid;place-items:center}
+.crs .crs-buy-ic svg{width:24px;height:24px}
+.crs .crs-buy-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.crs .crs-buy-t b{font-size:15.5px;font-weight:800;line-height:1.35}
+.crs .crs-buy-t span{font-size:12.5px;font-weight:700;opacity:.7}
+.crs .crs-buy-go{flex:none;font-size:13px;font-weight:800;padding:8px 12px;border-radius:12px;background:rgba(25,22,0,.1);white-space:nowrap}
+@container (max-width:520px){.crs .crs-buy-go{display:none}}
+

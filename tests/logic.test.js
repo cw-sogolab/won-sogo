@@ -984,6 +984,20 @@ t('보안 점검(2026-11-30): 같은 날 같은 범위는 첫 기록만 별 · �
   assert.ok(Logic.WRITES.includes('adminLogin'));
   ['constructor', 'toString', '__proto__', 'hasOwnProperty'].forEach(n => { const r = R(n, {}); assert.strictEqual(r.ok, false); assert.ok(/알 수 없는 요청/.test(r.error), n); });
 });
+t('한 번호 = 한 브라우저(ONE_DEVICE): 처음 브라우저에 묶이고 다른 브라우저는 막힘 · 선생님이 풀면 새 브라우저에 다시 묶임 · DEV_ONLY 는 안 묶음 · 설정이 없으면 그대로', () => {
+  const { e, R, adm } = qEnv();
+  assert.ok(R('login', { code: 'KM482919', dev: 'A' }).ok && R('login', { code: 'KM482919', dev: 'B' }).ok, '설정이 없으면 어디서나');
+  e._props.ONE_DEVICE = 'Y';
+  assert.ok(R('login', { code: 'TR520615', dev: 'A' }).ok, '처음 브라우저');
+  const b = R('login', { code: 'TR520615', dev: 'B' }); assert.ok(!b.ok && /다른 브라우저/.test(b.error), '다른 브라우저는 막힘');
+  assert.ok(R('login', { code: 'TR520615', dev: 'A', auto: 1, poll: 1 }).ok, '같은 브라우저는 계속');
+  assert.ok(!R('login', { code: 'TR520615', dev: 'nostore' }).ok, '기기 ID 없는 브라우저도 막힘');
+  assert.ok(!R('unbindDevice', { token: 'nope', code: 'TR520615' }).ok, '선생님만 풀 수 있음');
+  assert.ok(R('unbindDevice', { token: adm, code: 'TR520615' }).ok);
+  assert.ok(R('login', { code: 'TR520615', dev: 'B' }).ok, '풀면 새 브라우저'); assert.ok(!R('login', { code: 'TR520615', dev: 'A' }).ok, '이제 옛 브라우저가 막힘');
+  e._props.DEV_ONLY = 'KM482919';
+  assert.ok(R('login', { code: 'KM482919', dev: 'C' }).ok && R('login', { code: 'KM482919', dev: 'D' }).ok, 'QA 계정은 안 묶음');
+});
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
 t('희귀: 실전반은 EJU 기출 회차 1등(실전반 합친 등수), 4명 이상 — 3명이면 인정 안 됨', () => {
