@@ -19,16 +19,18 @@ export function makeStorage({ q, fallback, fetchImpl = (...a) => fetch(...a), no
     if (!j.ok) throw new Error('사진 창고(구글 드라이브) 오류: ' + (j.error || ''));
     return j;
   }
+  // 옛 성적노트 사진은 경로 대신 드라이브 파일 ID(빗금 없음) — 사진 창고가 ID 로 읽음 (2026-11-30)
+  const ref = path => (String(path).indexOf('/') < 0 ? { id: String(path) } : { path });
   return {
     async upload(path, mime, b64) { const c = await drive(); if (!c) return fallback.upload(path, mime, b64); await gas(c, 'upload', { path, mime, b64 }); },
     async download(path) {
       const c = await drive(); if (!c) return fallback.download(path);
-      const r = await gas(c, 'get', { path });
+      const r = await gas(c, 'get', ref(path));
       return r.missing ? fallback.download(path) : { mime: r.mime, b64: r.b64 };
     },
     async remove(path) {
       const c = await drive(); if (!c) return fallback.remove(path);
-      await gas(c, 'remove', { path });
+      await gas(c, 'remove', ref(path));
       try { await fallback.remove(path); } catch (e) { /* Storage 에 없으면 그만 */ }
     },
   };
