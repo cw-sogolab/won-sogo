@@ -135,7 +135,7 @@
   /* ───────── 캐릭터들 (각 120×120) ───────── */
   var C = {};
 
-  /* 수첩 — 성적노트 (기존 m-note 와 같은 그림) */
+  /* 수첩 — 성적 노트 (기존 m-note 와 같은 그림) */
   C.note = function (e) {
     return sh(60, 110, 34, 6.5, '#3B2FC9') +
       body('rect', 'x="22" y="12" width="78" height="94" rx="24"', 'violet') +
@@ -359,7 +359,7 @@
   var EX3 = ['base', 'happy', 'wow'], EX4 = ['base', 'happy', 'wow', 'sad'];
   var EX_NAME = { base: '기본', happy: '기쁨', wow: '놀람', sad: '슬픔', sleep: '졸림' };
   var chars = [
-    { key: 'note', name: '수첩 (성적노트)', use: '성적 화면 머리·로그인·성적 없음 안내. 기쁨=점수 올랐을 때, 슬픔=불러오기 실패', exprs: EX4, def: 'base', fn: C.note },
+    { key: 'note', name: '수첩 (성적 노트)', use: '성적 화면 머리·로그인·성적 없음 안내. 기쁨=점수 올랐을 때, 슬픔=불러오기 실패', exprs: EX4, def: 'base', fn: C.note },
     { key: 'quiz', name: '말풍선 (퇴실퀴즈)', use: '퀴즈 입장·문제 풀이 머리. 기쁨=정답, 놀람=새 문제, 슬픔=오답(뱃지가 ✕)', exprs: EX4, def: 'base', fn: C.quiz },
     { key: 'star', name: '반짝이 별', use: '정답·연속 기록·랭킹 장식 (눈 없는 장식, 60×60)', exprs: ['base'], def: 'base', fn: C.star, vb: '0 0 60 60' },
     { key: 'pencil', name: '연필', use: '답안 입력·쓰기 중·설정 화면', exprs: EX3, def: 'base', fn: C.pencil },

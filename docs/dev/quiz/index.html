@@ -417,7 +417,7 @@ td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 <body>
 <header class="top">
   <a class="logo" id="logo" href="./" aria-label="帰宅クイズ 처음 화면으로"><i></i>帰宅クイズ</a>
-  <a class="hublink" id="toGrades" href="../" hidden>성적노트</a>
+  <a class="hublink" id="toGrades" href="../" hidden>성적 노트</a>
   <nav class="nav" aria-label="화면 전환">
     <button id="nav-student" aria-pressed="true">학생</button>
     <button id="nav-teacher" aria-pressed="false" hidden>강사</button>
@@ -2101,7 +2101,7 @@ function bindAnalysis(){
 
 /* ───────── 렌더 ───────── */
 function render(){
-  { const g=$("#toGrades"); g.hidden = !(AUTH && me && me.id); if(!g.hidden) g.href="../#sid="+me.id; }   // 성적노트로 번호를 따라 보냄 (2026-11-22)
+  { const g=$("#toGrades"); g.hidden = !(AUTH && me && me.id); if(!g.hidden) g.href="../#sid="+me.id; }   // 성적 노트로 번호를 따라 보냄 (2026-11-22)
   $("#nav-student").setAttribute("aria-pressed", view!=="teacher");
   $("#nav-teacher").setAttribute("aria-pressed", view==="teacher");
   const app=$("#app");

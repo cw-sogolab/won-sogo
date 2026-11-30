@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <script>if(/[?&]embed\b/.test(location.search))document.documentElement.classList.add("embed")</script>
-<script>/* 학생·강사 화면이 한 주소 (2026-10-22): 강사 화면은 주소 + #teacher. admin.html 은 없앰 */window.SEISEKI_TEACHER=/^#(teacher|admin)$/.test(location.hash);if(window.SEISEKI_TEACHER){document.title='성적노트 관리 · cw-sogolab';}try{var q=location.search.replace(/^\?/,'').split('&').filter(function(x){return x&&!/^r=/.test(x);});var u=location.pathname+(q.length?'?'+q.join('&'):'')+(window.SEISEKI_TEACHER?'#teacher':location.hash);if(u!==location.pathname+location.search+location.hash)history.replaceState(null,'',u);}catch(e){}</script>
+<script>/* 학생·강사 화면이 한 주소 (2026-10-22): 강사 화면은 주소 + #teacher. admin.html 은 없앰 */window.SEISEKI_TEACHER=/^#(teacher|admin)$/.test(location.hash);if(window.SEISEKI_TEACHER){document.title='성적 노트 관리 · cw-sogolab';}try{var q=location.search.replace(/^\?/,'').split('&').filter(function(x){return x&&!/^r=/.test(x);});var u=location.pathname+(q.length?'?'+q.join('&'):'')+(window.SEISEKI_TEACHER?'#teacher':location.hash);if(u!==location.pathname+location.search+location.hash)history.replaceState(null,'',u);}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>내 성적 · cw-sogolab</title>
 <meta name="description" content="테스트 점수·틀린 문항·숙제 제출을 한곳에서 — cw-sogolab">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="cw-sogolab">
-<meta property="og:title" content="성적노트 · cw-sogolab">
+<meta property="og:title" content="성적 노트 · cw-sogolab">
 <meta property="og:description" content="내 번호로 들어가서 테스트 점수와 숙제를 확인하세요.">
 <meta property="og:image" content="https://cw-sogolab.github.io/seiseki/assets/og-2610.png">
 <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
 <template id="sTpl">
 <div id="demo" class="demo" hidden>미리보기 모드예요. 예시 번호 KM482919로 들어가 보세요. 실제 성적이 아니고, 사진도 저장되지 않아요.</div>
 <header class="appbar"><div class="wrap stu">
-  <a class="brand" id="home" href="./" title="처음 화면으로"><img src="assets/favicon.svg" alt="" width="26" height="26">성적노트<span class="by"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>cw-sogolab</span></a>
+  <a class="brand" id="home" href="./" title="처음 화면으로"><img src="assets/favicon.svg" alt="" width="26" height="26">성적 노트<span class="by"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>cw-sogolab</span></a>
   <div class="acts" id="acts" hidden><a id="toQuiz" class="linkbtn" href="quiz/">퇴실 퀴즈</a><button id="refresh" class="linkbtn" type="button">새로고침</button><button id="out" class="linkbtn" type="button">나가기</button></div>
 </div></header>
 
@@ -55,12 +55,12 @@
     <div id="panel"></div>
   </section>
 </main>
-<footer class="foot"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>성적노트 · made by <b>cw-sogolab</b></footer>
+<footer class="foot"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>성적 노트 · made by <b>cw-sogolab</b></footer>
 </template>
 <template id="tTpl">
 <div id="demo" class="demo" hidden>미리보기 모드예요. 비밀번호 demo로 들어가세요. 예시 데이터이고, 새로고침하면 처음 상태로 돌아가요.</div>
 <header class="appbar admin"><div class="wrap">
-  <a class="brand" id="home" href="#teacher" title="처음 화면으로"><img src="assets/favicon.svg" alt="" width="26" height="26">성적노트 <small>선생님</small><span class="by"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>cw-sogolab</span></a>
+  <a class="brand" id="home" href="#teacher" title="처음 화면으로"><img src="assets/favicon.svg" alt="" width="26" height="26">성적 노트 <small>선생님</small><span class="by"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>cw-sogolab</span></a>
   <div class="acts" id="topRight" hidden>
     <label for="month" class="sr">달</label>
     <select id="month" class="pillsel"></select>
@@ -88,7 +88,7 @@
   <section id="period" class="period" hidden></section>
   <section id="view" hidden></section>
 </main>
-<footer class="foot"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>성적노트 · made by <b>cw-sogolab</b></footer>
+<footer class="foot"><picture><source srcset="assets/logo-mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/logo-mark-light.svg" alt="" width="16" height="16"></picture>성적 노트 · made by <b>cw-sogolab</b></footer>
 </template>
 <script>/* 학생 화면 또는 강사 화면(#teacher)을 꺼내 붙임 */(function(){var T=window.SEISEKI_TEACHER,t=document.getElementById(T?'tTpl':'sTpl');document.body.appendChild(t.content.cloneNode(true));if(T)document.body.classList.add('locked');})();</script>
 <script src="../assets/config.js?v=202611241456"></script>

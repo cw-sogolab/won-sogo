@@ -1,4 +1,4 @@
-/* 허브 안 「성적노트」 (HubGrades) — 전부 .gr 아래. 최종 시안 sian-final ② 성적노트(B 클레이)를 따름 (2026-11-26).
+/* 허브 안 「성적 노트」 (HubGrades) — 전부 .gr 아래. 최종 시안 sian-final ② 성적 노트(B 클레이)를 따름 (2026-11-26).
  * 색·그림자·글꼴은 docs/dev/assets/ds.css 변수만 씀. 다크 모드는 허브가 정하는 <html data-theme="dark"> 를 따름(ds.css 가 변수를 바꿈).
  * 전역(body·button·.card 등)은 건드리지 않고, 폭은 화면이 아니라 .gr 칸 너비(@container)를 따라 줄어듦. */
 .gr{
@@ -25,7 +25,7 @@
 .gr a{color:var(--pt-d)}
 .gr h1,.gr h2,.gr h3,.gr p{margin-block:0}
 
-/* ---------- 머리: 큰 제목 「성적노트」 + 작은 몽글이 · 이름·번호 · 새로고침 ---------- */
+/* ---------- 머리: 큰 제목 「성적 노트」 + 작은 몽글이 · 이름·번호 · 새로고침 ---------- */
 .gr .gr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 0}
 .gr .gr-who{min-width:0}
 .gr .gr-ttl{display:flex;align-items:center;gap:8px}

@@ -1,4 +1,4 @@
-/* 허브 안에서 바로 그려지는 성적노트 「강사 화면」 (성적노트 admin.js 의 네이티브 모듈, 2026-11-24).
+/* 허브 안에서 바로 그려지는 성적 노트 「강사 화면」 (성적 노트 admin.js 의 네이티브 모듈, 2026-11-24).
  *
  * 사용 (이미 관리자 로그인이 끝난 상태에서):
  *   HubGradesAdmin.mount(rootEl, { session, apiUrl, env, onPending, onAuthError, boot, demo, studentUrl, assetsUrl })
@@ -9,7 +9,7 @@
  *
  *   session      HubSession 같은 객체 — session.adminCall(action, payload) → Promise<{ok,data,error,needLogin}>. 관리자 열쇠는 session 이 알아서 넣음
  *   apiUrl       서버 주소 (비면 미리보기 모드로 봄 — 「개발판은 접속기록을 남기지 않아요」 안내가 미리보기에서만 빠짐)
- *   env          'dev' | 'prod' — 이 기기에 저장하는 값(안내 문자 문구·강의계획서 과목)의 키를 가름 (옛 성적노트 화면과 같은 키)
+ *   env          'dev' | 'prod' — 이 기기에 저장하는 값(안내 문자 문구·강의계획서 과목)의 키를 가름 (옛 성적 노트 화면과 같은 키)
  *   onPending(n) n = 저장 중이거나 저장에 실패해 다시 눌러야 하는 입력의 수가 바뀔 때 (0 이면 나가도 됨)
  *   onAuthError(msg)  관리자 열쇠가 만료돼 서버가 needLogin 을 줄 때 — 허브가 다시 로그인하게 부름
  *   boot         관리자 로그인 응답의 boot (있으면 bootstrap 요청을 한 번 덜 보냄)
@@ -17,7 +17,7 @@
  *   assetsUrl    core.js·logic.js·plan.js·monthxlsx.js·plan-template.docx 가 있는 폴더 (기본: 이 파일 기준 ../assets/)
  *
  * 규칙·계산은 서버(logic.js)가 하고 이 파일은 그리기·입력만 한다 (채점 미리보기·문항 분석·월말 표는 화면에서 같은 코드로 계산).
- * Core·Logic·Plan·MonthXlsx(성적노트 공용 계산 코드)와 ExcelJS·JSZip(월말 엑셀·강의계획서)은 처음 쓸 때 <script> 로 불러온다.
+ * Core·Logic·Plan·MonthXlsx(성적 노트 공용 계산 코드)와 ExcelJS·JSZip(월말 엑셀·강의계획서)은 처음 쓸 때 <script> 로 불러온다.
  * CSS 는 ga.css (전부 .ga 아래). 전역에는 window.HubGradesAdmin 하나만 새로 둠 (위 공용 코드가 불려 오면 Core·Logic·Plan·MonthXlsx 도 전역으로 생김). */
 (function () {
   'use strict';
@@ -63,7 +63,7 @@
     };
     var UI = {
       esc: esc,
-      // 개발판은 'seiseki-dev.' 로 따로 저장 (본판과 섞이지 않게) — 옛 성적노트 화면과 같은 키라 안내 문구·과목 선택이 이어짐
+      // 개발판은 'seiseki-dev.' 로 따로 저장 (본판과 섞이지 않게) — 옛 성적 노트 화면과 같은 키라 안내 문구·과목 선택이 이어짐
       store: {
         key: function (k) { return env === 'dev' ? k.replace(/^seiseki\./, 'seiseki-dev.') : k; },
         get: function (k, area) { try { return (area || localStorage).getItem(UI.store.key(k)); } catch (e) { return null; } },
@@ -157,7 +157,7 @@
       if (!r || !r.ver || !window.Logic || !window.Logic.VERSION || r.ver === window.Logic.VERSION || verWarned) return;
       verWarned = true;
       verMsg = '서버 코드(' + r.ver + ')가 화면 코드(' + window.Logic.VERSION + ')와 달라요. 서버에 새 코드를 올려야 해요.';
-      if (window.console) console.warn('[성적노트 강사] ' + verMsg);
+      if (window.console) console.warn('[성적 노트 강사] ' + verMsg);
       renderWarns();
     }
 
@@ -1046,7 +1046,7 @@
 
 
   /* 숙제 미제출 안내 문자 — 문구는 이 기기에 저장, {숙제} {이름} {인원} {주소} {마감} 가 바뀜 */
-  var HW_TPL = '[성적노트] {숙제} 미제출 안내 (마감 {마감})\n아직 제출하지 않은 학생: {이름} ({인원}명)\n문제집 쪽 사진과 맞은 개수를 성적노트에 올려 주세요.\n{주소}';
+  var HW_TPL = '[성적 노트] {숙제} 미제출 안내 (마감 {마감})\n아직 제출하지 않은 학생: {이름} ({인원}명)\n문제집 쪽 사진과 맞은 개수를 성적 노트에 올려 주세요.\n{주소}';
   function hwTpl() { return UI.store.get('seiseki.hwTpl') || HW_TPL; }
   function studentUrl() { return opts.studentUrl || (location.origin + location.pathname.replace(/(index|grades)\.html$/, '')); }
   function missText(hw, miss) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>[개발판] cw-sogolab</title>
-<meta name="description" content="홈 · 퇴근 미션 · 성적노트 · 수업 · 질문 — cw-sogolab">
+<meta name="description" content="홈 · 퇴근 미션 · 성적 노트 · 수업 · 질문 — cw-sogolab">
 <link rel="icon" href="assets/favicon-dev.svg" type="image/svg+xml">
 <script>
 /* 화면 테마: 설정의 자동·라이트·다크(이 기기 localStorage) → <html data-theme>. 자동이면 기기 설정을 따라감. 바뀌면 window 'hub:theme' (detail={theme,pref}) */
@@ -28,19 +28,19 @@
 <!-- 옛 토큰(app.css — 아직 그 이름을 쓰는 모듈용)을 먼저 두고 바로 위에 디자인 토큰 ds.css 를 얹음(같은 이름은 ds 가 이김).
      아래 <style> 첫 규칙이 옛 이름을 ds 토큰에 이어 붙여, 옛 모듈도 data-theme 를 따라가게 함 -->
 <link rel="stylesheet" href="assets/app.css">
-<link rel="stylesheet" href="assets/ds.css?v=20261130b">
+<link rel="stylesheet" href="assets/ds.css?v=20261130c">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261130b">
-<link rel="stylesheet" href="grades-native/gr.css?v=20261130b">
-<link rel="stylesheet" href="home/home.css?v=20261130b">
-<link rel="stylesheet" href="closet/closet.css?v=20261130b">
-<link rel="stylesheet" href="settings/settings.css?v=20261130b">
-<link rel="stylesheet" href="course/course.css?v=20261130b">
-<link rel="stylesheet" href="curriculum/cur.css?v=20261130b">
-<link rel="stylesheet" href="qna/qna.css?v=20261130b">
-<link rel="stylesheet" href="grades-admin/ga.css?v=20261130b">
+<link rel="stylesheet" href="qz/quiz.css?v=20261130c">
+<link rel="stylesheet" href="grades-native/gr.css?v=20261130c">
+<link rel="stylesheet" href="home/home.css?v=20261130c">
+<link rel="stylesheet" href="closet/closet.css?v=20261130c">
+<link rel="stylesheet" href="settings/settings.css?v=20261130c">
+<link rel="stylesheet" href="course/course.css?v=20261130c">
+<link rel="stylesheet" href="curriculum/cur.css?v=20261130c">
+<link rel="stylesheet" href="qna/qna.css?v=20261130c">
+<link rel="stylesheet" href="grades-admin/ga.css?v=20261130c">
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -136,7 +136,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     <div class="hub-hero" aria-hidden="true"><span class="say">반가워요!</span><div class="ped"></div><div class="ch" data-hero="stu"></div></div>
     <div class="hub-card">
       <h1>내 번호로 들어가기</h1>
-      <p>한 번만 입력하면 <b>퇴근 미션</b>, <b>성적노트</b>, <b>수업</b>, <b>질문</b>을 모두 볼 수 있어요.</p>
+      <p>한 번만 입력하면 <b>퇴근 미션</b>, <b>성적 노트</b>, <b>수업</b>, <b>질문</b>을 모두 볼 수 있어요.</p>
       <input class="hub-field" id="h-sid" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="KM 482919" aria-label="일련번호">
       <label class="hub-rem"><input type="checkbox" id="h-rem"> 이 기기에서 기억하기</label>
       <button class="hub-go" id="h-go" type="button">들어가기</button>
@@ -173,8 +173,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <!-- 옛 마스코트(아직 쓰는 모듈용) · 몽글이 · 허브 아이콘 -->
 <script src="assets/mascots.js"></script>
 <script>HubMascots.mount();</script>
-<script src="assets/mongle.js?v=20261130b"></script>
-<script src="home/icons.js?v=20261130b"></script>
+<script src="assets/mongle.js?v=20261130c"></script>
+<script src="home/icons.js?v=20261130c"></script>
 <script>
   HubIcons.mount();
   if (window.HubMongle) {
@@ -185,11 +185,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </script>
 <script src="../assets/config.js"></script>
 <script src="assets/core.js"></script>
-<script src="hub-session.js?v=20261130b"></script>
+<script src="hub-session.js?v=20261130c"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261130b';
+  var V = '20261130c';
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL.dev) || '';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';
   var KEY = 'hub-dev.sid';
@@ -201,7 +201,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   var STUDENT = [
     { id: 'home', label: '홈', icon: 'home', pane: 'p-home', mount: mountHome },
     { id: 'quiz', label: '퇴근 미션', icon: 'mission', pane: 'p-b', mount: mountQuiz },
-    { id: 'grades', label: '성적노트', icon: 'note', pane: 'p-a', mount: mountGrades },
+    { id: 'grades', label: '성적 노트', icon: 'note', pane: 'p-a', mount: mountGrades },
     { id: 'curriculum', label: '수업', icon: 'class', pane: 'p-c', mount: mountCurriculum },
     { id: 'qna', label: '질문', icon: 'ask', pane: 'p-d', mount: mountQna }
   ];

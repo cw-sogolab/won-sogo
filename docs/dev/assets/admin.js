@@ -894,7 +894,7 @@
 
 
   /* 숙제 미제출 안내 문자 — 문구는 이 기기에 저장, {숙제} {이름} {인원} {주소} {마감} 가 바뀜 */
-  var HW_TPL = '[성적노트] {숙제} 미제출 안내 (마감 {마감})\n아직 제출하지 않은 학생: {이름} ({인원}명)\n문제집 쪽 사진과 맞은 개수를 성적노트에 올려 주세요.\n{주소}';
+  var HW_TPL = '[성적 노트] {숙제} 미제출 안내 (마감 {마감})\n아직 제출하지 않은 학생: {이름} ({인원}명)\n문제집 쪽 사진과 맞은 개수를 성적 노트에 올려 주세요.\n{주소}';
   function hwTpl() { return UI.store.get('seiseki.hwTpl') || HW_TPL; }
   function studentUrl() { return location.origin + location.pathname.replace(/admin(\.html)?$/, ''); }
   function missText(hw, miss) {
@@ -1520,7 +1520,7 @@
     this.textContent = show ? '숨기기' : '보기'; this.setAttribute('aria-pressed', String(show)); $('#pw').focus();
   };
   $('#logout').onclick = function () { logout(''); };
-  /** 로고(머리띠 「성적노트」) 누르면 처음 화면: 이번 달 「답안 입력」 (로그인 전이면 맨 위로만) */
+  /** 로고(머리띠 「성적 노트」) 누르면 처음 화면: 이번 달 「답안 입력」 (로그인 전이면 맨 위로만) */
   $('#home').onclick = function (e) {
     e.preventDefault();
     if (D) { tab = TABS[0][0]; month = D.today.slice(0, 7); if ($('#month')) $('#month').value = month; renderNav(); render(); }

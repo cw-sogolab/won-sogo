@@ -15,7 +15,7 @@
  *   일공/CLAUDE.md · 1_수업/CLAUDE.md · 01_개념반·02_단풀반·03_실전반 CLAUDE.md · 개념반 _진행.md
  *   5_WON시리즈/CLAUDE.md · 5_WON시리즈/_공통/교재_이름체계.md
  *   메모: silijeon-bc-2027-curriculum · test-language-by-level · won-base-concept-book · book-naming-one-won · won-way-three-parts · question-bank-class-use
- *   ilgong/hub/CLAUDE.md(성적노트 규칙 18·20·21·29) · 9_운영/학원/강의계획서/26 (수업계획서 머리·회차 칸 이름) */
+ *   ilgong/hub/CLAUDE.md(성적 노트 규칙 18·20·21·29) · 9_운영/학원/강의계획서/26 (수업계획서 머리·회차 칸 이름) */
 (function () {
   'use strict';
   var root = null, gen = 0, session = null, opts = null, data = null, clsSel = 0, openM = {}, listeners = [], TODAY = '';

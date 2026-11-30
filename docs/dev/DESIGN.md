@@ -55,7 +55,7 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 ## 4. 허브 ↔ 모듈 공유
 - `HubSession.call / adminCall / view` (기존 그대로) + **`HubSession.char()`** → Promise<charGet 응답>(한 번 받아 둠), **`HubSession.setChar(state, show)`**, 바뀌면 `window` 에 `hub:char` 이벤트(`detail={state,show}`)를 쏨. 모듈은 이 이벤트를 받아 자기 화면의 캐릭터를 다시 그린다.
 - 테마가 바뀌면 `hub:theme` 이벤트(`detail={theme}`).
-- 탭: 홈 · 퇴근 미션 · 성적노트 · 수업 · 질문 (아래 탭바, PC 는 위쪽). 꾸미기·설정·랭킹은 홈에서 들어가는 화면(허브 소유).
+- 탭: 홈 · 퇴근 미션 · 성적 노트 · 수업 · 질문 (아래 탭바, PC 는 위쪽). 꾸미기·설정·랭킹은 홈에서 들어가는 화면(허브 소유).
 
 ## 5. 누가 무엇을 (동시에 작업 — 자기 폴더만 고친다)
 | 작업자 | 고치는 파일 | 내용 |
@@ -64,7 +64,7 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 | mongle | `docs/dev/assets/mongle.js` (새 파일) | 위 2번 |
 | shell | `docs/dev/index.html` · `hub-session.js` · `home/` · 새 `closet/`(꾸미기) · 새 `settings/` | 허브 틀·탭바·로그인·홈·꾸미기·설정·테마 |
 | quiz | `docs/dev/qz/` | 퇴근 미션 학생·강사 화면 새 디자인, 클리어·랭킹은 J, 랭킹에 캐릭터, 「퇴근」 이름 |
-| grades | `docs/dev/grades-native/` | 성적노트 새 디자인 |
+| grades | `docs/dev/grades-native/` | 성적 노트 새 디자인 |
 | curqna | `docs/dev/curriculum/` · `docs/dev/qna/` | 수업(커리큘럼 — 시안의 「수업 맵」 포함)·질문 새 디자인 |
 | admin | `docs/dev/grades-admin/` | 강사 화면 새 디자인(시안 어드민, 장식 최소) |
 - `docs/dev/assets/ds.css` 와 이 문서는 부모만 고친다. 필요한 토큰이 없으면 모듈 CSS 안에 `.<자기래퍼> { --x: … }` 로 임시 정의하고 보고.

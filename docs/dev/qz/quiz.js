@@ -1737,7 +1737,7 @@ function bindAnalysis(){
 
 /* ───────── 렌더 ───────── */
 function render(){
-  { const g=$("#toGrades"); g.hidden = !(AUTH && me && me.id); if(!g.hidden) g.href="../#sid="+me.id; }   // 성적노트로 번호를 따라 보냄 (2026-11-22)
+  { const g=$("#toGrades"); g.hidden = !(AUTH && me && me.id); if(!g.hidden) g.href="../#sid="+me.id; }   // 성적 노트로 번호를 따라 보냄 (2026-11-22)
   $("#nav-student").setAttribute("aria-pressed", view!=="teacher");
   $("#nav-teacher").setAttribute("aria-pressed", view==="teacher");
   const app=$("#app");

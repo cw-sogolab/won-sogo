@@ -1,4 +1,4 @@
-/* 허브 안에서 바로 그려지는 「내 성적」 학생 화면 (성적노트 학생 화면의 네이티브 모듈, 2026-11-24).
+/* 허브 안에서 바로 그려지는 「내 성적」 학생 화면 (성적 노트 학생 화면의 네이티브 모듈, 2026-11-24).
  * 사용: HubGrades.mount(rootEl, { code, name, apiUrl, env }) / HubGrades.unmount()
  *   code    이미 확인된 번호 (서버 login 요청을 보내 화면을 그림)
  *   name    번호 확인 때 알게 된 이름 — 서버 응답이 오기 전 제목에 임시로 씀 (선택)
@@ -48,7 +48,7 @@
   /* ---------- 서버 호출 (api.js 와 같은 방식: text/plain POST, 기기 번호 dev) ---------- */
   function deviceId() {
     try {
-      var k = env === 'dev' ? 'seiseki-dev.device' : 'seiseki.device';   // 옛 성적노트 화면과 같은 키 — 같은 기기로 셈
+      var k = env === 'dev' ? 'seiseki-dev.device' : 'seiseki.device';   // 옛 성적 노트 화면과 같은 키 — 같은 기기로 셈
       var d = localStorage.getItem(k);
       if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(k, d); }
       return d;
@@ -81,7 +81,7 @@
     '<div class="gr-demo" id="gr-demo" hidden>미리보기 모드예요. 실제 성적이 아니고, 사진도 저장되지 않아요.</div>' +
     '<section id="gr-login" class="gr-state" role="status"></section>' +
     '<section id="gr-app" hidden>' +
-      '<div class="gr-head"><div class="gr-who"><div class="gr-ttl"><h1 class="title">성적노트</h1><span class="gr-mg" id="gr-mg" aria-hidden="true" hidden></span></div>' +
+      '<div class="gr-head"><div class="gr-who"><div class="gr-ttl"><h1 class="title">성적 노트</h1><span class="gr-mg" id="gr-mg" aria-hidden="true" hidden></span></div>' +
         '<p class="sub"><span id="gr-nm"></span>님 · <span id="gr-idshow"></span></p></div>' +
       '<button id="gr-refresh" class="linkbtn" type="button">새로고침</button></div>' +
       '<div id="gr-modes" class="seg modes" role="tablist" aria-label="보기"></div>' +

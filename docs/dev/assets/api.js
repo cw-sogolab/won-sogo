@@ -33,7 +33,7 @@ var Api = (function () {
     if (!r || !r.ver || typeof Logic === 'undefined' || !Logic.VERSION || r.ver === Logic.VERSION || verWarned) return;
     verWarned = true;
     var msg = '서버 코드(' + r.ver + ')가 화면 코드(' + Logic.VERSION + ')와 달라요. Apps Script 에 새 코드를 붙여넣고 새 버전으로 배포해야 해요.';
-    if (window.console) console.warn('[성적노트] ' + msg);
+    if (window.console) console.warn('[성적 노트] ' + msg);
     verListeners.forEach(function (f) { f(msg); });
   }
   function onVerMismatch(f) { verListeners.push(f); }
