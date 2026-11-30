@@ -541,3 +541,14 @@
 @media (prefers-reduced-motion:reduce){.qz .rkb .rk-hero .cf{display:none}}
 @keyframes rk-fall{0%{transform:translateY(-20px) rotate(0)}100%{transform:translateY(190px) rotate(300deg);opacity:0}}
 @keyframes rk-bob{50%{transform:translateY(-5px)}}
+
+/* 단서와 문제 구분 (시안 C) */
+.qz .prompt .psg{display:flex;flex-direction:column;gap:8px}
+.qz .prompt .psg>div{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;font-size:16px;font-weight:600;line-height:1.55;color:var(--body)}
+.qz .prompt .psg.one>div{grid-template-columns:minmax(0,1fr)}
+.qz .prompt .psg i{font-style:normal;width:26px;height:26px;border-radius:9px;background:var(--tag-b);color:var(--tag-t);display:grid;place-items:center;font:800 12.5px var(--fn)}
+.qz .prompt .qw{border-top:2px dashed var(--line);margin-top:14px;padding-top:14px;display:flex;gap:10px;align-items:flex-start}
+.qz .prompt .qw i{font-style:normal;flex:none;width:30px;height:30px;border-radius:11px;background:var(--pt);color:#fff;display:grid;place-items:center;font:800 15px var(--fn)}
+.qz .prompt .qw span{flex:1;min-width:0;font-size:19px;font-weight:800;line-height:1.55}
+[data-theme="dark"] .qz .prompt .qw i{color:#12112A}
+@media (max-width:420px){.qz .prompt .psg>div{font-size:15px}.qz .prompt .qw span{font-size:18px}}

@@ -93,6 +93,7 @@
   var IC = {
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#17966A"/><circle cx="12" cy="11.6" r="10" fill="#3CC995"/><path d="M7.4 11.8l3.2 3.2 6-6.4" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8.6a4 4 0 0 1 8 0V11" fill="none" stroke="#8C86AB" stroke-width="2.6" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10.2" rx="3.6" fill="#77719A"/><rect x="5" y="10.2" width="14" height="10" rx="3.6" fill="#A9A4C8"/><circle cx="12" cy="14.6" r="1.7" fill="#4E4870"/><rect x="11.2" y="15" width="1.6" height="3" rx=".8" fill="#4E4870"/></svg>',
+    miss: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#B8432F"/><circle cx="12" cy="11.6" r="10" fill="#F2735C"/><path d="M8.4 8l7.2 7.2M15.6 8l-7.2 7.2" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>',
     gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.6" y="11" width="14.8" height="10.2" rx="3" fill="#D63F78"/><rect x="4.6" y="10.4" width="14.8" height="10" rx="3" fill="#FF6E9F"/><rect x="3.4" y="7.4" width="17.2" height="5.4" rx="2.6" fill="#FF86B0"/><rect x="10.6" y="7.4" width="2.8" height="13.2" fill="#FFC93D"/><ellipse cx="9.1" cy="5.7" rx="3.2" ry="2" fill="#FFC93D" transform="rotate(24 9.1 5.7)"/><ellipse cx="14.9" cy="5.7" rx="3.2" ry="2" fill="#FFC93D" transform="rotate(-24 14.9 5.7)"/><circle cx="12" cy="7" r="1.7" fill="#E5A400"/></svg>'
   };
 
@@ -158,7 +159,7 @@
       var pd = parseDate(r.date, m.month), content = String(r.content || '').trim(), isOff = /휴강/.test(content) && !String(r.range || '').trim();
       if (!pd && !content && !String(r.round || '').trim()) return;
       if (pd) seen[pd.iso] = 1;
-      items.push({ type: isOff ? 'off' : 'class', round: String(r.round === null || r.round === undefined ? '' : r.round), pd: pd, rawDate: String(r.date || ''), content: content, range: String(r.range || '').trim(), homework: String(r.homework || '').trim() });
+      items.push({ type: isOff ? 'off' : 'class', att: String(r.att || ''), round: String(r.round === null || r.round === undefined ? '' : r.round), pd: pd, rawDate: String(r.date || ''), content: content, range: String(r.range || '').trim(), homework: String(r.homework || '').trim() });
     });
     var cal = m.cal || null;
     offList(m).forEach(function (o) {
@@ -184,7 +185,8 @@
 
   /* ---------- 수업 맵 ----------
    * 반 하나의 「이번 달」(오늘이 든 달 → 없으면 다음 수업이 있는 달 → 없으면 회차가 있는 가장 최근 달) 회차(휴강 뺌)를 날짜순으로 칸에 놓음.
-   * 날짜 < 오늘 = 완료, 오늘 이후 첫 회차(오늘 포함) = 진행 중, 나머지 = 잠김. 「완강까지 N회 남음」 N = 전체 − 완료. 끝 칸 = 완강 보상. */
+   * 출석은 서버가 줌(att, 2026-11-30): 'yes' 출석(그날 퇴근 미션 기록) · 'no' 결석(지난 날, 기록 없음) · 'free' 미션을 안 한 날(결석 아님). att 가 없고 날짜 < 오늘이면(옛 서버) 완료.
+   * 오늘 이후 첫 회차(오늘 포함, 아직 안 냄) = 진행 중, 나머지 = 잠김. 완강 = 남은 날·결석 없이 출석이 절반 이상 → 별 30개. 끝 칸 = 완강 보상. */
   function mapMonthOf(c) {
     var ym = todayIso().slice(0, 7), i;
     for (i = 0; i < c.months.length; i++) if (c.months[i].month === ym && c.months[i].count) return c.months[i];
@@ -194,16 +196,19 @@
   }
   function mapModel(c) {
     var m = mapMonthOf(c); if (!m) return null;
-    var t = todayIso(), nowSet = false, done = 0;
+    var t = todayIso(), nowSet = false, done = 0, missed = 0, yes = 0, seen = false;
     var nodes = m.items.filter(function (it) { return it.type === 'class'; }).map(function (it, i) {
       var st;
-      if (it.pd && it.pd.iso < t) { st = 'done'; done++; }
+      if (it.att) seen = true;
+      if (it.att === 'no') { st = 'miss'; missed++; }
+      else if (it.att || (it.pd && it.pd.iso < t)) { st = 'done'; done++; if (it.att === 'yes') yes++; }
       else if (!nowSet) { st = 'now'; nowSet = true; }
       else st = 'lock';
       var rn = parseInt(it.round, 10);
       return { it: it, st: st, no: isFinite(rn) && rn > 0 ? rn : i + 1 };
     });
-    return { m: m, nodes: nodes, total: nodes.length, done: done, left: nodes.length - done };
+    var left = nodes.length - done - missed;
+    return { m: m, nodes: nodes, total: nodes.length, done: done, missed: missed, yes: yes, att: seen, left: left, full: left === 0 && missed === 0 && (!seen || yes * 2 >= nodes.length) };
   }
   /** 칸 위치: 3칸씩 아래에서 위로 지그재그(뱀 모양), 맨 끝이 완강 보상. 가로는 340 기준(%로 늘고 줄어듦) */
   var MW = 340, XS = [64, 170, 276], ROWH = 88, PADT = 76, PADB = 44;
@@ -228,14 +233,14 @@
   function pctX(x) { return (x / MW * 100).toFixed(2) + '%'; }
   function nodeLabel(nd) {
     var it = nd.it, d = it.pd ? dateText(it.pd) + '(' + wd(it.pd.iso) + ')' : (it.rawDate || '날짜 미정');
-    return nd.no + '회 ' + d + (it.content ? ' ' + it.content : '') + ' — ' + (nd.st === 'done' ? '완료' : nd.st === 'now' ? '이번 회차' : '아직');
+    return nd.no + '회 ' + d + (it.content ? ' ' + it.content : '') + ' — ' + (nd.st === 'done' ? (it.att === 'yes' ? '출석' : '완료') : nd.st === 'miss' ? '결석' : nd.st === 'now' ? '이번 회차' : '아직');
   }
   function mapHtml(c) {
     var md = mapModel(c);
     if (!md) return '';
-    var g = mapGeom(md.total), pts = g.pts, goal = pts[md.total], all = md.left === 0;
+    var g = mapGeom(md.total), pts = g.pts, goal = pts[md.total], all = md.full, over = md.left === 0;
     var nowI = -1; md.nodes.forEach(function (nd, i) { if (nd.st === 'now') nowI = i; });
-    var doneTo = all ? md.total : (nowI >= 0 ? nowI : md.done - 1);   // 초록 길은 지금 칸까지
+    var doneTo = over ? md.total - (all ? 0 : 1) : (nowI >= 0 ? nowI : md.done - 1);   // 초록 길은 지금 칸까지
     var dRoad = roadD(pts), dDone = doneTo > 0 ? roadD(pts.slice(0, doneTo + 1)) : '';
     var svg = '<svg class="cur-ln" viewBox="0 0 ' + MW + ' ' + g.H + '" preserveAspectRatio="none" aria-hidden="true">' +
       '<path d="' + dRoad + '" transform="translate(0 6)" class="r-edge" vector-effect="non-scaling-stroke"/>' +
@@ -243,10 +248,10 @@
       '<path d="' + dRoad + '" class="r-dot" vector-effect="non-scaling-stroke"/>' +
       (dDone ? '<path d="' + dDone + '" class="r-done" pathLength="100" vector-effect="non-scaling-stroke"/>' : '') + '</svg>';
     var nodes = md.nodes.map(function (nd, i) {
-      var p = pts[i], bd = nd.st === 'done' ? '<i class="cur-bd">' + IC.check + '</i>' : nd.st === 'lock' ? '<i class="cur-bd">' + IC.lock + '</i>' : '';
+      var p = pts[i], bd = nd.st === 'done' ? '<i class="cur-bd">' + IC.check + '</i>' : nd.st === 'miss' ? '<i class="cur-bd">' + IC.miss + '</i>' : nd.st === 'lock' ? '<i class="cur-bd">' + IC.lock + '</i>' : '';
       return '<li class="cur-nd ' + nd.st + '" style="left:' + pctX(p.x) + ';top:' + p.y + 'px" title="' + esc(nodeLabel(nd)) + '"' + (nd.st === 'now' ? ' aria-current="step"' : '') + '><span class="cur-vh">' + esc(nodeLabel(nd)) + '</span><b aria-hidden="true">' + nd.no + '</b>' + bd + '</li>';
     }).join('');
-    nodes += '<li class="cur-nd goal' + (all ? ' got' : '') + '" style="left:' + pctX(goal.x) + ';top:' + goal.y + 'px"><span class="cur-vh">' + (all ? '완강 보상 — 받았어요' : '완강 보상') + '</span><i class="cur-gi">' + IC.gift + '</i><span class="cur-cap">' + (all ? '완강!' : '완강 보상') + '</span></li>';
+    nodes += '<li class="cur-nd goal' + (all ? ' got' : '') + '" style="left:' + pctX(goal.x) + ';top:' + goal.y + 'px"><span class="cur-vh">' + (all ? '완강 보상 — 받았어요' : '완강 보상') + '</span><i class="cur-gi">' + IC.gift + '</i><span class="cur-cap">' + (all ? '완강!' : '완강하면 별 30') + '</span></li>';
     // 말풍선 + 내 몽글이
     var extra = '', who;
     if (nowI >= 0) {
@@ -254,19 +259,21 @@
       extra += '<span class="cur-say" style="left:' + pctX(np.x) + ';top:' + (np.y - 27 - 30) + 'px">' + esc(say) + '</span>';
       // 내 몽글이는 진행 중 칸 바로 옆(판 가운데 쪽)에 섬 — 길이 꺾이는 칸에서도 칸을 가리지 않게
       who = { x: np.x + (np.x < MW / 2 ? 50 : -50), y: np.y + 12 };
-    } else who = { x: goal.x, y: goal.y - 26 };   // 완강: 보상 공 위에 올라섬
+    } else if (all) who = { x: goal.x, y: goal.y - 26 };   // 완강: 보상 공 위에 올라섬
+    else { var lp = pts[md.total - 1]; who = { x: lp.x + (lp.x < MW / 2 ? 50 : -50), y: lp.y + 12 }; }
     extra += '<div class="cur-me" style="left:' + pctX(who.x) + ';top:' + who.y + 'px">' + charSlot(42, all ? 'happy' : 'base', all ? 'm-party-happy' : 'm-rocket-happy') + '</div>';
     var nowNd = nowI >= 0 ? md.nodes[nowI] : null, info;
     if (nowNd) {
       var it = nowNd.it;
       info = '<div class="cur-nowc"><span class="cur-nowl">' + (it.pd && it.pd.iso === todayIso() ? '오늘 수업' : '다음 수업') + ' · <b class="num">' + nowNd.no + '</b>회' + (it.pd ? ' · <b class="num">' + dateText(it.pd) + '</b>(' + wd(it.pd.iso) + ')' : '') + '</span>' +
         '<p class="cur-nowt">' + (it.content ? esc(it.content) : '<span class="cur-dim">내용 미정</span>') + '</p>' + (it.range ? '<p class="cur-rg"><span>범위</span>' + esc(it.range) + '</p>' : '') + '</div>';
-    } else info = '<div class="cur-nowc done"><span class="cur-nowl">' + esc(monthLabel(md.m.month).replace(/^\d+년 /, '')) + ' 수업</span><p class="cur-nowt">이번 달 수업을 다 들었어요</p></div>';
+    } else info = '<div class="cur-nowc done"><span class="cur-nowl">' + esc(monthLabel(md.m.month).replace(/^\d+년 /, '')) + ' 수업</span><p class="cur-nowt">' + (all ? (md.att ? '이번 달 수업을 다 들었어요. 완강 별 30개!' : '이번 달 수업을 다 들었어요') : '이번 달 수업이 끝났어요') + '</p></div>';
+    if (md.att) info += '<p class="cur-att">출석은 수업 날 퇴근 미션 기록으로 세요.' + (md.missed ? ' 결석 <b class="num">' + md.missed + '</b>회' : '') + '</p>';
     var sj = subjOf(c.name);
     return '<div class="cur-card cur-mapc"><div class="cur-maph">' +
       '<div class="cur-pills"><span class="cur-pw">' + (sj ? '<i class="cur-kdot" style="background:' + sj.c + '"></i>' : '') + esc((c.kind ? c.kind + '반 · ' : '') + c.name) + '</span><span class="cur-pw num">' + md.done + ' / ' + md.total + '</span></div>' +
       '<p class="cur-mapm">' + esc(monthLabel(md.m.month)) + ' 수업 맵</p>' +
-      '<p class="cur-left">' + (all ? '완강했어요' : '완강까지 <span class="num">' + md.left + '</span>회 남음') + '</p>' +
+      '<p class="cur-left">' + (all ? '완강했어요' : over ? '<span class="num">' + md.total + '</span>회 중 <span class="num">' + md.done + '</span>회 출석' : md.missed ? '남은 수업 <span class="num">' + md.left + '</span>회' : '완강까지 <span class="num">' + md.left + '</span>회 남음') + '</p>' +
       '<div class="cur-prog" role="progressbar" aria-label="이번 달 들은 회차" aria-valuemin="0" aria-valuemax="' + md.total + '" aria-valuenow="' + md.done + '"><i style="width:' + (md.total ? (md.done / md.total * 100).toFixed(1) : 0) + '%"></i></div>' +
       info + '</div>' +
       '<div class="cur-path" style="height:' + g.H + 'px">' + svg + '<ol class="cur-nds" aria-label="' + esc(monthLabel(md.m.month)) + ' 회차 ' + md.total + '개">' + nodes + '</ol>' + extra + '</div></div>';

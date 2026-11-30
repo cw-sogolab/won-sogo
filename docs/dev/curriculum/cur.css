@@ -257,3 +257,8 @@
 .cur .cur-course-t b{font-size:19px;font-weight:800;letter-spacing:-.02em}
 .cur .cur-course-t span{font-size:13.5px;color:var(--body);font-weight:600}
 .cur .cur-course svg{width:22px;height:22px;flex:none;color:var(--sub)}
+
+/* 결석 칸 · 출석 안내 (2026-11-30) */
+.cur .cur-nd.miss{color:var(--no-t);background:var(--no-ball);box-shadow:0 6px 0 var(--no-ball-s),0 14px 16px -6px rgba(76,62,160,.22)}
+.cur .cur-att{margin-top:10px;font-size:13px;color:var(--sub);font-weight:600}
+.cur .cur-att b{color:var(--no-t)}

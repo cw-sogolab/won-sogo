@@ -260,6 +260,9 @@ const ctryLabel = c => ({main:c.ko, sub:c.ja});
 const josa = (w, a, b) => { const ch=w.charCodeAt(w.length-1); return (ch>=0xAC00 && ch<=0xD7A3 && (ch-0xAC00)%28) ? b : a; };   // 받침 없으면 a, 있으면 b
 const ctryExplain = c => `<b>${esc(c.ko)}</b> <span class="ja muted">${esc(c.ja)}</span><br>${c.cap?`수도 ${esc(c.cap)} · `:""}${esc(c.reg)}${c.hint?`<br><span class="muted">${esc(c.hint)}</span>`:""}`;
 
+/* 단서(지문)와 문제를 나눠 보여 줌 — 시안 C(2026-11-30): 번호 단서 → 점선 → Q 배지 + 문제. 단서가 하나면 번호 없이 */
+const passageHTML = q => `<div class="psg${q.pass.length>1?"":" one"}">${q.pass.map((t,i)=>`<div>${q.pass.length>1?`<i>${i+1}</i>`:""}<span>${t}</span></div>`).join("")}</div><div class="qw"><i aria-hidden="true">Q</i><span>${q.subPrompt}</span></div>`;
+
 /* ───────── 문항 생성 ───────── */
 const prefLabel = p => ({main:p.ja, sub:p.ko, ja:true});
 const capLabel  = p => ({main:p.cja, sub:p.cko, ja:true});
@@ -489,7 +492,7 @@ const BUILD = {
     const clues = prefClues(p);
     const w = prefDistractors(p, r, 3, q=>!clueConflict(p, q));
     const c = mk(p, w, r, prefLabel);
-    return {...c, tag:"토도부현 특징", prompt:`<span class="qtext">${clues.map(esc).join("<br>")}</span>`, subPrompt:"이 설명에 해당하는 토도부현은?", explain:prefExplain(p), mapAfter:[p.n]};
+    return {...c, tag:"토도부현 특징", pass:clues.map(esc), prompt:`<span class="qtext">${clues.map(esc).join("<br>")}</span>`, subPrompt:"이 설명에 해당하는 토도부현은?", explain:prefExplain(p), mapAfter:[p.n]};
   },
   landPref(x, r){
     const p = prefByN(pick(x.p, r));
@@ -581,7 +584,7 @@ const BUILD = {
     const w=[]; for(const x of [...reg, ...near]){ if(w.length>=3) break; if(!w.includes(x)) w.push(x); }
     const k = mk(c, w, r, ctryLabel);
     const more = (c.feats||[]).filter(x=>x!==h).slice(0,2);
-    return {...k, tag:"나라의 특징", prompt:`<span class="qtext">${esc(h)}</span>`, subPrompt:"이 설명에 해당하는 나라는?", svgAfter: WPATH[c.iso]? worldSVG(c.iso) : null,
+    return {...k, tag:"나라의 특징", pass:[esc(h)], prompt:`<span class="qtext">${esc(h)}</span>`, subPrompt:"이 설명에 해당하는 나라는?", svgAfter: WPATH[c.iso]? worldSVG(c.iso) : null,
             explain:ctryExplain({...c, hint:null}) + (more.length? `<br><span class="muted">다른 특징: ${more.map(esc).join(" / ")}</span>` : "")};
   },
   climOndo(st, r){
@@ -613,7 +616,7 @@ const BUILD = {
   wlClue(x, r){
     const cl = wlClues(x); if(!cl.length) return BUILD.wlMap(x, r);
     const c = mk(x, wlPick(x, r, y=>!wlConflict(x,y) && !wlConflict(y,x)), r, wlLabel);
-    return {...c, tag:x.t, prompt:`<span class="qtext">${cl.map(esc).join("<br>")}</span>`, subPrompt:`이 설명에 해당하는 ${esc(x.t)}${josa(x.t.split("·").pop(),"는","은")}?`, svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
+    return {...c, tag:x.t, pass:cl.map(esc), prompt:`<span class="qtext">${cl.map(esc).join("<br>")}</span>`, subPrompt:`이 설명에 해당하는 ${esc(x.t)}${josa(x.t.split("·").pop(),"는","은")}?`, svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
   },
   wlMouth(x, r){
     const others = shuffle([...new Set(WLAND.filter(y=>y.t==="하천" && y.mouth && y.mouth!==x.mouth).map(y=>y.mouth))], r).slice(0,3);
@@ -643,7 +646,7 @@ const BUILD = {
   wlCurClue(x, r){
     const c = mk(x, wlPick(x, r, y=>y.grp!==x.grp), r, y=>({main:y.ko, sub:y.warm?"난류":"한류"}));
     const c2 = {...c, choices:c.choices.map(ch=>({main:ch.main}))};
-    return {...c2, tag:"해류", prompt:`<span class="qtext">${esc(x.note)}</span>`, subPrompt:"이와 관련된 해류는?", svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
+    return {...c2, tag:"해류", pass:[esc(x.note)], prompt:`<span class="qtext">${esc(x.note)}</span>`, subPrompt:"이와 관련된 해류는?", svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
   },
   wlWarm(x, r){
     const w = shuffle(WLAND.filter(y=>y.t==="해류" && y.warm!==x.warm), r).slice(0,3);
@@ -668,7 +671,7 @@ const BUILD = {
     const sib = shuffle(WSTAT.filter(y=>y!==x && y.kind==="rank" && y.cat===x.cat && y.meas===x.meas && y.ranks.slice(0,3).join()!==x.ranks.slice(0,3).join()), r).slice(0,3);
     if(sib.length<3) return BUILD.stTop(x, r);
     const c = mk(x, sib, r, y=>({main:y.item}));
-    return {...c, tag:"통계 · "+x.cat, prompt:`<span class="qtext">${x.ranks.slice(0,3).map((n,i)=>`${circ(i)} ${esc(n)}`).join("  ")}</span>`, subPrompt:`${esc(x.meas||"")} 상위국이 이와 같은 품목은?`,
+    return {...c, tag:"통계 · "+x.cat, pass:x.ranks.slice(0,3).map(esc), prompt:`<span class="qtext">${x.ranks.slice(0,3).map((n,i)=>`${circ(i)} ${esc(n)}`).join("  ")}</span>`, subPrompt:`${esc(x.meas||"")} 상위국이 이와 같은 품목은?`,
       explain:wsExplain(x)+`<br><span class="muted">${sib.map(y=>`${esc(y.item)}: ${y.ranks.slice(0,3).map(esc).join("·")}`).join(" / ")}</span>`};
   },
   stMost(x, r){
@@ -1105,7 +1108,7 @@ function renderQuiz(){
     ${railHTML()}
     <section class="card q qcard">
       <div class="qtag"><span class="chip" style="--c:${sc}">${esc(qs.group)}${S.set.composite&&qs.id.startsWith("w-")?" · "+esc(qs.name):""}</span><span>${esc(q.tag)}</span></div>
-      <div class="prompt">${q.prompt}${q.subPrompt?`<span style="display:block;font-size:16px;margin-top:6px">${q.subPrompt}</span>`:""}${q.orderHint&&!S.answered?`<span class="muted" style="display:block;font-size:13px;font-weight:500;margin-top:6px">잘못 눌렀으면 다시 누르면 취소돼요</span>`:""}</div>
+      <div class="prompt">${q.pass? passageHTML(q) : q.prompt + (q.subPrompt?`<span style="display:block;font-size:16px;margin-top:6px">${q.subPrompt}</span>`:"")}${q.orderHint&&!S.answered?`<span class="muted" style="display:block;font-size:13px;font-weight:500;margin-top:6px">잘못 눌렀으면 다시 누르면 취소돼요</span>`:""}</div>
       ${showMap?`<div class="mapbox">${mapSVG(mapIds,{ring:q.ring})}</div>`:""}
       ${q.svg?`<div class="mapbox">${S.answered && q.svgAfter? q.svgAfter : q.svg}</div>`:""}${S.answered && q.svgAfter && !q.svg?`<div class="mapbox">${q.svgAfter}</div>`:""}
       <div class="choices${(showMap||q.svg) && !q.order && q.choices.every(c=>String(c.main).length<=8) ? " grid2":""}">${choices}</div>
