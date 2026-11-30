@@ -659,7 +659,7 @@ function nearCountries(c, n, pred=()=>true){
 }
 const ctryLabel = c => ({main:c.ko, sub:c.ja});
 const josa = (w, a, b) => { const ch=w.charCodeAt(w.length-1); return (ch>=0xAC00 && ch<=0xD7A3 && (ch-0xAC00)%28) ? b : a; };   // 받침 없으면 a, 있으면 b
-const ctryExplain = c => `<b>${esc(c.ko)}</b> <span class="ja muted">${esc(c.ja)}</span>${c.cap?` · 수도 ${esc(c.cap)}`:""} · ${esc(c.reg)}${c.hint?`<br><span class="muted">${esc(c.hint)}</span>`:""}`;
+const ctryExplain = c => `<b>${esc(c.ko)}</b> <span class="ja muted">${esc(c.ja)}</span><br>${c.cap?`수도 ${esc(c.cap)} · `:""}${esc(c.reg)}${c.hint?`<br><span class="muted">${esc(c.hint)}</span>`:""}`;
 
 /* ───────── 문항 생성 ───────── */
 const prefLabel = p => ({main:p.ja, sub:p.ko, ja:true});
@@ -1649,7 +1649,6 @@ function renderResult(){
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="growth">${growth}</span><span class="muted" style="font-size:12px">${S.round>1? S.round+"번째 시도에 완료":"한 번에 완료!"}</span></div>
       ${S.firstWrong.length? `<div class="field"><span class="lbl">처음에 틀린 것</span><div class="muted" style="font-size:13px;line-height:1.6">${S.firstWrong.map(i=>esc(itemLabel(S.plans[i].it))).join(" · ")}</div></div>`:""}
     </section>
-    <p class="sent">${S.sent?"연습 기록이 선생님 시트에 「연습」으로 저장됐어요.":"연습 기록은 이 폰에 저장됐어요."} 퇴실증이 아니에요.</p>
     <button class="btn" id="again-same">같은 범위 한 번 더</button>
     <button class="btn ghost" id="again">다른 범위 고르기</button>
     <div class="linkrow"><button class="linkbtn" id="to-mine">내 기록 보기 →</button><button class="linkbtn" id="to-rank">🏆 연습 랭킹 →</button></div>
