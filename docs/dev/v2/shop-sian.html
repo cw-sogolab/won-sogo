@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>상점 키링·소지품 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+/* 별 상점 키링·소지품 후보 시안 (2026-12-01). 고르신 것만 mongle.js·logic.js 에 넣음. 값(별)은 가안 */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased;padding:24px 16px 60px}
+.wrap{max-width:1120px;margin:0 auto}
+h1{font-size:20px;font-weight:800;margin-bottom:6px}
+.lead{font-size:14px;color:var(--sub);font-weight:600;line-height:1.6;margin-bottom:22px}
+h2{font-size:16px;font-weight:800;margin:26px 0 12px;display:flex;align-items:center;gap:8px}
+h2 small{font-size:12.5px;color:var(--sub);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.it{background:var(--card,#fff);border-radius:22px;box-shadow:var(--sh);padding:12px 12px 14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.it .on{width:128px;height:128px}
+.it .on svg{width:100%;height:100%;display:block}
+.it .ic{width:54px;height:54px;border-radius:16px;background:var(--bg);display:grid;place-items:center;margin-top:-4px}
+.it .ic svg{width:46px;height:46px;display:block}
+.it b{font-size:14.5px;font-weight:800;margin-top:2px}
+.it>span{font-size:12px;color:var(--sub);font-weight:700}
+.it .n{font:800 11px var(--f);color:#fff;background:var(--pt);border-radius:8px;padding:2px 7px}
+.now{margin-top:6px;font-size:12.5px;color:var(--sub);font-weight:600;line-height:1.6}
+</style>
+<script src="../assets/mongle.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <h1>별 상점 · 키링·소지품 후보</h1>
+  <p class="lead">몽글이에 달아 본 모습과 꾸미기 칸 아이콘이에요. 넣을 것의 번호를 골라 주세요. 별 값은 지금 상점과 같은 가안(30~50)이에요.</p>
+  <h2>키링 <small>지금: 네잎클로버 · 주먹밥 · 딸기 · 붕어빵</small></h2>
+  <div class="grid" id="charm"></div>
+  <h2>소지품 <small>지금: 풍선 · 아이스크림 · 버블티 · 여권 · 응원봉</small></h2>
+  <div class="grid" id="hand"></div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<script>
+function lg(id, a, b, h) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="' + (h ? 1 : 0) + '" y2="' + (h ? 0 : 1) + '"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>'; }
+function rg(id, a, b, c) { return '<radialGradient id="' + id + '" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="' + a + '"/><stop offset=".55" stop-color="' + b + '"/><stop offset="1" stop-color="' + c + '"/></radialGradient>'; }
+document.getElementById('defs').innerHTML =
+  lg('sSil', '#FBFAFF', '#AFA9C9') + lg('sGold', '#FFEE9C', '#FFB81F') + lg('sPink', '#FFB3CC', '#F45C92') + lg('sMint', '#9DF3D0', '#2CC08A') +
+  lg('sRed', '#FF8A7A', '#D6382A') + lg('sCream', '#FFFFFF', '#E4DEF5') + lg('sBlue', '#9FCBFF', '#3D7FEA') + lg('sOr', '#FFC46B', '#F2830F') +
+  lg('sBrown', '#C99A72', '#8A5A3A') + lg('sWood', '#E3B98A', '#A8743F') + lg('sGray', '#6E6A88', '#3E3A58') + lg('sLav', '#D9C8FF', '#9C82E8') +
+  rg('bPink', '#FFFFFF', '#FFC2D7', '#F07FA8') + rg('bWhite', '#FFFFFF', '#F6F3FF', '#D8D0EC') + rg('bGreen', '#F4FFE6', '#B8E89A', '#78C26A') +
+  rg('bRed', '#FFC2B6', '#F2553C', '#B8281C') + rg('bOr', '#FFE8B0', '#FFA43A', '#E06A0C') + rg('bGlobe', '#D6F0FF', '#6FB8F2', '#2F6FC6') +
+  rg('bDough', '#FFE7C2', '#E8B276', '#B97B3E') + rg('bLens', '#FFFFFF', '#DFF2FF', '#9FD0F2');
+function hi(x, y, rx, ry, r, o) { return '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="#fff" opacity="' + (o || .7) + '" transform="rotate(' + (r || 0) + ' ' + x + ' ' + y + ')"/>'; }
+var RING = '<circle cx="182" cy="164" r="7" fill="none" stroke="#9E98BC" stroke-width="4.4"/><circle cx="182" cy="164" r="7" fill="none" stroke="url(#sSil)" stroke-width="3.2"/>' +
+  '<path d="M178.5 158.6a6 6 0 0 1 6 -0.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M185 170Q191 172 191.5 183" stroke="#AFA9C9" stroke-width="3.4" stroke-linecap="round" fill="none"/>';
+
+/* 키링: (192, 183) 에 걸림, 아래로 매달림. 가로 ±15, 세로 183~212 */
+var CH = [
+  ['dango', '당고', '분홍·흰·초록 경단 셋', function () {
+    return '<path d="M192 183V214" stroke="url(#sWood)" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<circle cx="192" cy="190" r="7" fill="url(#bPink)"/><circle cx="192" cy="200.5" r="7" fill="url(#bWhite)"/><circle cx="192" cy="211" r="7" fill="url(#bGreen)"/>' +
+      hi(189.5, 187.5, 2.2, 1.4, -30) + hi(189.5, 198, 2.2, 1.4, -30) + hi(189.5, 208.5, 2.2, 1.4, -30);
+  }],
+  ['daruma', '다루마', '빨간 오뚝이 · 소원', function () {
+    return '<ellipse cx="192" cy="200" rx="13" ry="14.5" fill="url(#bRed)"/>' +
+      '<ellipse cx="192" cy="196" rx="8.2" ry="7.4" fill="#FFF4E6"/>' +
+      '<circle cx="189" cy="195.5" r="2" fill="#2A2238"/><circle cx="195" cy="195.5" r="2" fill="#FFF4E6" stroke="#2A2238" stroke-width="1"/>' +
+      '<path d="M187 191.6q2 -1.2 4 0M193 191.6q2 -1.2 4 0" stroke="#2A2238" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M189.5 200q2.5 1.6 5 0" stroke="#C93D2C" stroke-width="1" fill="none" stroke-linecap="round"/>' +
+      '<path d="M185 208q7 4 14 0" stroke="#FFD36A" stroke-width="2" fill="none" stroke-linecap="round"/>' + hi(185, 190, 3, 1.6, -40, .55);
+  }],
+  ['donut', '도넛', '분홍 글레이즈 · 스프링클', function () {
+    return '<circle cx="192" cy="199" r="14" fill="url(#bDough)"/>' +
+      '<path d="M178.6 197C179 186 205 186 205.4 197C206 202 202 200 200 204C197 208 194 202 192 206C189 202 186 208 183 204C181 200 178 202 178.6 197Z" fill="url(#sPink)"/>' +
+      '<circle cx="192" cy="199" r="4.6" fill="#F6F1FF" stroke="#B97B3E" stroke-width="1"/>' +
+      '<path d="M184 193l2 -1.5M197 191l2 1M200 197l1.5 2M186 200l-1 2M194 193.5l1.6 .6" stroke="#FFF" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<path d="M189 191.5l1.5 -1M182.6 197l.4 -2M199.5 193.5l-1.4 .8" stroke="#7FD4FF" stroke-width="1.5" stroke-linecap="round"/>' + hi(186, 191, 3, 1.4, -30, .6);
+  }],
+  ['paw', '고양이 발바닥', '말랑 분홍 젤리', function () {
+    return '<ellipse cx="192" cy="204" rx="9.5" ry="8" fill="url(#bPink)"/>' +
+      '<ellipse cx="182.5" cy="194" rx="4" ry="4.8" fill="url(#bPink)" transform="rotate(-20 182.5 194)"/><ellipse cx="188.5" cy="188.5" rx="4" ry="5" fill="url(#bPink)"/>' +
+      '<ellipse cx="195.5" cy="188.5" rx="4" ry="5" fill="url(#bPink)"/><ellipse cx="201.5" cy="194" rx="4" ry="4.8" fill="url(#bPink)" transform="rotate(20 201.5 194)"/>' +
+      hi(188, 201, 3, 1.6, -20) + hi(187.5, 186.8, 1.4, 1, 0, .8) + hi(194.5, 186.8, 1.4, 1, 0, .8);
+  }],
+  ['moon', '초승달', '금빛 달 + 작은 별', function () {
+    return '<path d="M198 186A14 14 0 1 0 198 212A11 11 0 1 1 198 186Z" fill="url(#sGold)" stroke="url(#sGold)" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M202 194l1.3 2.7 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z" fill="#FFF6C4"/>' + hi(185.5, 193, 1.8, 4, 25, .75);
+  }],
+  ['rainbow', '무지개', '구름 둘에 걸린 무지개', function () {
+    return '<path d="M178 206A14 14 0 0 1 206 206" stroke="#FF7E6E" stroke-width="4" fill="none"/><path d="M182 206A10 10 0 0 1 202 206" stroke="#FFD36A" stroke-width="4" fill="none"/>' +
+      '<path d="M186 206A6 6 0 0 1 198 206" stroke="#6FD4A8" stroke-width="4" fill="none"/>' +
+      '<g fill="url(#bWhite)"><circle cx="177" cy="207" r="5"/><circle cx="182" cy="208.5" r="4"/><circle cx="207" cy="207" r="5"/><circle cx="202" cy="208.5" r="4"/></g>' + hi(176, 205, 1.6, 1, 0, .9);
+  }],
+  ['macaron', '마카롱', '라벤더 크림', function () {
+    return '<ellipse cx="192" cy="193" rx="13" ry="6.5" fill="url(#sLav)"/><rect x="180" y="196" width="24" height="5" rx="2.5" fill="#FFF8F0"/>' +
+      '<ellipse cx="192" cy="205" rx="13" ry="6.5" fill="url(#sLav)"/><path d="M180 197.5q2 2 4 0t4 0 4 0 4 0 4 0 4 0" stroke="#B9A3EE" stroke-width="1" fill="none"/>' + hi(186, 191, 4, 1.6, -8, .6);
+  }],
+  ['mikan', '귤', '잎 달린 주황 귤', function () {
+    return '<circle cx="192" cy="200" r="12.5" fill="url(#bOr)"/><path d="M192 188q-1 -4 -4 -5" stroke="#6B4A2E" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M192 188C196 182 203 182 206 185C202 189 196 190 192 188Z" fill="url(#sMint)"/><circle cx="192" cy="188.5" r="1.6" fill="#5E8A3A"/>' +
+      '<g fill="#E06A0C" opacity=".35"><circle cx="198" cy="203" r=".8"/><circle cx="186" cy="205" r=".8"/><circle cx="195" cy="208" r=".8"/></g>' + hi(186.5, 194, 3, 1.8, -30, .6);
+  }]
+];
+
+/* 소지품: 손이 (0, 0) 쯤을 쥠. 몸은 위(음수 y)로. 연필과 비슷한 크기(세로 80 안팎) */
+var HD = [
+  ['umbrella', '우산', '하늘색 물방울 우산', function () {
+    return '<path d="M0 -40V20Q0 27 -6 27Q-11 27 -11 22" stroke="url(#sGray)" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M-30 -36C-30 -54 -16 -64 0 -64C16 -64 30 -54 30 -36Q22 -41 15 -36Q8 -41 0 -36Q-8 -41 -15 -36Q-22 -41 -30 -36Z" fill="url(#sBlue)"/>' +
+      '<path d="M0 -64C-7 -58 -14 -46 -15 -36M0 -64C7 -58 14 -46 15 -36" stroke="#fff" stroke-width="1" opacity=".5" fill="none"/>' +
+      '<g fill="#fff" opacity=".85"><circle cx="-20" cy="-46" r="2"/><circle cx="-6" cy="-54" r="1.6"/><circle cx="9" cy="-48" r="2"/><circle cx="20" cy="-42" r="1.4"/></g>' +
+      '<circle cx="0" cy="-65" r="2.4" fill="url(#sGray)"/>' + hi(-17, -54, 6, 2.4, -30, .55);
+  }],
+  ['bouquet', '꽃다발', '분홍·노랑 꽃 + 리본', function () {
+    function fl(x, y, c) { return '<g transform="translate(' + x + ' ' + y + ')" fill="' + c + '"><circle cy="-5" r="4.4"/><circle cx="4.8" cy="-1.5" r="4.4"/><circle cx="3" cy="4" r="4.4"/><circle cx="-3" cy="4" r="4.4"/><circle cx="-4.8" cy="-1.5" r="4.4"/><circle r="3" fill="#FFC93D"/></g>'; }
+    return '<path d="M-14 -20L0 18L14 -20Z" fill="url(#sMint)"/>' +
+      '<ellipse cx="-14" cy="-26" rx="5" ry="9" fill="#6FC283" transform="rotate(-35 -14 -26)"/><ellipse cx="15" cy="-28" rx="5" ry="9" fill="#6FC283" transform="rotate(35 15 -28)"/>' +
+      fl(-8, -32, 'url(#bPink)') + fl(8, -34, '#FFFFFF') + fl(0, -46, 'url(#bPink)') + fl(-12, -48, '#FFE38A') + fl(12, -48, '#FFB3CC') +
+      '<path d="M-9 -8L0 18L9 -8Z" fill="url(#sCream)"/><path d="M-6 0q6 4 12 0l-2 6q-4 -2 -8 0z" fill="url(#sPink)"/>' +
+      '<path d="M0 3l-7 9M0 3l7 9" stroke="#F45C92" stroke-width="2" stroke-linecap="round"/>' + hi(-5, -12, 2, 6, 20, .45);
+  }],
+  ['camera', '카메라', '민트 필름 카메라', function () {
+    return '<rect x="-24" y="-30" width="48" height="32" rx="7" fill="url(#sMint)"/><rect x="-24" y="-20" width="48" height="13" fill="#2A8F6A" opacity=".25"/>' +
+      '<rect x="-16" y="-36" width="12" height="7" rx="2" fill="url(#sGray)"/><rect x="12" y="-34" width="8" height="5" rx="1.5" fill="#FFE38A"/>' +
+      '<circle cx="2" cy="-14" r="11.5" fill="url(#sGray)"/><circle cx="2" cy="-14" r="7.5" fill="url(#bLens)"/><circle cx="2" cy="-14" r="3.6" fill="#3E3A58"/>' +
+      hi(-1, -17.5, 2.2, 1.4, -30, .9) + hi(-14, -26, 7, 1.6, 0, .5) + '<rect x="-4" y="0" width="8" height="18" rx="3" fill="url(#sGray)"/>';
+  }],
+  ['globe', '지구본', '받침 달린 지구본', function () {
+    return '<path d="M-14 16H14L10 22H-10Z" fill="url(#sWood)"/><rect x="-2" y="6" width="4" height="11" fill="url(#sGold)"/>' +
+      '<path d="M-22 -26A24 24 0 0 0 4 4" stroke="url(#sGold)" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="-2" cy="-20" r="19" fill="url(#bGlobe)"/>' +
+      '<path d="M-14 -30C-9 -34 -3 -30 -6 -24C-9 -20 -15 -22 -14 -30ZM2 -34C8 -36 14 -30 12 -24C10 -20 4 -24 6 -18C8 -12 2 -6 -2 -10C-4 -14 0 -18 -2 -22C-4 -28 -2 -32 2 -34ZM-16 -14C-12 -16 -8 -12 -10 -8C-12 -4 -16 -8 -16 -14Z" fill="#8EDB86"/>' +
+      hi(-10, -30, 5, 3, -30, .7);
+  }],
+  ['uchiwa', '부채', '여름 축제 둥근 부채', function () {
+    return '<rect x="-2.5" y="-14" width="5" height="34" rx="2.5" fill="url(#sWood)"/>' +
+      '<circle cx="0" cy="-34" r="21" fill="url(#sCream)" stroke="#E7C39A" stroke-width="1.5"/>' +
+      '<path d="M-21 -34H21M0 -55V-13M-15 -49L15 -19M15 -49L-15 -19" stroke="#E7C39A" stroke-width=".8" opacity=".7"/>' +
+      '<circle cx="-6" cy="-38" r="7" fill="url(#bRed)" opacity=".9"/><path d="M4 -28q6 -6 12 0q-6 6 -12 0z" fill="#6FB8F2"/><path d="M-12 -24q4 -4 8 0q-4 4 -8 0z" fill="#6FB8F2" opacity=".8"/>' +
+      hi(-12, -46, 6, 2.4, -40, .6);
+  }],
+  ['magnifier', '돋보기', '금테 돋보기', function () {
+    return '<rect x="-3.5" y="-12" width="7" height="34" rx="3.5" fill="url(#sBrown)" transform="rotate(-18)"/>' +
+      '<circle cx="6" cy="-32" r="17" fill="url(#bLens)" opacity=".85"/><circle cx="6" cy="-32" r="17" fill="none" stroke="url(#sGold)" stroke-width="4.5"/>' +
+      hi(0, -38, 5, 2.4, -40, .9) + '<path d="M14 -24a10 10 0 0 0 4 -10" stroke="#fff" stroke-width="1.6" opacity=".6" fill="none" stroke-linecap="round"/>';
+  }],
+  ['wordcard', '단어 카드', '고리에 꿴 암기 카드', function () {
+    return '<rect x="-15" y="-34" width="30" height="20" rx="3" fill="#FFE38A" transform="rotate(14 0 -24)"/><rect x="-15" y="-36" width="30" height="20" rx="3" fill="#B9E6FF" transform="rotate(7 0 -26)"/>' +
+      '<rect x="-15" y="-38" width="30" height="20" rx="3" fill="url(#sCream)" stroke="#D8D0EC" stroke-width=".8"/>' +
+      '<path d="M-6 -29h14M-6 -24h9" stroke="#8E87B8" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<circle cx="-10" cy="-34" r="4.2" fill="none" stroke="url(#sSil)" stroke-width="2"/>' +
+      '<rect x="-3" y="-17" width="6" height="34" rx="3" fill="url(#sPink)"/>' + hi(-8, -36, 5, 1.2, 0, .6);
+  }],
+  ['tumbler', '텀블러', '라벤더 텀블러 · 빨대', function () {
+    return '<path d="M8 -46L12 -64" stroke="#FF9DB8" stroke-width="3" stroke-linecap="round"/>' +
+      '<rect x="-14" y="-48" width="28" height="8" rx="3" fill="url(#sCream)"/>' +
+      '<path d="M-13 -40H13L10 20Q10 24 6 24H-6Q-10 24 -10 20Z" fill="url(#sLav)"/>' +
+      '<path d="M-12 -18H12L11.2 -6H-11.2Z" fill="#FFF8F0" opacity=".85"/><path d="M-5 -12a3 3 0 0 1 6 0a3 3 0 0 1 6 0q0 4 -6 7q-6 -3 -6 -7z" fill="#FF9DB8" transform="translate(-1 -1) scale(.7)"/>' +
+      hi(-7, -24, 2, 12, 0, .45);
+  }]
+];
+
+var hm = window.HubMongle, n = 0;
+function put(boxId, list, kind) {
+  var box = document.getElementById(boxId);
+  list.forEach(function (it) {
+    n++;
+    var d = document.createElement('div'); d.className = 'it';
+    var on = hm.svg(kind === 'charm' ? { charm: 'star' } : { hand: 'pencil' }, 128);
+    d.innerHTML = '<div class="on">' + on + '</div>' +
+      '<div class="ic"><svg viewBox="' + (kind === 'charm' ? '170 178 44 44' : '-36 -70 72 96') + '">' + (kind === 'charm' ? '' : '') + it[3]() + '</svg></div>' +
+      '<b><span class="n">' + n + '</span> ' + it[1] + '</b><span>' + it[2] + '</span>';
+    box.appendChild(d);
+    var g = d.querySelector(kind === 'charm' ? '.hm-p-charm' : '.hm-p-hand');
+    if (g) g.innerHTML = kind === 'charm' ? RING + it[3]() : it[3]();
+  });
+}
+put('charm', CH, 'charm');
+put('hand', HD, 'hand');
+</script>
+</body>
+</html>
