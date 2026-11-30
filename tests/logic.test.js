@@ -913,6 +913,9 @@ t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난
   assert.strictEqual(l.rows.find(x => x.me).star, me0.star + 2, '이번 달 통과 +2');
   const other = l.rows.find(x => !x.me);
   assert.ok(l.rows.every(x => /○/.test(x.name)), '이름은 가려서');
+  assert.ok(Array.isArray(l.around) && l.around.length >= 1 && l.around.length <= 6 && l.around.filter(x => x.me).length === 1, '내 주변: 나를 낀 6명까지');
+  for (let i = 1; i < l.around.length; i++) assert.ok(l.around[i - 1].star >= l.around[i].star, '내 주변도 별 많은 순');
+  assert.ok(l.around.every(x => /○/.test(x.name) && !('code' in x) && !('sortName' in x)), '내 주변도 이름을 가리고 번호는 안 나감');
   const full = T['원생'].map(x => x['이름']).find(n => n && n !== T['원생'].find(y => y['일련번호'] === 'KM482919')['이름'] && R('starRank', { tok }).data.total > 1);
   const before = R('starRank', { tok }).data.total;
   e._props.RANK_EXCLUDE = T['원생'].filter(y => y['일련번호'] !== 'KM482919').map(y => y['이름']).join(',');
