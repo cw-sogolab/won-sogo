@@ -187,7 +187,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <nav class="hub-bar" role="tablist" id="h-bar" aria-label="메뉴"></nav>
 
 <!-- 몽글이 · 허브 아이콘. 옛 마스코트(assets/mascots.js)는 몽글이가 없을 때의 대체 그림일 뿐이라 뺌 — 스프라이트 요소 1,700개가 매번 body 에 붙었음 (2026-11-30) -->
-<script src="assets/mongle.js?v=20261201h"></script>
+<script src="assets/mongle.js?v=20261201k"></script>
 <script src="home/icons.js?v=20261201h"></script>
 <script>
   HubIcons.mount();
@@ -203,7 +203,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261201j';
+  var V = '20261201k';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
