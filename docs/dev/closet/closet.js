@@ -147,11 +147,17 @@
     buying = x;
     var mine = Object.assign({}, st); mine[x.kind] = x.id;
     var pv = window.HubMongle && HubMongle.svg ? HubMongle.svg(mine, 0, { expr: 'happy', anim: true, bg: x.kind === 'bg' }) : art(x.kind, x.id);
-    openSheet(sheet('별 상점', '<div class="by"><div class="by-pv">' + pv + '</div><p class="by-nm">' + esc(x.name) + '</p>' +
-      '<div class="by-row"><span>값</span><b><i class="ic">' + ic('coin') + '</i>' + x.price + '</b></div>' +
-      '<div class="by-row"><span>남은 별</span><b><i class="ic">' + ic('coin') + '</i>' + left + (ok ? ' → ' + (left - x.price) : '') + '</b></div>' +
-      (ok ? '' : '<p class="by-no">별이 ' + (x.price - left) + '개 모자라요. 퇴근 미션을 첫 도전에 통과하면 별 2개, 아이템을 얻으면 별 10개, 한 달을 완강하면 별 30개가 쌓여요.</p>') +
-      '<button type="button" class="by-go" data-buy' + (ok ? '' : ' disabled') + '>' + (ok ? '별 ' + x.price + '개로 사고 입기' : '별이 모자라요') + '</button></div>', 'buy'));
+    var coin = '<i class="ic">' + ic('coin') + '</i>', need = x.price - left, pct = Math.max(0, Math.min(100, Math.round(left / x.price * 100)));
+    var money = ok
+      ? '<div class="by-row"><span>값</span><b>' + coin + x.price + '</b></div><div class="by-row"><span>남은 별</span><b>' + coin + left + ' → ' + (left - x.price) + '</b></div>' +
+        '<button type="button" class="by-go" data-buy>별 ' + x.price + '개로 사고 입기</button>'
+      // 모자랄 때 (2026-11-30): 모은 만큼 막대 + 더 필요한 수 + 모으는 방법별 몇 번이면 되는지
+      : '<div class="by-need"><div class="by-need-top"><span class="by-more"><b class="num">' + need + '</b>개 더 모으면 돼요</span><span class="by-cnt">' + coin + '<b class="num">' + left + '</b><em class="num">/ ' + x.price + '</em></span></div>' +
+          '<div class="by-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + x.price + '" aria-valuenow="' + left + '" aria-label="모은 별"><i style="width:' + pct + '%"></i></div></div>' +
+        '<p class="by-how-t">한 가지 방법으로만 모은다면</p><ul class="by-how">' + [['quiz', 2, '퇴근 미션 첫 도전 통과', '번'], ['item', 10, '새 아이템 얻기', '개'], ['full', 30, '한 달 완강', '번']].map(function (w) {
+          return '<li class="' + w[0] + '"><span class="pl">' + coin + '<b class="num">+' + w[1] + '</b></span><span class="tx">' + w[2] + '</span><span class="n"><b class="num">' + Math.ceil(need / w[1]) + '</b>' + w[3] + '</span></li>';
+        }).join('') + '</ul><button type="button" class="by-go sub" data-gd-close>확인</button>';
+    openSheet(sheet('별 상점', '<div class="by"><div class="by-pv">' + pv + '</div><p class="by-nm">' + esc(x.name) + '</p>' + money + '</div>', 'buy'));
   }
   function doBuy(btn) {
     var x = buying; if (!x || !O.session.buy) return;

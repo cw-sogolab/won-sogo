@@ -132,7 +132,6 @@
 .closet .by-row b{display:inline-flex;align-items:center;gap:5px;font:800 16px var(--fn);color:var(--ink)}
 .closet .by-row .ic,.closet .sr-st .ic{width:18px;height:18px;display:inline-grid}
 .closet .by-row .ic svg,.closet .sr-st .ic svg{width:100%;height:100%}
-.closet .by-no{font-size:13px!important;color:var(--warn)!important;font-weight:700}
 .closet .by-go{margin-top:4px;height:52px;border:0;border-radius:18px;background:var(--pt);color:#fff;font:800 16px var(--f);cursor:pointer;box-shadow:0 6px 0 var(--pt-d);transition:transform .14s var(--spring)}
 .closet .by-go:active{transform:translateY(3px);box-shadow:0 3px 0 var(--pt-d)}
 .closet .by-go:disabled{background:var(--track);color:var(--sub);box-shadow:none;cursor:default}
@@ -192,3 +191,27 @@
 .closet .sr-mybar b{font:800 19px var(--fn)}
 .closet .sr-mybar i{flex:1}
 .closet .sr-mybar .sr-st{color:var(--card);opacity:1;font-size:17px}
+
+/* 별이 모자랄 때 (2026-11-30) */
+.closet .by-need{padding:16px;border-radius:20px;background:var(--ing-b)}
+.closet .by-need-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px}
+.closet .by-more{font-size:15px;font-weight:800;color:var(--ink)}
+.closet .by-more b{font:800 30px/1 var(--fn);color:var(--warn);margin-right:2px}
+.closet .by-cnt{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.closet .by-cnt .ic,.closet .by-how .ic{width:18px;height:18px;display:inline-grid}
+.closet .by-cnt .ic svg,.closet .by-how .ic svg{width:100%;height:100%}
+.closet .by-cnt b{font:800 18px var(--fn);color:var(--ink)}
+.closet .by-cnt em{font:800 13px var(--fn);font-style:normal;color:var(--ing-t)}
+.closet .by-bar{height:16px;border-radius:99px;background:var(--card);box-shadow:inset 0 2px 4px rgba(120,80,0,.16);overflow:hidden}
+.closet .by-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(180deg,#FFE17A,var(--gold));box-shadow:inset 0 3px 3px rgba(255,255,255,.55)}
+@media (prefers-reduced-motion:no-preference){.closet .by-bar i{animation:by-fill .8s cubic-bezier(.2,.8,.2,1) .15s both}}
+@keyframes by-fill{from{width:0}}
+.closet .by-how-t{margin:8px 2px 0!important;font-size:13px!important;font-weight:800;color:var(--sub)!important}
+.closet .by-how{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.closet .by-how li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;border-radius:15px;background:var(--soft)}
+.closet .by-how .pl{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:28px;border-radius:14px;background:var(--card)}
+.closet .by-how .pl b{font:800 13.5px var(--fn);color:var(--ink)}
+.closet .by-how .tx{font-size:14px;font-weight:700;color:var(--ink)}
+.closet .by-how .n{font-size:12.5px;font-weight:800;color:var(--sub);white-space:nowrap}
+.closet .by-how .n b{font:800 18px var(--fn);color:var(--pt);margin-right:1px}
+.closet .by-go.sub{background:var(--pt-l);color:var(--pt-d);box-shadow:0 5px 0 color-mix(in srgb,var(--pt) 22%,transparent)}
