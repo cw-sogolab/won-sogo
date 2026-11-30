@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>배경 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+/* 꾸미기 배경 퀄리티 시안 A~C (2026-11-30). 같은 장면(에펠탑)을 세 가지 그림 방식으로. 고른 방식으로 배경 전부를 다시 그림 */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased;padding:24px 16px 60px}
+.top{max-width:1240px;margin:0 auto 18px}
+.top h1{font-size:15px;font-weight:800;color:var(--sub)}
+.grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:22px}
+.opt>p{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.opt>p b{font:800 13px var(--f);color:#fff;background:var(--pt);border-radius:10px;padding:4px 10px}
+.opt>p span{font-size:13.5px;color:var(--sub);font-weight:700}
+.card{position:relative;border-radius:28px;overflow:hidden;box-shadow:var(--sh);aspect-ratio:5/3;background:#ddd}
+.card svg.bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.card .ch{position:absolute;left:50%;bottom:6%;width:34%;transform:translateX(-50%)}
+.card .ch svg{width:100%;height:auto;display:block}
+.sq{display:flex;gap:10px;margin-top:10px}
+.sq .card{aspect-ratio:1;width:120px;border-radius:24px}
+.sq .card .ch{width:62%}
+</style>
+<script src="../assets/mongle.js"></script>
+</head>
+<body>
+<div class="top"><h1>꾸미기 배경 시안 — 같은 에펠탑 장면을 세 가지 방식으로 그렸어요. 고르신 방식으로 배경 14개를 모두 다시 그려요.</h1></div>
+<div class="grid" id="grid"></div>
+<script>
+/* ── 공통: 결(종이 질감) 필터 · 비네트 ── */
+function grain(id, op) { return '<filter id="' + id + '" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ' + op + ' 0"/></filter>'; }
+var EF = 'M-38 0C-28 -26 -18 -56 -10 -96L-6 -146L-2.2 -176H2.2L6 -146L10 -96C18 -56 28 -26 38 0H25C18 -15 9 -23 0 -23C-9 -23 -18 -15 -25 0Z';
+
+/* ── A. 깊이감 일러스트: 원근(먼 곳일수록 흐리고 푸르게) · 햇살 · 결 ── */
+function A() {
+  var s = '<defs>' +
+    '<linearGradient id="a-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7DB8F7"/><stop offset=".45" stop-color="#BFD9FA"/><stop offset=".78" stop-color="#FFE0E6"/><stop offset="1" stop-color="#FFF1DE"/></linearGradient>' +
+    '<radialGradient id="a-sun" cx=".24" cy=".3" r=".55"><stop offset="0" stop-color="#FFF9E6" stop-opacity=".95"/><stop offset=".35" stop-color="#FFE9C2" stop-opacity=".45"/><stop offset="1" stop-color="#FFE9C2" stop-opacity="0"/></radialGradient>' +
+    '<linearGradient id="a-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D8DFF5"/><stop offset="1" stop-color="#E9E6F4"/></linearGradient>' +
+    '<linearGradient id="a-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B7C0E6"/><stop offset="1" stop-color="#CFCBE6"/></linearGradient>' +
+    '<linearGradient id="a-tw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C99A7A"/><stop offset=".45" stop-color="#9C6E55"/><stop offset="1" stop-color="#6A4636"/></linearGradient>' +
+    '<pattern id="a-lat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6M0 0H6" stroke="#3E271C" stroke-width=".8" opacity=".55"/></pattern>' +
+    '<clipPath id="a-tc"><path d="' + EF + '"/></clipPath>' +
+    '<radialGradient id="a-tr1" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#C8F0A6"/><stop offset=".55" stop-color="#7CC777"/><stop offset="1" stop-color="#3F8F5A"/></radialGradient>' +
+    '<radialGradient id="a-tr2" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#A7DE95"/><stop offset=".6" stop-color="#5FAE69"/><stop offset="1" stop-color="#2F7448"/></radialGradient>' +
+    '<linearGradient id="a-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE5A0"/><stop offset="1" stop-color="#86C67B"/></linearGradient>' +
+    '<linearGradient id="a-p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8EEDD"/><stop offset="1" stop-color="#E5D2B4"/></linearGradient>' +
+    '<radialGradient id="a-cl" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#F6F4FF"/><stop offset="1" stop-color="#D9DDF5"/></radialGradient>' +
+    '<radialGradient id="a-vig" cx=".5" cy=".55" r=".75"><stop offset=".6" stop-color="#2B1F4A" stop-opacity="0"/><stop offset="1" stop-color="#2B1F4A" stop-opacity=".22"/></radialGradient>' +
+    '<filter id="a-soft"><feGaussianBlur stdDeviation="1.2"/></filter><filter id="a-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="14"/></filter><filter id="a-far-b"><feGaussianBlur stdDeviation=".8"/></filter>' + grain('a-gr', .07) + '</defs>';
+  s += '<rect width="400" height="240" fill="url(#a-sky)"/><rect width="400" height="240" fill="url(#a-sun)"/>' +
+    '<circle cx="96" cy="70" r="17" fill="#FFF7DE"/>' +
+    '<g opacity=".35" fill="#FFFBEA"><path d="M96 70L-20 240H40Z"/><path d="M96 70L120 240H170Z"/><path d="M96 70L230 240H260Z"/></g>';
+  function cloud(x, y, k) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><ellipse cx="0" cy="12" rx="46" ry="6" fill="#B9C2E8" opacity=".35" filter="url(#a-soft)"/><g fill="url(#a-cl)"><circle cx="-26" cy="2" r="13"/><circle cx="-8" cy="-8" r="18"/><circle cx="12" cy="-3" r="15"/><circle cx="30" cy="5" r="10"/><rect x="-40" y="0" width="80" height="13" rx="6.5"/></g><ellipse cx="-12" cy="-14" rx="8" ry="3" fill="#fff" opacity=".9"/></g>'; }
+  s += cloud(70, 40, .8) + cloud(250, 30, .55) + cloud(355, 62, .45);
+  // 먼 도시 (돔·첨탑) — 흐리고 푸르게
+  s += '<g filter="url(#a-far-b)"><path d="M0 170V150H18V142H30V150H44V136H52V128H56V136H64V150H80V146H96V138C96 128 110 128 110 138V146H124V152H150V144H164V152H200V148H230V140H244V150H270V146H300V156H400V170Z" fill="url(#a-far)"/></g>';
+  // 중간 도시 (오스만 건물 · 지붕창)
+  var mid = 'M0 180V162L10 156H40L46 162V180Z M44 180V158L52 152H86L92 158V180Z M90 180V166L96 160H124L130 166V180Z M300 180V160L306 154H340L346 160V180Z M344 180V164L350 158H400V180Z';
+  s += '<path d="' + mid + '" fill="url(#a-mid)"/>';
+  var win = ''; [[14, 166], [24, 166], [34, 166], [56, 162], [66, 162], [76, 162], [100, 170], [112, 170], [310, 164], [322, 164], [334, 164], [356, 168], [370, 168], [384, 168]].forEach(function (w) { win += '<rect x="' + w[0] + '" y="' + w[1] + '" width="4" height="6" rx="1" fill="#E9ECFA" opacity=".85"/>'; });
+  s += win;
+  // 에펠탑 — 뒤에 은은한 빛, 몸통 그라데이션 + 격자 + 층
+  s += '<g transform="translate(318 196)"><ellipse cx="0" cy="-80" rx="52" ry="96" fill="#FFF4E6" opacity=".3" filter="url(#a-glow)"/>' +
+    '<path d="' + EF + '" fill="url(#a-tw)"/><g clip-path="url(#a-tc)"><rect x="-40" y="-180" width="80" height="180" fill="url(#a-lat)"/><rect x="-40" y="-180" width="24" height="180" fill="#fff" opacity=".18"/></g>' +
+    '<rect x="-22" y="-66" width="44" height="6" rx="2" fill="#5A3A2C"/><rect x="-22" y="-66" width="44" height="2" rx="1" fill="#E7C7A8" opacity=".6"/>' +
+    '<rect x="-13" y="-106" width="26" height="5" rx="2" fill="#5A3A2C"/><rect x="-7" y="-150" width="14" height="4" rx="1.5" fill="#5A3A2C"/>' +
+    '<path d="M0 -176V-192" stroke="#5A3A2C" stroke-width="1.8"/><circle cx="0" cy="-193" r="1.8" fill="#FF7A6A"/></g>';
+  // 들판·길
+  s += '<path d="M0 186Q120 172 200 180T400 176V240H0Z" fill="url(#a-g)"/>' +
+    '<path d="M180 180H220C236 200 278 226 322 240H78C122 226 164 200 180 180Z" fill="url(#a-p)"/>' +
+    '<path d="M186 190H214M176 206H224M164 224H236" stroke="#D9C4A2" stroke-width="1.2" opacity=".7"/>';
+  // 가로수 (앞일수록 크고 진하게)
+  function tree(x, y, k, g) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><ellipse cx="0" cy="2" rx="22" ry="4" fill="#2F6B43" opacity=".25"/><rect x="-2.5" y="-14" width="5" height="16" rx="2" fill="#7A5A45"/><g fill="url(#' + g + ')"><circle cx="-10" cy="-22" r="13"/><circle cx="8" cy="-24" r="14"/><circle cx="0" cy="-36" r="13"/></g><ellipse cx="-4" cy="-38" rx="5" ry="3" fill="#fff" opacity=".45"/></g>'; }
+  s += tree(26, 196, 1.15, 'a-tr2') + tree(62, 190, .95, 'a-tr1') + tree(94, 186, .75, 'a-tr1') + tree(122, 183, .55, 'a-tr2') + tree(388, 200, 1.2, 'a-tr2');
+  // 꽃·풀결
+  var fl = ''; [[20, 222, '#FF9DB8'], [40, 230, '#FFE27A'], [60, 218, '#fff'], [348, 224, '#FF9DB8'], [366, 232, '#fff'], [380, 218, '#FFE27A']].forEach(function (f) { fl += '<circle cx="' + f[0] + '" cy="' + f[1] + '" r="2.6" fill="' + f[2] + '"/><circle cx="' + f[0] + '" cy="' + f[1] + '" r="1" fill="#FFC93D"/>'; });
+  s += fl + '<rect width="400" height="240" fill="url(#a-vig)"/><rect width="400" height="240" filter="url(#a-gr)"/>';
+  return s;
+}
+
+/* ── B. 3D 클레이 디오라마: 몽글이와 같은 점토 질감 · 둥근 볼륨 · 부드러운 그림자 ── */
+function B() {
+  var s = '<defs>' +
+    '<linearGradient id="b-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9D4FF"/><stop offset="1" stop-color="#F3E9FF"/></linearGradient>' +
+    '<radialGradient id="b-cl" cx=".38" cy=".3" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".65" stop-color="#F1F0FF"/><stop offset="1" stop-color="#C9CDF0"/></radialGradient>' +
+    '<linearGradient id="b-tw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E3B99A"/><stop offset=".4" stop-color="#C08868"/><stop offset="1" stop-color="#8A5A44"/></linearGradient>' +
+    '<radialGradient id="b-tr" cx=".33" cy=".28" r=".8"><stop offset="0" stop-color="#DDF9C2"/><stop offset=".45" stop-color="#8FD883"/><stop offset="1" stop-color="#3E9A5E"/></radialGradient>' +
+    '<radialGradient id="b-tr2" cx=".33" cy=".28" r=".8"><stop offset="0" stop-color="#FFE0EC"/><stop offset=".5" stop-color="#FFA8C6"/><stop offset="1" stop-color="#E06C97"/></radialGradient>' +
+    '<linearGradient id="b-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CDEFB2"/><stop offset="1" stop-color="#A3DC8E"/></linearGradient>' +
+    '<linearGradient id="b-side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C89A6E"/><stop offset="1" stop-color="#9C6E48"/></linearGradient>' +
+    '<linearGradient id="b-path" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4E2"/><stop offset="1" stop-color="#F1DCBE"/></linearGradient>' +
+    '<filter id="b-sh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter>' +
+    '<filter id="b-clay"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="b"/><feOffset dx="-1.6" dy="-2" result="o"/><feComposite in="o" in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="in"/><feFlood flood-color="#3A2A6E" flood-opacity=".22"/><feComposite in2="in" operator="in"/><feComposite in2="SourceGraphic" operator="over"/></filter>' + grain('b-gr', .045) + '</defs>';
+  s += '<rect width="400" height="240" fill="url(#b-sky)"/>';
+  function cl(x, y, k) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><ellipse cx="2" cy="16" rx="40" ry="6" fill="#8E95D6" opacity=".25" filter="url(#b-sh)"/><g fill="url(#b-cl)" filter="url(#b-clay)"><circle cx="-22" cy="4" r="14"/><circle cx="-4" cy="-8" r="19"/><circle cx="16" cy="0" r="15"/><rect x="-36" y="2" width="68" height="15" rx="7.5"/></g><ellipse cx="-10" cy="-16" rx="7" ry="3.5" fill="#fff"/></g>'; }
+  s += cl(78, 46, .9) + cl(300, 34, .6) + cl(200, 70, .38);
+  // 디오라마 판: 윗면 + 두께
+  s += '<ellipse cx="200" cy="232" rx="210" ry="30" fill="#5B4A9A" opacity=".18" filter="url(#b-sh)"/>' +
+    '<path d="M-10 196Q200 168 410 196V246H-10Z" fill="url(#b-side)"/><path d="M-10 190Q200 162 410 190V200Q200 172 -10 200Z" fill="url(#b-top)"/>' +
+    '<path d="M-10 196Q200 168 410 196V246H-10Z" fill="url(#b-top)"/>' +
+    '<path d="M170 178H230C246 200 290 226 330 246H70C110 226 154 200 170 178Z" fill="url(#b-path)"/>' +
+    '<path d="M-10 196Q200 168 410 196" stroke="#fff" stroke-width="2.4" opacity=".55" fill="none"/>';
+  // 점토 에펠탑: 통통한 층 쌓기
+  s += '<g transform="translate(318 188)"><ellipse cx="0" cy="4" rx="40" ry="7" fill="#5B4A9A" opacity=".25" filter="url(#b-sh)"/>' +
+    '<g filter="url(#b-clay)" fill="url(#b-tw)"><path d="M-36 0C-30 -16 -22 -32 -15 -50H15C22 -32 30 -16 36 0H22C17 -10 9 -15 0 -15C-9 -15 -17 -10 -22 0Z"/><rect x="-22" y="-56" width="44" height="9" rx="4.5"/><path d="M-13 -56L-8 -104H8L13 -56Z"/><rect x="-13" y="-110" width="26" height="8" rx="4"/><path d="M-6 -110L-2.5 -160H2.5L6 -110Z"/><circle cx="0" cy="-164" r="5"/></g>' +
+    '<path d="M-10 -52L-6 -100M-4 -108L-1 -156" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/><ellipse cx="-14" cy="-53" rx="7" ry="2" fill="#fff" opacity=".6"/></g>';
+  // 점토 나무: 막대 + 공
+  function lol(x, y, k, g) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><ellipse cx="0" cy="2" rx="16" ry="4" fill="#3E2E6E" opacity=".22" filter="url(#b-sh)"/><rect x="-3" y="-22" width="6" height="24" rx="3" fill="#A97A55"/><circle cx="0" cy="-34" r="18" fill="url(#' + g + ')" filter="url(#b-clay)"/><ellipse cx="-6" cy="-42" rx="6" ry="4" fill="#fff" opacity=".75"/></g>'; }
+  s += lol(34, 200, 1.1, 'b-tr') + lol(76, 190, .85, 'b-tr2') + lol(110, 184, .6, 'b-tr') + lol(382, 204, 1, 'b-tr2');
+  // 점토 꽃
+  var fl = ''; [[22, 226, '#FFB3CB'], [50, 236, '#FFE58A'], [356, 230, '#FFB3CB'], [376, 238, '#BFE2FF']].forEach(function (f) { fl += '<circle cx="' + f[0] + '" cy="' + f[1] + '" r="4.5" fill="' + f[2] + '" filter="url(#b-clay)"/><circle cx="' + (f[0] - 1.3) + '" cy="' + (f[1] - 1.5) + '" r="1.4" fill="#fff" opacity=".8"/>'; });
+  s += fl + '<rect width="400" height="240" filter="url(#b-gr)"/>';
+  return s;
+}
+
+/* ── C. 여행 포스터: 노을 그라데이션 · 큰 해 · 진한 실루엣 · 결 ── */
+function C() {
+  var s = '<defs>' +
+    '<linearGradient id="c-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B5FC7"/><stop offset=".38" stop-color="#C77DC4"/><stop offset=".68" stop-color="#FF9E8E"/><stop offset="1" stop-color="#FFD9A8"/></linearGradient>' +
+    '<radialGradient id="c-sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF3C9"/><stop offset=".7" stop-color="#FFD58A"/><stop offset="1" stop-color="#FFB86B"/></radialGradient>' +
+    '<radialGradient id="c-halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE2A8" stop-opacity=".7"/><stop offset="1" stop-color="#FFE2A8" stop-opacity="0"/></radialGradient>' +
+    '<clipPath id="c-tc"><path d="' + EF + '"/></clipPath>' + grain('c-gr', .1) + '</defs>';
+  s += '<rect width="400" height="240" fill="url(#c-sky)"/>' +
+    '<circle cx="292" cy="128" r="110" fill="url(#c-halo)"/><circle cx="292" cy="128" r="58" fill="url(#c-sun)"/>' +
+    '<g stroke="#FFE7B8" stroke-width="2.2" opacity=".55"><path d="M226 150H358M232 162H352M240 174H344"/></g>';
+  // 먼 도시 세 겹 (뒤로 갈수록 밝게)
+  s += '<path d="M0 178V160H20V150H34V160H52V142H62V134H66V142H74V160H96V154H120V146C120 136 134 136 134 146V154H160V162H400V178Z" fill="#B46FA8" opacity=".75"/>' +
+    '<path d="M0 190V172H30V166H58V172H80V160H104V168H140V174H250V168H300V174H400V190Z" fill="#8A4F96"/>';
+  // 에펠탑 실루엣
+  s += '<g transform="translate(292 196)"><path d="' + EF + '" fill="#3A2350"/><g clip-path="url(#c-tc)"><path d="M-30 -6L22 -40M30 -6L-22 -40M-22 -40L12 -70M22 -40L-12 -70M-12 -70L7 -96M12 -70L-7 -96M-8 -100L4 -130M8 -100L-4 -130" stroke="#6A3E7E" stroke-width="1.2"/></g>' +
+    '<rect x="-22" y="-66" width="44" height="5" rx="1.5" fill="#2A1840"/><rect x="-13" y="-106" width="26" height="4" rx="1.5" fill="#2A1840"/><path d="M0 -176V-192" stroke="#2A1840" stroke-width="1.8"/></g>';
+  // 새
+  s += '<g fill="none" stroke="#3A2350" stroke-width="1.6" stroke-linecap="round"><path d="M70 62q5 -5 10 0q5 -5 10 0"/><path d="M98 76q3.5 -3.5 7 0q3.5 -3.5 7 0"/><path d="M120 54q3 -3 6 0q3 -3 6 0"/></g>';
+  // 땅
+  s += '<path d="M0 200Q200 186 400 200V240H0Z" fill="#2E1C45"/><path d="M170 196H230C246 212 290 230 330 240H70C110 230 154 212 170 196Z" fill="#4A2F62"/>' +
+    '<path d="M0 200Q200 186 400 200" stroke="#FFB98A" stroke-width="1.6" opacity=".6" fill="none"/>' +
+    '<rect width="400" height="240" filter="url(#c-gr)"/>';
+  return s;
+}
+
+var OPTS = [['A', '깊이감 일러스트 — 먼 곳은 흐리고 푸르게, 햇살·결·그림자로 깊이', A], ['B', '3D 클레이 디오라마 — 몽글이와 같은 점토 질감, 둥근 볼륨', B], ['C', '여행 포스터 — 노을 그라데이션, 큰 해, 진한 실루엣', C]];
+document.getElementById('grid').innerHTML = OPTS.map(function (o) {
+  var bg = '<svg class="bg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">' + o[2]() + '</svg>';
+  var ch = '<div class="ch">' + HubMongle.svg({ body: 'lavender', hat: 'beret' }, 200, { anim: false }) + '</div>';
+  return '<div class="opt"><p><b>' + o[0] + '</b><span>' + o[1] + '</span></p><div class="card">' + bg + ch + '</div></div>';
+}).join('');
+</script>
+</body>
+</html>
