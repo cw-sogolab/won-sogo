@@ -28,19 +28,19 @@
 <!-- 옛 토큰(app.css — 아직 그 이름을 쓰는 모듈용)을 먼저 두고 바로 위에 디자인 토큰 ds.css 를 얹음(같은 이름은 ds 가 이김).
      아래 <style> 첫 규칙이 옛 이름을 ds 토큰에 이어 붙여, 옛 모듈도 data-theme 를 따라가게 함 -->
 <link rel="stylesheet" href="assets/app.css">
-<link rel="stylesheet" href="assets/ds.css?v=20261201f">
+<link rel="stylesheet" href="assets/ds.css?v=20261201g">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261201f">
-<link rel="stylesheet" href="grades-native/gr.css?v=20261201f">
-<link rel="stylesheet" href="home/home.css?v=20261201f">
-<link rel="stylesheet" href="closet/closet.css?v=20261201f">
-<link rel="stylesheet" href="settings/settings.css?v=20261201f">
-<link rel="stylesheet" href="course/course.css?v=20261201f">
-<link rel="stylesheet" href="curriculum/cur.css?v=20261201f">
-<link rel="stylesheet" href="qna/qna.css?v=20261201f">
-<script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261201f">');   // 강사 화면 CSS 는 강사만 받음</script>
+<link rel="stylesheet" href="qz/quiz.css?v=20261201g">
+<link rel="stylesheet" href="grades-native/gr.css?v=20261201g">
+<link rel="stylesheet" href="home/home.css?v=20261201g">
+<link rel="stylesheet" href="closet/closet.css?v=20261201g">
+<link rel="stylesheet" href="settings/settings.css?v=20261201g">
+<link rel="stylesheet" href="course/course.css?v=20261201g">
+<link rel="stylesheet" href="curriculum/cur.css?v=20261201g">
+<link rel="stylesheet" href="qna/qna.css?v=20261201g">
+<script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261201g">');   // 강사 화면 CSS 는 강사만 받음</script>
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -128,6 +128,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 .hub .hub-kakao[hidden]{display:none}
 .hub .hub-kakao b{font-size:14.5px;font-weight:800}
 .hub .hub-kakao button{align-self:flex-start;margin-top:4px;height:38px;padding:0 16px;border:0;border-radius:12px;background:#191600;color:#FEE500;font:inherit;font-weight:800;cursor:pointer}
+.hub .hub-guide{display:block;margin-top:14px;text-align:center;font-size:13.5px;font-weight:700;color:var(--pt);text-decoration:none}
+.hub .hub-guide b{text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body class="hub">
@@ -153,6 +155,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
       <label class="hub-rem"><input type="checkbox" id="h-rem"> 이 기기에서 기억하기</label>
       <button class="hub-go" id="h-go" type="button">들어가기</button>
       <div class="hub-err" id="h-err" role="alert"></div>
+      <a class="hub-guide" href="guide/" target="_blank" rel="noopener">처음이라면 <b>사용 방법</b>을 먼저 읽어 주세요 ›</a>
       <a class="hub-getno" href="https://open.kakao.com/o/sFh5or9h" target="_blank" rel="noopener"><b>번호가 아직 없나요?</b><span>현채원T 카카오톡으로 「○○반 ○○○인데 cw-sogolab 코드 받을 수 있을까요?」라고 보내 주세요 ›</span></a>
     </div>
     <div class="hub-foot">made by cw-sogolab</div>
@@ -184,8 +187,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <nav class="hub-bar" role="tablist" id="h-bar" aria-label="메뉴"></nav>
 
 <!-- 몽글이 · 허브 아이콘. 옛 마스코트(assets/mascots.js)는 몽글이가 없을 때의 대체 그림일 뿐이라 뺌 — 스프라이트 요소 1,700개가 매번 body 에 붙었음 (2026-11-30) -->
-<script src="assets/mongle.js?v=20261201f"></script>
-<script src="home/icons.js?v=20261201f"></script>
+<script src="assets/mongle.js?v=20261201g"></script>
+<script src="home/icons.js?v=20261201g"></script>
 <script>
   HubIcons.mount();
   if (window.HubMongle) {
@@ -196,11 +199,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </script>
 <script src="../assets/config.js"></script>
 <script src="assets/core.js"></script>
-<script src="hub-session.js?v=20261201f"></script>
+<script src="hub-session.js?v=20261201g"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261201f';
+  var V = '20261201g';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
