@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '51ffee1314';
+  var VERSION = '5e8f3e6845';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1569,13 +1569,12 @@ var Logic = (function () {
 
   /* ---------- 몽글이 꾸미기 (2026-11-26, docs/dev/DESIGN.md 2·3번) ----------
    * 아이템 목록은 DESIGN.md 표와 id·kind·grade 가 같아야 함 (3D 렌더 파일 이름). id 는 종류(kind) 안에서만 하나 — 「none」「star」는 여러 종류에 있음.
-   * 얻는 조건은 쌓인 기록으로 계산(따로 저장 안 함): basic = 처음부터, hip = 성실(출석·숙제·퇴근 미션·질문), rare = 성적(소테스트·월말테스트).
+   * 얻는 조건은 쌓인 기록으로 계산(따로 저장 안 함): basic = 처음부터, hip = 성실(출석·숙제·퇴근 미션·질문), rare = 성적(아래).
    *   출석한 날 = 접속기록(로그인·자동 로그인) 날짜 ∪ 퇴근 미션(수업, 연습 제외) 기록 날짜. 연속 = 지금까지 가장 길게 이어진 날 수.
    *   퇴근 미션 = 퀴즈기록 중 번호가 내 번호인 줄(원외생 제외). 「연습」(반 「연습」 또는 범위 「연습 · …」)은 참가·통과에 안 넣고 연습 문제 수에만.
    *   첫 도전 통과 = 첫시도정답이 n/n. 숙제 기한 내 = 학생이 직접 낸(대리입력 아님) 숙제 중 처음 낸 시각 ≤ 마감(마감을 모르면 기한 내로 셈).
-   *   소테스트·월말테스트 = 시험 「종류」 그대로. 학생이 직접 입력하는 「EJU 기출」과 문항 수보다 큰 점수(입력 오타)는 뺌. 월말 점수는 100점 만점 환산(맞은 수/문항 수×100), 한 달에 여러 개면 그 달 평균.
-   *   「지난달보다 +10점」 = 월말을 본 달끼리 바로 앞 달과 비교해 가장 많이 오른 점수.
-   * 별(★) = 얻은 아이템 수(기본·상점 제외) × 10 + 퇴근 미션 첫 도전 통과 수 × 2 + 완강(반·달) 수 × 30 (값은 가안 — 완강은 아래 「출석·완강」). 남은 별 = 모은 별 − 상점에서 쓴 별.
+   *   rare = 성적 달성 횟수(rareWin)마다 하나씩 (2026-11-30): 개념·단풀 월말테스트 반 3등 안, 실전 EJU 기출 회차 1등, 4명 이상 응시한 시험만.
+   * * 별(★) = 얻은 아이템 수(기본·상점 제외) × 10 + 퇴근 미션 첫 도전 통과 수 × 2 + 완강(반·달) 수 × 30 (값은 가안 — 완강은 아래 「출석·완강」). 남은 별 = 모은 별 − 상점에서 쓴 별.
  * 별 상점(grade 'shop', 2026-11-29): 「별구매」 표에 줄이 있으면 가짐. CHAR_UNLOCK_ALL 과 상관없이 산 것만.
  * 이번 달 별 = (지금 모은 별) − (이번 달 첫날 전까지의 기록으로 계산한 모은 별). 별 랭킹(starRank)은 이 값으로 전체 한 줄(반 구분 없음).
    * 서버 설정 CHAR_UNLOCK_ALL=Y 면 모든 아이템 owned (시험용) — cond·progress·별은 그대로 규칙대로. */
@@ -1587,23 +1586,23 @@ var Logic = (function () {
     ['body', 'lavender', '라벤더', 'basic'], ['body', 'peach', '피치', 'basic'],
     ['body', 'mint', '민트', 'hip', '3일 연속 출석', 'streak', 3],
     ['body', 'sky', '스카이', 'hip', '7일 연속 출석', 'streak', 7],
-    ['body', 'butter', '버터', 'rare', '소테스트 만점', 'smallFull', 1, 'mockTop3', 1],
+    ['body', 'butter', '버터', 'rare', '성적 달성 2번', 'rareWin', 2],
     ['hat', 'none', '없음', 'basic'], ['hat', 'cap', '캡', 'basic'],
     ['hat', 'beanie', '비니', 'hip', '퇴근 미션 10회 참가', 'quizN', 10],
     ['hat', 'headphone', '헤드폰', 'hip', '퇴근 미션 30회 참가', 'quizN', 30],
     ['hat', 'hood', '후드', 'hip', '숙제 기한 내 10번', 'hwOnTime', 10],
     ['hat', 'bucket', '버킷햇', 'hip', '숙제 기한 내 30번', 'hwOnTime', 30],
-    ['hat', 'crown', '왕관', 'rare', '월말테스트 95% 이상', 'monthBest', 95, 'mockTop3', 1],
+    ['hat', 'crown', '왕관', 'rare', '성적 달성 7번', 'rareWin', 7],
     ['glasses', 'none', '없음', 'basic'], ['glasses', 'round', '동글 안경', 'basic'],
     ['glasses', 'sun', '선글라스', 'hip', '퇴근 미션 첫 도전 통과 5번', 'passN', 5],
     ['glasses', 'square', '네모 안경', 'hip', '퇴근 미션 첫 도전 통과 20번', 'passN', 20],
-    ['glasses', 'star', '별 안경', 'rare', '월말테스트 80% 이상', 'monthBest', 80, 'mockTop3', 1],
+    ['glasses', 'star', '별 안경', 'rare', '성적 달성 1번', 'rareWin', 1],
     ['charm', 'none', '없음', 'basic'], ['charm', 'star', '별 키링', 'basic'],
     ['charm', 'heart', '하트', 'hip', 'QnA 첫 질문', 'qna', 1],
     ['charm', 'bolt', '번개', 'hip', '퇴근 미션 연습 100문제', 'pracQ', 100],
     ['charm', 'chain', '체인', 'hip', '출석 30일', 'days', 30],
-    ['charm', 'fuji', '후지산', 'rare', '지난달보다 월말 +10점', 'monthUp', 10, 'mockTop3', 1],
-    ['charm', 'sakura', '벚꽃', 'rare', '소테스트 만점 5번', 'smallFull', 5, 'mockTop3', 5],
+    ['charm', 'fuji', '후지산', 'rare', '성적 달성 3번', 'rareWin', 3],
+    ['charm', 'sakura', '벚꽃', 'rare', '성적 달성 4번', 'rareWin', 4],
     // 별 상점 (2026-11-29 — 조건 아이템과 따로, 별로 삼. 값은 가안): [kind, id, 이름, 'shop', 별]
     //   단색 몸 색 40 · 그라데이션 몸 색 120~150(별로만 살 수 있음) · 동물 귀·리본 등 머리 장식 · 간식 키링
     ['body', 'coral', '코랄', 'shop', 40], ['body', 'mocha', '모카', 'shop', 40], ['body', 'night', '나이트', 'shop', 40], ['body', 'cream', '크림', 'shop', 40],
@@ -1615,11 +1614,11 @@ var Logic = (function () {
     // 배경(bg)·소지품(hand) — 2026-11-30 추가. 조건·값은 가안
     ['bg', 'none', '없음', 'basic'],
     ['bg', 'desk', '공부방', 'hip', '출석 14일', 'days', 14],
-    ['bg', 'sakura', '벚꽃길', 'rare', '월말테스트 90% 이상', 'monthBest', 90, 'mockTop3', 1],
+    ['bg', 'sakura', '벚꽃길', 'rare', '성적 달성 6번', 'rareWin', 6],
     ['bg', 'sky', '푸른 하늘', 'shop', 40], ['bg', 'night', '밤하늘', 'shop', 60], ['bg', 'beach', '바닷가', 'shop', 60], ['bg', 'torii', '도리이', 'shop', 80], ['bg', 'tokyo', '도쿄 야경', 'shop', 100],
     ['hand', 'none', '없음', 'basic'], ['hand', 'pencil', '연필', 'basic'],
     ['hand', 'book', '책', 'hip', '숙제 기한 내 20번', 'hwOnTime', 20],
-    ['hand', 'trophy', '트로피', 'rare', '소테스트 만점 3번', 'smallFull', 3, 'mockTop3', 3],
+    ['hand', 'trophy', '트로피', 'rare', '성적 달성 5번', 'rareWin', 5],
     ['hand', 'balloon', '풍선', 'shop', 30], ['hand', 'icecream', '아이스크림', 'shop', 30], ['hand', 'bubbletea', '버블티', 'shop', 40], ['hand', 'passport', '여권', 'shop', 50], ['hand', 'lightstick', '응원봉', 'shop', 50]
   ].map(function (a) {
     if (a[3] === 'shop') return { kind: a[0], id: a[1], name: a[2], grade: 'shop', cond: '상점 · 별 ' + a[4] + '개', price: a[4], stat: '', goal: 0, alt: null };
@@ -1627,6 +1626,7 @@ var Logic = (function () {
     var alt = a[7] ? { stat: a[7], goal: a[8], cond: '모의고사 3등 안' + (a[8] > 1 ? ' ' + a[8] + '번' : '') } : null;
     return { kind: a[0], id: a[1], name: a[2], grade: a[3], cond: (a[4] || '처음부터') + (alt ? ' · 또는 ' + alt.cond : ''), stat: a[5] || '', goal: a[6] || 0, alt: alt };
   });
+  var RARE_MIN = 4;   // 성적 달성은 이만큼 이상 응시한 시험만 인정
   var CHAR_RATE = 30, CHAR_RATE_SEC = 60;   // 꾸미기 저장은 1분에 30번까지
   function charItem(kind, id) { return CHAR_ITEMS.filter(function (x) { return x.kind === kind && x.id === id; })[0] || null; }
   function quizRows(env) {
@@ -1637,7 +1637,7 @@ var Logic = (function () {
   /** 한 학생의 꾸미기 조건 계산값. cut('YYYY-MM-DD')를 주면 그날 전(cut 미만)까지의 기록만 셈 — 이번 달 별(달 첫날 전과 비교)용 */
   function charStats(env, stu, cut) {
     var before = function (v) { if (!cut) return true; var d = normDate(v); return !!d && d < cut; };
-    var code = stu.code, days = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, pracQ: 0, hwOnTime: 0, qna: 0, smallFull: 0, monthBest: 0, monthUp: 0, mockTop3: 0 };
+    var code = stu.code, days = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, pracQ: 0, hwOnTime: 0, qna: 0, rareWin: 0 };
     quizRows(env).forEach(function (r) {
       if (C.normCode(r['번호']) !== code || !before(r['시각'])) return;
       var cls = S(r['반']).trim(); if (cls === '원외생') return;
@@ -1658,33 +1658,25 @@ var Logic = (function () {
       if (s.code === code && h && !s.proxy && s.first && before(s.first) && !isLate(h, s)) o.hwOnTime++;
     });
     o.qna = qnaRows(env).filter(function (r) { return S(r['번호']) === code && before(r['작성일']); }).length;
-    var exById = {}, perMonth = {};
+    // 성적 달성(희귀, 2026-11-30 선생님): 개념·단풀 = 월말테스트에서 반 3등 안 · 실전 = EJU 기출 회차에서 1등(실전반 전체를 합친 등수, groupKey).
+    //   RARE_MIN(4)명 이상 응시한 시험만. 같은 점수는 같은 등수. 문항 수보다 큰 점수(입력 오타)는 뺌. 달성 1번 = 시험 하나
+    var exById = {}, kindOfCls = {};
+    classes(env).forEach(function (c) { kindOfCls[c.code] = c.kind; });
     exams(env).forEach(function (e) { if (!cut || before(e.date || (e.month ? e.month + '-01' : ''))) exById[e.id] = e; });
+    var grp = {};
     results(env).forEach(function (r) {
-      var e = exById[r.exam];
-      if (r.code !== code || !e || !e.total || r.score > e.total || /EJU 기출/.test(e.label)) return;
-      if (e.kind === '소테스트' && r.score === e.total) o.smallFull++;
-      if (e.kind === '월말테스트') {
-        var pct = r.score / e.total * 100;
-        if (pct > o.monthBest) o.monthBest = pct;
-        (perMonth[e.month] || (perMonth[e.month] = [])).push(pct);
-      }
+      var e = exById[r.exam]; if (!e || !e.total || r.score > e.total) return;
+      var kind = kindOfCls[e.cls], need = 0;
+      if ((kind === '개념' || kind === '단풀') && e.kind === '월말테스트') need = 3;
+      else if (kind === '실전' && /EJU/.test(e.label)) need = 1;
+      if (!need) return;
+      var g = groupKey(e, kindOfCls); (grp[g] || (grp[g] = { need: need, rs: [] })).rs.push(r);
     });
-    // 모의고사 3등 안: 같은 시험 묶음(실전 D·E 합침, groupKey)에서 나보다 높은 점수 수 + 1 ≤ 3 (같은 점수는 같은 등수)
-    var kindOfCls = {}; classes(env).forEach(function (c) { kindOfCls[c.code] = c.kind; });
-    var mockGroups = {};
-    results(env).forEach(function (r) {
-      var e = exById[r.exam];
-      if (!e || e.kind !== '모의고사' || !e.total || r.score > e.total) return;
-      var g = groupKey(e, kindOfCls); (mockGroups[g] || (mockGroups[g] = [])).push(r);
+    Object.keys(grp).forEach(function (g) {
+      var rs = grp[g].rs, me = rs.filter(function (r) { return r.code === code; })[0];
+      var takers = {}; rs.forEach(function (r) { takers[r.code] = 1; });
+      if (me && Object.keys(takers).length >= RARE_MIN && 1 + rs.filter(function (r) { return r.score > me.score; }).length <= grp[g].need) o.rareWin++;
     });
-    Object.keys(mockGroups).forEach(function (g) {
-      var rs = mockGroups[g], me = rs.filter(function (r) { return r.code === code; })[0];
-      if (me && 1 + rs.filter(function (r) { return r.score > me.score; }).length <= 3) o.mockTop3++;
-    });
-    var ms = Object.keys(perMonth).filter(Boolean).sort();
-    for (var i = 1; i < ms.length; i++) { var up = C.mean(perMonth[ms[i]]) - C.mean(perMonth[ms[i - 1]]); if (up > o.monthUp) o.monthUp = up; }
-    o.monthBest = Math.round(o.monthBest * 10) / 10; o.monthUp = Math.round(o.monthUp * 10) / 10;
     return o;
   }
   function charUnlockAll(env) { return S(env.props.get('CHAR_UNLOCK_ALL')).trim().toUpperCase() === 'Y'; }

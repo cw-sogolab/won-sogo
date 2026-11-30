@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>별 랭킹 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+/* 별 랭킹 시안 A~E (2026-11-30). 가짜 이름·별. 동점이 많은 실제 모양을 흉내 냄. 고른 안을 docs/dev/closet 에 입힘. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased;padding:24px 16px 60px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.top{max-width:1960px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top h1{font-size:15px;font-weight:800;color:var(--sub)}
+.top button{height:36px;padding:0 16px;border-radius:18px;background:var(--card);font-weight:800;font-size:13.5px;box-shadow:var(--sh-s)}
+.grid{max-width:1960px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px;align-items:start}
+.opt>p{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.opt>p b{font:800 13px var(--f);color:#fff;background:var(--pt);border-radius:10px;padding:4px 10px}
+.opt>p span{font-size:13.5px;color:var(--sub);font-weight:700}
+.sheet{background:var(--card);border-radius:28px;box-shadow:var(--sh);padding:18px 16px 18px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.hd{display:flex;justify-content:space-between;align-items:center}
+.hd h2{font-size:20px;font-weight:800;letter-spacing:-.03em}
+.hd i{font-style:normal;width:34px;height:34px;border-radius:12px;background:var(--soft);display:grid;place-items:center;color:var(--sub)}
+.n{font-family:var(--fn);font-weight:800}
+.st{display:inline-flex;align-items:center;gap:4px;font:800 15px var(--fn)}
+.st::before{content:"";width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF3B0,#FFB81F 60%,#C98500)}
+.me-tag{font-style:normal;font-size:11px;color:var(--pt);background:var(--pt-l);border-radius:7px;padding:1px 6px;margin-left:4px}
+.row{display:grid;grid-template-columns:28px 34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 10px;border-radius:14px}
+.row+.row{border-top:1px solid var(--line2)}
+.row.me{background:var(--pt-l);box-shadow:inset 0 0 0 2px var(--pt);border-top-color:transparent}
+.row .r{font:800 15px var(--fn);color:var(--sub);text-align:center}
+.row b{font-size:14px;font-weight:700}
+.av{display:grid;place-items:center;line-height:0}
+.mine{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:18px;background:var(--ink);color:var(--card)}
+.mine small{font-size:12px;font-weight:800;opacity:.8}.mine b{font:800 19px var(--fn)}.mine .st{margin-left:auto}
+
+/* A 단상 */
+.pod{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:8px;background:var(--hero);border-radius:24px;padding:16px 10px 0}
+.pod .p{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}
+.pod .p b{font-size:13px;font-weight:800}
+.pod .stp{width:100%;margin-top:6px;border-radius:16px 16px 0 0;display:flex;justify-content:center;padding-top:8px;font:800 20px var(--fn);color:#fff}
+.pod .p1 .stp{height:76px;background:linear-gradient(180deg,#FFD35A,#F5A300)}
+.pod .p2 .stp{height:56px;background:linear-gradient(180deg,#C9CEDD,#9AA3B8)}
+.pod .p3 .stp{height:42px;background:linear-gradient(180deg,#E7B48A,#C98B54)}
+
+/* B 카드 격자 */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cards div{position:relative;background:var(--soft);border-radius:18px;padding:16px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.cards div.r1{background:linear-gradient(160deg,#FFF1B8,#FFD35A);color:#3A2A00}
+.cards div.me{box-shadow:inset 0 0 0 2px var(--pt)}
+.cards em{position:absolute;left:8px;top:7px;font:800 12px var(--fn);font-style:normal;background:var(--card);color:var(--ink);border-radius:8px;padding:1px 7px}
+.cards b{font-size:12.5px;font-weight:800}
+
+/* C 막대 경주 */
+.bars{display:flex;flex-direction:column;gap:9px}
+.br{display:grid;grid-template-columns:24px minmax(0,1fr) 38px;gap:8px;align-items:center}
+.br .r{font:800 14px var(--fn);color:var(--sub);text-align:center}
+.br .nm{font-size:12.5px;font-weight:800;margin-bottom:3px}
+.br .tr{position:relative;height:26px;border-radius:13px;background:var(--track)}
+.br .fill{position:absolute;left:0;top:0;bottom:0;border-radius:13px;min-width:36px;background:linear-gradient(90deg,var(--pt-l),var(--pt))}
+.br.tp .fill{background:linear-gradient(90deg,#FFE9A8,#F5A300)}
+.br .fill .a{position:absolute;right:-4px;top:50%;transform:translateY(-50%);line-height:0}
+.br .v{font:800 15px var(--fn);text-align:right}
+.br.me .nm{color:var(--pt)}
+@media (prefers-reduced-motion:no-preference){.br .fill{animation:grow 1s cubic-bezier(.2,.8,.2,1) both}}
+@keyframes grow{from{width:0}}
+
+/* D 구간(같은 별끼리 묶기) */
+.tier{border-radius:20px;padding:12px 12px 10px;background:var(--soft)}
+.tier.t1{background:linear-gradient(150deg,#FFF3C4,#FFE08A);color:#3A2A00}
+.tier.t2{background:var(--tag-b)}
+.tier h3{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:800;margin-bottom:8px}
+.tier .who{display:flex;flex-wrap:wrap;gap:8px 4px}
+.tier .who div{width:58px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700}
+.tier .who div.me{background:var(--card);color:var(--ink);border-radius:12px;box-shadow:0 0 0 2px var(--pt);padding:3px 0}
+
+/* E 내 위치 중심 */
+.my{border-radius:24px;background:linear-gradient(150deg,#6B5BFF,#9A7BFF 60%,#FFB86B);color:#fff;padding:18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.my .rank{font:800 40px/1 var(--fn)}.my .rank em{font-style:normal;font-size:16px}
+.my p{font-size:13.5px;font-weight:700;opacity:.95;margin-top:4px}
+.my .track{height:10px;border-radius:99px;background:rgba(255,255,255,.28);margin-top:10px;overflow:hidden}.my .track i{display:block;height:100%;background:#fff;border-radius:99px}
+.top3{display:flex;gap:8px}
+.top3 div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--soft);border-radius:14px;padding:8px 4px;font-size:12px;font-weight:800;min-width:0;white-space:nowrap}
+.cap{font-size:13px;font-weight:800;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="top"><h1>별 랭킹 시안 A ~ E — 가짜 이름이에요. 마음에 드는 안(또는 섞기)을 알려 주세요.</h1><button type="button" id="tg">다크로 보기</button></div>
+<div class="grid" id="grid"></div>
+<script src="../assets/mongle.js"></script>
+<script>
+HubMongle.mount();
+var C = [{ body: 'mint', hat: 'cap' }, { body: 'peach', hat: 'beanie' }, { body: 'lavender', hat: 'headphone', glasses: 'round' }, { body: 'sky' }, { body: 'butter', hat: 'beret' }, { body: 'cherry', hat: 'ribbon' }, { body: 'lavender' }, { body: 'matcha', hat: 'catear' }];
+var D = [['예○람', 30], ['예○래', 30], ['Q○○○트', 10, 1], ['예○솜', 10], ['예○온', 10], ['예○루', 10], ['예○다', 10], ['예○랑', 2], ['예○늘', 2], ['예○별', 2]].map(function (a, i) { return { name: a[0], star: a[1], me: !!a[2], ch: C[i % C.length] }; });
+D.forEach(function (x) { x.rank = 1 + D.filter(function (o) { return o.star > x.star; }).length; });
+var ME = D.filter(function (x) { return x.me; })[0];
+function av(x, s, crown) { var st = Object.assign({}, x.ch); if (crown) st.hat = 'crown'; return HubMongle.svg(st, s, { expr: crown ? 'happy' : 'base', anim: false, shadow: false }); }
+var head = '<div class="hd"><h2>별 랭킹</h2><i>×</i></div>';
+var mine = '<div class="mine"><small>내 순위</small><b>' + ME.rank + '위</b><span class="st">' + ME.star + '</span></div>';
+function tag(x) { return x.me ? '<i class="me-tag">나</i>' : ''; }
+function rows(list) { return '<div>' + list.map(function (x) { return '<div class="row' + (x.me ? ' me' : '') + '"><span class="r">' + x.rank + '</span><span class="av">' + av(x, 32) + '</span><b>' + x.name + tag(x) + '</b><span class="st">' + x.star + '</span></div>'; }).join('') + '</div>'; }
+function A() { var o = [D[1], D[0], D[2]]; return head + '<div class="pod">' + o.map(function (x, i) { var k = [2, 1, 3][i]; return '<div class="p p' + k + '"><span class="av">' + av(x, k === 1 ? 78 : 58, x.rank === 1) + '</span><b>' + x.name + tag(x) + '</b><span class="st">' + x.star + '</span><div class="stp">' + x.rank + '</div></div>'; }).join('') + '</div>' + rows(D.slice(3, 8)) + mine; }
+function B() { return head + '<div class="cards">' + D.slice(0, 9).map(function (x) { return '<div class="' + (x.rank === 1 ? 'r1 ' : '') + (x.me ? 'me' : '') + '"><em>' + x.rank + '</em><span class="av">' + av(x, 62, x.rank === 1) + '</span><b>' + x.name + tag(x) + '</b><span class="st">' + x.star + '</span></div>'; }).join('') + '</div>' + mine; }
+function Cc() { return head + '<div class="bars">' + D.slice(0, 8).map(function (x) { return '<div class="br' + (x.rank === 1 ? ' tp' : '') + (x.me ? ' me' : '') + '"><span class="r">' + x.rank + '</span><div><div class="nm">' + x.name + tag(x) + '</div><div class="tr"><div class="fill" style="width:' + Math.max(12, x.star / 30 * 94).toFixed(0) + '%"><span class="a">' + av(x, 34, x.rank === 1) + '</span></div></div></div><span class="v">' + x.star + '</span></div>'; }).join('') + '</div>' + mine; }
+function Dd() { var g = []; D.forEach(function (x) { var last = g[g.length - 1]; if (!last || last.star !== x.star) g.push({ star: x.star, rank: x.rank, list: [x] }); else last.list.push(x); });
+  return head + g.map(function (t, i) { return '<div class="tier t' + (i + 1) + '"><h3><span>' + (t.list.length > 1 ? '공동 ' : '') + t.rank + '위 · ' + t.list.length + '명</span><span class="st">' + t.star + '</span></h3><div class="who">' + t.list.map(function (x) { return '<div class="' + (x.me ? 'me' : '') + '"><span class="av">' + av(x, i === 0 ? 52 : 40, i === 0) + '</span>' + x.name + '</div>'; }).join('') + '</div></div>'; }).join(''); }
+function E() { var up = D.filter(function (x) { return x.star > ME.star; }), next = up.length ? up[up.length - 1].star : ME.star;
+  return head + '<div class="my"><span class="av">' + av(ME, 92) + '</span><div><div class="rank">' + ME.rank + '<em>위</em></div><p>1위까지 별 ' + (next - ME.star) + '개 남았어요</p><div class="track"><i style="width:' + (ME.star / next * 100).toFixed(0) + '%"></i></div></div></div>' +
+    '<p class="cap">TOP 3</p><div class="top3">' + D.slice(0, 3).map(function (x) { return '<div><span class="av">' + av(x, 30, x.rank === 1) + '</span><span>' + x.name + '</span><span class="st">' + x.star + '</span></div>'; }).join('') + '</div><p class="cap">내 주변</p>' + rows(D.slice(1, 6)); }
+var OPTS = [['A', '단상 — 1·2·3위가 올라감', A], ['B', '카드 격자 — 캐릭터가 크게 보임', B], ['C', '막대 경주 — 별만큼 달려 나감', Cc], ['D', '같은 별끼리 묶기 — 동점이 많을 때 깔끔', Dd], ['E', '내 위치 중심 — 1위까지 남은 별', E]];
+document.getElementById('grid').innerHTML = OPTS.map(function (o) { return '<div class="opt"><p><b>' + o[0] + '</b><span>' + o[1] + '</span></p><div class="sheet">' + o[2]() + '</div></div>'; }).join('');
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+document.getElementById('tg').onclick = function () { var d = document.documentElement.getAttribute('data-theme') === 'dark'; document.documentElement.setAttribute('data-theme', d ? 'light' : 'dark'); this.textContent = d ? '다크로 보기' : '라이트로 보기'; };
+</script>
+</body>
+</html>

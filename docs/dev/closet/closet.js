@@ -115,14 +115,18 @@
         '<section><h3><span class="gd-n">3</span>아이템 등급</h3><div class="gd-grades">' +
           '<div><i class="gd-chip basic">기본</i><p>처음부터 가지고 있어요.</p></div>' +
           '<div><i class="gd-chip hip">힙</i><p><b>성실하게</b> — 출석 · 숙제 기한 · 퇴근 미션을 꾸준히 하면 열려요.</p></div>' +
-          '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 테스트 점수로 열려요. 실전반은 모의고사 3등 안에 들어도 얻어요.</p></div>' +
+          '<div><i class="gd-chip rare">희귀</i><p><b>성적으로</b> — 아래를 한 번 이룰 때마다 희귀 아이템이 하나씩 열려요.<br>· 개념·단풀반: <b>월말테스트에서 반 3등 안</b><br>· 실전반: <b>EJU 기출 회차에서 1등</b><br>(4명 이상 응시한 시험만 인정해요)</p></div>' +
           '<div><i class="gd-chip shop">상점</i><p><b>별로 사기</b> — 모은 별로 사요. 그라데이션 색은 상점에서만 살 수 있어요.</p></div></div></section>' +
         '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><p class="gd-sub">힙</p>' + guideList('hip') + '<p class="gd-sub">희귀</p>' + guideList('rare') + '</section>' +
-        (star ? '<section><h3><span class="gd-n">5</span>별</h3><p><b>조건을 채워 얻은 힙·희귀 아이템 1개 = 별 10개</b>(상점에서 산 아이템은 별을 돌려주지 않아요), <b>퇴근 미션 첫 도전 통과 1번 = 별 2개</b>, <b>완강 1번 = 별 30개</b>로 쌓여요. 완강은 한 반의 한 달 수업 날마다 퇴근 미션을 낸 거예요. 위쪽 별 개수를 누르면 남은 별과 별 랭킹이 보여요.</p>' +
-          '<p class="gd-sub">별로 할 수 있는 것</p><ul class="gd-items gd-soon">' +
-            '<li><b>별 상점</b><span>「상점」 칸의 아이템을 별로 사요. 여러 가지 색, 그라데이션 색(상점에서만), 동물 귀·리본, 간식 키링, 배경, 소지품이 있어요. 산 아이템은 바로 입혀져요.</span></li>' +
-            '<li><b>별 랭킹</b><span>반 구분 없이 전체 학생 중 이번 달 별을 많이 모은 순서예요. 상점에서 별을 써도 랭킹 별은 줄지 않아요.</span></li>' +
-          '</ul></section>' : '') +
+        (star ? '<section><h3><span class="gd-n">5</span>별</h3>' +
+          '<p class="gd-sub">이렇게 모아요</p><ul class="gd-earn">' + [[10, '조건을 채워<br><b>힙·희귀 아이템</b> 얻기'], [2, '<b>퇴근 미션</b><br>첫 도전에 통과'], [30, '한 달 수업<br><b>완강</b>']].map(function (w) {
+            return '<li><span class="pl"><i class="ic">' + ic('coin') + '</i><b class="num">+' + w[0] + '</b></span><span>' + w[1] + '</span></li>';
+          }).join('') + '</ul>' +
+          '<p class="gd-note">완강 = 한 반의 한 달 수업 날마다 퇴근 미션을 낸 것</p>' +
+          '<p class="gd-sub">이렇게 써요</p><div class="gd-use">' +
+            '<div><h4>별 상점</h4><ul><li>「상점」 칸의 아이템을 별로 사요</li><li>색 · 그라데이션 색 · 동물 귀 · 리본 · 키링 · 배경 · 소지품</li><li>사면 바로 입혀지고, 별은 <b>돌려받지 않아요</b></li></ul></div>' +
+            '<div><h4>별 랭킹</h4><ul><li>위쪽 <b>별 개수</b>를 누르면 열려요</li><li>전체 학생의 <b>이번 달</b> 별 순서</li><li>상점에서 써도 랭킹 별은 <b>줄지 않아요</b></li></ul></div>' +
+          '</div></section>' : '') +
         '<section><h3><span class="gd-n">' + (star ? 6 : 5) + '</span>캐릭터 끄기</h3><p>설정의 「캐릭터 보기」를 끄면 랭킹 같은 다른 화면에서는 이름 첫 글자로 보여요. 꾸미기에서는 그대로 보이고, 모은 아이템도 남아요.</p></section>' +
       '</div></div></div>';
   }

@@ -806,8 +806,8 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   assert.deepStrictEqual(pick(d.items, 'charm', 'bolt').progress, { now: 40, goal: 100 }, '연습 문제 수');
   assert.deepStrictEqual(pick(d.items, 'charm', 'chain').progress, { now: 15, goal: 30 }, '출석한 날 수');
   assert.deepStrictEqual(pick(d.items, 'hat', 'hood').progress, { now: 2, goal: 10 }, '숙제 기한 내 2번(H1·H2)');
-  assert.deepStrictEqual(pick(d.items, 'glasses', 'star').progress, { now: 72.5, goal: 80 }, '월말 29/40');
-  assert.strictEqual(pick(d.items, 'glasses', 'star').cond, '월말테스트 80% 이상 · 또는 모의고사 3등 안');
+  assert.deepStrictEqual(pick(d.items, 'glasses', 'star').progress, { now: 0, goal: 1 }, '희귀는 성적 달성 횟수');
+  assert.strictEqual(pick(d.items, 'glasses', 'star').cond, '성적 달성 1번');
   assert.strictEqual(d.star, 6 * 10 + 6 * 2, '별 = 얻은 아이템 6 × 10 + 통과 6 × 2');
   const b = R('charGet', { tok: tokOf('BD774119') }).data;   // 퇴근 미션 3번(만점 2번) + 늦게 낸 숙제 2개
   assert.deepStrictEqual(pick(b.items, 'hat', 'beanie').progress, { now: 3, goal: 10 }); assert.deepStrictEqual(pick(b.items, 'hat', 'hood').progress, { now: 0, goal: 10 }, '늦게 낸 숙제는 안 셈');
@@ -817,22 +817,25 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   assert.strictEqual(R('charGet', { tok: tokOf('TR520615') }).data.show, false, '끈 학생');
   assert.ok(R('charGet', {}).needLogin && R('charSet', { tok: 'nope', body: 'peach' }).needLogin, '열쇠 없으면 다시 로그인');
 });
-t('charGet: 성적 조건 — 소테스트 만점(기출·입력 오타 제외)·월말 80/95%·지난달보다 +10점', () => {
+t('charGet: 희귀 = 성적 달성 횟수마다 하나씩 — 개념·단풀 월말 반 3등 안 · 4명 이상 응시한 시험만 (소테스트·오타 제외)', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
-  T['시험'].push({ '시험ID': 'X1', '반코드': 'GN-HM', '월': '2026-09', '종류': '월말테스트', '이름': '정치 월말', '문항수': 40, '정답': '1'.repeat(40), '시험일': '2026-09-30', '등록일': '' },
-    { '시험ID': 'X2', '반코드': 'GN-HM', '월': '2026-10', '종류': '소테스트', '이름': '경제 4주차', '문항수': 15, '정답': '1'.repeat(15), '시험일': '2026-10-19', '등록일': '' },
-    { '시험ID': 'X3', '반코드': 'DP-SS', '월': '2026-10', '종류': '소테스트', '이름': '경제 EJU 기출', '문항수': 12, '정답': '1'.repeat(12), '시험일': '2026-10-19', '등록일': '' },
-    { '시험ID': 'X4', '반코드': 'GN-HM', '월': '2026-10', '종류': '소테스트', '이름': '경제 5주차', '문항수': 15, '정답': '1'.repeat(15), '시험일': '2026-10-19', '등록일': '' });
-  const res = (id, sc) => ({ '시험ID': id, '번호': 'KM482919', '답안': '', '맞은개수': sc, '틀린번호': '', '환산점수': '', '입력일': '2026-10-19 22:00' });
-  T['시험결과'].push(res('X1', 24), res('X2', 15), res('X3', 12), res('X4', 16));   // 9월 월말 60점 → 10월 72.5점(+12.5), 만점은 X2 하나만
+  T['시험'] = []; T['시험결과'] = [];
+  const ex = (id, cls, kind, name) => T['시험'].push({ '시험ID': id, '반코드': cls, '월': '2026-10', '종류': kind, '이름': name, '문항수': 40, '정답': '1'.repeat(40), '시험일': '2026-10-15', '등록일': '' });
+  const res = (id, no, sc) => T['시험결과'].push({ '시험ID': id, '번호': no, '답안': '', '맞은개수': sc, '틀린번호': '', '환산점수': '', '입력일': '2026-10-15 22:00' });
+  const others = ['TR520615', 'BD774119', 'NP882013'];
+  const add = (id, mine, theirs) => { res(id, 'KM482919', mine); theirs.forEach((sc, i) => res(id, others[i], sc)); };
+  ex('A', 'GN-HM', '월말테스트', '정치 월말'); add('A', 30, [38, 35, 10]);        // 3등 → 인정
+  ex('B', 'GN-HM', '월말테스트', '경제 월말'); add('B', 20, [38, 35, 30]);        // 4등 → 아님
+  ex('C', 'GN-HM', '월말테스트', '역사 월말'); add('C', 39, [38, 35]);            // 3명만 → 아님
+  ex('D', 'GN-HM', '소테스트', '경제 1주차'); add('D', 40, [1, 2, 3]);           // 소테스트 → 아님
+  ex('E', 'DP-SS', '월말테스트', '지리 월말'); add('E', 41, [38, 35, 30]);        // 내 점수가 문항 수보다 큼 → 아님
   let d = R('charGet', { tok }).data;
-  assert.ok(pick(d.items, 'body', 'butter').owned, '소테스트 만점'); assert.deepStrictEqual(pick(d.items, 'charm', 'sakura').progress, { now: 1, goal: 5 }, '기출·오타는 안 셈');
-  assert.ok(pick(d.items, 'charm', 'fuji').owned && pick(d.items, 'charm', 'fuji').progress.now === 10, '지난달보다 +12.5점');
-  assert.ok(!pick(d.items, 'glasses', 'star').owned && !pick(d.items, 'hat', 'crown').owned);
-  T['시험결과'].find(r => r['시험ID'] === 'E4' && r['번호'] === 'KM482919')['맞은개수'] = 38;   // 95%
+  assert.ok(pick(d.items, 'glasses', 'star').owned, '1번 달성 → 첫 희귀'); assert.deepStrictEqual(pick(d.items, 'body', 'butter').progress, { now: 1, goal: 2 });
+  assert.ok(!pick(d.items, 'hat', 'crown').owned);
+  ex('F', 'DP-SS', '월말테스트', '현사 월말'); add('F', 38, [38, 35, 30]);        // 공동 1등 → 2번
   d = R('charGet', { tok }).data;
-  assert.ok(pick(d.items, 'glasses', 'star').owned && pick(d.items, 'hat', 'crown').owned, '월말 95%');
-  assert.strictEqual(d.star, 11 * 10 + 6 * 2);   // + 공부방 · 벚꽃길(월말 90% 이상) 배경
+  assert.ok(pick(d.items, 'body', 'butter').owned && !pick(d.items, 'charm', 'fuji').owned);
+  assert.deepStrictEqual(Logic.CHAR_ITEMS.filter(x => x.grade === 'rare').map(x => x.goal).sort(), [1, 2, 3, 4, 5, 6, 7], '희귀 7개 = 1~7번');
 });
 t('charSet: 얻은 것만 입기·없는 아이템 거절·빠진 칸 유지·끄기/켜기 저장·입고 있던 것은 그대로 둘 수 있음', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
@@ -956,21 +959,18 @@ t('명단: 이름과 반을 한 칸만 띄워도 읽음 · 띄어 쓴 이름·�
 });
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
-t('희귀 아이템: 실전반은 모의고사 3등 안(D·E 합쳐서 등수)이면 얻음, 벚꽃은 5번', () => {
-  const e = Mock.seed(Mock.createEnv());
-  const ex = e._tables['시험'].filter(x => x['종류'] === '모의고사');
-  assert.ok(ex.length >= 1, '미리보기 데이터에 모의고사 있음');
-  const res = e._tables['시험결과'];
-  // 한 모의고사에서 가장 높은 점수를 받은 학생 찾기
-  const e0 = ex[0]['시험ID'];
-  const rs = res.filter(r => r['시험ID'] === e0 && +r['맞은개수'] <= +ex[0]['문항수']);
-  const top = rs.slice().sort((a, b) => b['맞은개수'] - a['맞은개수'])[0];
-  const r = Logic.handle(e, 'login', { code: top['번호'], dev: 'mock3' });
-  const g = Logic.handle(e, 'charGet', { tok: r.data.tok });
-  assert.ok(g.ok, g.error);
-  const it = (k, id) => g.data.items.find(x => x.kind === k && x.id === id);
-  ['butter', 'crown'].forEach(id => { const x = id === 'butter' ? it('body', id) : it('hat', id); assert.ok(x.owned, id + ' 얻음'); assert.ok(/모의고사 3등 안/.test(x.cond)); });
-  const sak = it('charm', 'sakura');
-  assert.ok(/모의고사 3등 안 5번/.test(sak.cond));
+t('희귀: 실전반은 EJU 기출 회차 1등(실전반 합친 등수), 4명 이상 — 3명이면 인정 안 됨', () => {
+  const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  T['시험'] = []; T['시험결과'] = [];
+  const stu = T['수강'].find(r => r['번호'] === 'KM482919'); stu['반코드'] = 'SJ-D';
+  ['SJ-D', 'SJ-E'].forEach((c, i) => { if (!T['반'].some(b => b['반코드'] === c)) T['반'].push({ '반코드': c, '반이름': '실전 ' + c, '종류': '실전', '요일시간': '토일 10:00', '활성': '' });
+    T['시험'].push({ '시험ID': 'S' + i, '반코드': c, '월': '2026-10', '종류': '모의고사', '이름': 'EJU 2024-2', '문항수': 38, '정답': '1'.repeat(38), '시험일': '2026-10-10', '등록일': '' }); });
+  const res = (id, no, sc) => T['시험결과'].push({ '시험ID': id, '번호': no, '답안': '', '맞은개수': sc, '틀린번호': '', '환산점수': '', '입력일': '2026-10-10 22:00' });
+  res('S0', 'KM482919', 35); res('S0', 'TR520615', 30); res('S1', 'BD774119', 20);
+  assert.ok(!pick(R('charGet', { tok }).data.items, 'glasses', 'star').owned, '3명');
+  res('S1', 'NP882013', 36);   // 다른 반 학생이 더 높음 → 2등
+  assert.ok(!pick(R('charGet', { tok }).data.items, 'glasses', 'star').owned, '합친 등수 2등');
+  T['시험결과'].find(r => r['번호'] === 'NP882013' && r['시험ID'] === 'S1')['맞은개수'] = 35;   // 공동 1등
+  assert.ok(pick(R('charGet', { tok }).data.items, 'glasses', 'star').owned, '1등');
 });
 

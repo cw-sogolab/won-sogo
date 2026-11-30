@@ -110,8 +110,6 @@
   .closet .gd-items li{grid-template-columns:auto minmax(0,1fr) auto}
   .closet .gd-items small{display:none}
 }
-.closet .gd-soon li{grid-template-columns:auto minmax(0,1fr) auto}
-.closet .gd-tag{font-style:normal;font-size:11.5px;font-weight:800;color:var(--ing-t);background:var(--ing-b);border-radius:8px;padding:2px 7px;white-space:nowrap}
 
 /* 별 상점 · 별 랭킹 (2026-11-29) */
 .closet .cl-gfil .g-shop i{background:linear-gradient(135deg,#FF9AC8,#8FD3FF 55%,#C6F432)}
@@ -215,3 +213,20 @@
 .closet .by-how .n{font-size:12.5px;font-weight:800;color:var(--sub);white-space:nowrap}
 .closet .by-how .n b{font:800 18px var(--fn);color:var(--pt);margin-right:1px}
 .closet .by-go.sub{background:var(--pt-l);color:var(--pt-d);box-shadow:0 5px 0 color-mix(in srgb,var(--pt) 22%,transparent)}
+
+/* 설명서 「별」 칸 (2026-11-30 — 긴 문장 대신 칸으로) */
+.closet .gd-earn{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.closet .gd-earn li{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:16px;background:var(--ing-b);text-align:center;font-size:12.5px;line-height:1.45;color:var(--body)}
+.closet .gd-earn li b{color:var(--ink);font-weight:800}
+.closet .gd-earn .pl{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 11px 0 7px;border-radius:15px;background:var(--card)}
+.closet .gd-earn .pl .ic{width:18px;height:18px;display:inline-grid}
+.closet .gd-earn .pl .ic svg{width:100%;height:100%}
+.closet .gd-earn .pl b{font:800 16px var(--fn)}
+.closet .gd-note{margin-top:6px!important;font-size:12px!important;color:var(--sub)!important}
+.closet .gd-use{display:flex;flex-direction:column;gap:8px}
+.closet .gd-use>div{padding:12px 14px;border-radius:16px;background:var(--soft)}
+.closet .gd-use h4{margin:0 0 6px;font-size:14.5px;font-weight:800;color:var(--ink)}
+.closet .gd-use ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+.closet .gd-use li{position:relative;padding-left:12px;font-size:13.5px;line-height:1.55;color:var(--body)}
+.closet .gd-use li::before{content:"";position:absolute;left:0;top:.7em;width:4px;height:4px;border-radius:50%;background:var(--sub)}
+.closet .gd-use li b{color:var(--ink)}
