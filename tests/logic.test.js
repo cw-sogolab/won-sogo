@@ -909,7 +909,11 @@ t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난
   l.rows.forEach(x => { assert.ok(x.rank >= 1 && x.ini && 'char' in x && !('code' in x)); });
   assert.strictEqual(l.rows.find(x => x.me).star, me0.star + 2, '이번 달 통과 +2');
   const other = l.rows.find(x => !x.me);
-  if (other) { e._props.RANK_EXCLUDE = other.name; assert.ok(!R('starRank', { tok }).data.lists[0].rows.some(x => x.name === other.name), 'RANK_EXCLUDE 는 빠짐'); }
+  assert.ok(l.rows.every(x => /○/.test(x.name)), '이름은 가려서');
+  const full = T['원생'].map(x => x['이름']).find(n => n && n !== T['원생'].find(y => y['일련번호'] === 'KM482919')['이름'] && R('starRank', { tok }).data.total > 1);
+  const before = R('starRank', { tok }).data.total;
+  e._props.RANK_EXCLUDE = T['원생'].filter(y => y['일련번호'] !== 'KM482919').map(y => y['이름']).join(',');
+  const after = R('starRank', { tok }).data; assert.ok(after.total < before && after.total === 1, 'RANK_EXCLUDE 는 빠짐'); assert.ok(full);
 });
 t('출석·완강: 수업 날 퇴근 미션 기록이 출석 · 아무도 안 낸 날은 free · 한 반의 한 달을 다 채우면 별 30', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');

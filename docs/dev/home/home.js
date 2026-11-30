@@ -70,6 +70,8 @@
     if (!cls.length) return false;
     return cls.some(function (c) { var d = String(c.time || '').split(/\s+/)[0]; return !d || d.indexOf(wd) >= 0; });
   }
+  /* 때에 맞춘 인사말 (2026-11-30) */
+  function greet() { var h = new Date().getHours(); return h >= 5 && h < 11 ? '좋은 아침이에요' : h >= 11 && h < 18 ? '안녕하세요' : '좋은 저녁이에요'; }
   function todoItems(view, done) {
     var cls = (view && view.classes || []).filter(function (c) { return c.current; }), t = ymd(new Date()), out = [];
     if (done || classToday(view)) out.push({ label: '퇴근 미션', sub: done ? '마침' : '수업 끝', done: done, go: 'quiz' });   // 수업 없는 날은 할 일에 안 넣음
@@ -99,17 +101,19 @@
     return v;
   }
 
+  /* 랭킹 이름은 「홍○동」 꼴 (서버도 가려 보냄) */
+  function maskNm(n) { var a = Array.from(String(n || '').replace(/\(.*?\)/g, '').replace(/\s+/g, '')); if (a.length <= 1) return a.join(''); if (a.length === 2) return a[0] + '○'; return a[0] + new Array(a.length - 1).join('○') + a[a.length - 1]; }
   function rankCard() {
     var me = (O.name || '').trim(), rk = DATA.rk, ch = DATA.ch || {}, show = ch.show !== false;
     if (rk === undefined) return '<div class="card hm-rk is-load" aria-hidden="true"><div class="tx"><small>이번 주 랭킹</small><strong>불러오는 중</strong></div></div>';
     var L = pickList(rk), top = L.top.slice(0, 3), mine = -1;
-    L.top.forEach(function (x, i) { if (mine < 0 && me && String(x.name || '').trim() === me) mine = i; });
+    L.top.forEach(function (x, i) { if (mine < 0 && me && maskNm(x.name) === maskNm(me)) mine = i; });
     var strong = mine > -1 ? '나 <span class="num">' + (mine + 1) + '</span>위' : (top.length ? 'TOP <span class="num">3</span>' : '첫 도전자를 기다려요');
     var three = top.map(function (x, i) {
       var isMe = i === mine, st = isMe ? ch.state : x.char, off = isMe ? !show : !x.char;
       return '<div class="p' + (i === 0 ? ' p1' : '') + (isMe ? ' me' : '') + '"><i>' + (i + 1) + '</i><div class="ch">' +
         mg(st || null, i === 0 ? 46 : 38, { show: !off, initial: x.ini || initial(x.name), anim: false, shadow: false }) +
-        '</div><span>' + (isMe ? '나' : esc(x.name)) + '</span></div>';
+        '</div><span>' + (isMe ? '나' : esc(maskNm(x.name))) + '</span></div>';
     }).join('');
     return '<div class="card hm-rk" data-open="rank" role="button" tabindex="0" aria-label="' + L.per + ' 랭킹 보기"><div class="tx"><small>' + L.per + ' 랭킹</small><strong>' + strong + '</strong></div><div class="three">' + three + '</div></div>';
   }
@@ -132,7 +136,7 @@
     tests.sort(function (a, b) { return String(b.t.date || '').localeCompare(String(a.t.date || '')); });
     var overdue = hw.filter(function (x) { return x.h.overdue; }).length;
 
-    var bar = '<div class="hm-bar"><div class="who"><div class="hello">' + todayTxt() + '</div><div class="name">' + esc(name) + '</div></div><div class="acts">' +
+    var bar = '<div class="hm-bar"><div class="who"><div class="hello">' + todayTxt() + '</div><div class="name">' + greet() + (name ? ', ' + esc(name) + '님' : '') + '</div></div><div class="acts">' +
       (star !== null ? '<span class="coin" aria-label="별 ' + star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + star + '</span></span>' : '')  + '</div></div>';   // 설정은 위쪽 내 동그라미(허브)에서 — 겹치는 톱니는 뺌(2026-11-30)
 
     var sayTxt = left ? '오늘 할 일 <b class="num">' + left + '</b>개 남음' : '오늘 할 일 끝';

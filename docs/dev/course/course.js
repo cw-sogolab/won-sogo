@@ -8,24 +8,24 @@
   'use strict';
   var D = {
     stages: [
-      { k: 'k1', name: '개념반', sub: '개념 쌓기', lang: ['ko', '한국어'],
-        books: [['WON BASE', '과목별 5권 · 강마다 필기 · 일문일답 · 확인 문제']],
+      { k: 'k1', name: '개념반', sub: '개념 쌓기', lang: [['ko', '한국어'], ['ja', '일본어']],
+        books: [['WON BASE', '과목별 5권 · 강마다 필기 · 일문일답 · 확인 문제', ['base-pol', 'base-eco', 'base-soc', 'base-his', 'base-geo']]],
         hw: '주간 일문일답 — 문제집 쪽을 사진 찍어 올리기',
         test: '소테스트 · 월말테스트 (한국어)' },
-      { k: 'k2', name: '단풀반', sub: '심화 개념 및 문제 풀이', lang: ['ja', '일본어'],
-        books: [['WON UNIT', '과목별 5권 · OX · 기본 · 심화']],
+      { k: 'k2', name: '단풀반', sub: '심화 개념 및 문제 풀이', lang: [['ja', '일본어']],
+        books: [['WON UNIT', '과목별 5권 · OX · 기본 · 심화', ['unit-pol', 'unit-eco', 'unit-soc', 'unit-his', 'unit-geo']]],
         hw: '과목별 EJU 기출 — 「성적 노트」에 답 입력',
         test: '월말테스트 (일본어)' },
-      { k: 'k3', name: '실전반', sub: '실전 대비', lang: ['ja', '일본어'],
-        books: [['WON STEP', '전과목 한 권 · STEP 1-3 · Final'], ['I WON', '모의고사 10회'], ['WON PICK', '단원별 문제은행']],
+      { k: 'k3', name: '실전반', sub: '실전 대비', lang: [['ja', '일본어']],
+        books: [['WON STEP', '전과목 한 권 · STEP 1-3 · Final', ['step']], ['I WON', '모의고사 10회'], ['WON PICK', '단원별 문제은행']],
         hw: null,
         test: '모의고사 · EJU 기출 — 환산점수 · 등수' }
     ],
     special: [
-      { n: '지도', book: ['WON PAGE', '세계지리 · 日本 자료집'], lang: ['mix', '한국어 + 일본어 지명'] },
-      { n: '연표', book: ['WON PAGE', '세계연표 자료집'], lang: ['mix', '한국어 + 일본어 용어'] },
-      { n: '계산', book: ['WON WAY', '계산 파트'], lang: ['ja', '일본어'] },
-      { n: '도표', book: ['WON WAY', '도표 파트'], lang: ['ja', '일본어'] }
+      { n: '지도', book: ['WON PAGE', '세계지리 · 日本 자료집', ['page-geo', 'page-jp']], lang: [['ko', '한국어'], ['ja', '일본어']] },
+      { n: '연표', book: ['WON PAGE', '세계연표 자료집', ['page-his']], lang: [['ko', '한국어'], ['ja', '일본어']] },
+      { n: '계산', book: ['WON WAY', '계산 파트'], lang: [['ja', '일본어']] },
+      { n: '도표', book: ['WON WAY', '도표 파트'], lang: [['ja', '일본어']] }
     ]
   };
   var ROWS = [
@@ -37,8 +37,12 @@
   var BL = '<span class="crs-blank" title="아직 정해지지 않았어요">[ ]</span>';
   var root = null, onClick = null;
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function lang(l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }
-  function bk(b) { return '<div class="crs-bk"><b><i aria-hidden="true">W</i>' + esc(b[0]) + '</b><span>' + esc(b[1]) + '</span></div>'; }
+  function lang(list) { return '<div class="crs-langs">' + list.map(function (l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }).join('') + '</div>'; }
+  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/';
+  function covers(b) {   // 교재 앞표지 작은 그림 (누르면 크게). 표지가 아직 없는 책은 그림 없음
+    return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지 크게 보기"><img src="' + BASE + id + '.jpg" alt="" loading="lazy"></button>'; }).join('') + '</span>' : '';
+  }
+  function bk(b) { return '<div class="crs-bk"><b><i aria-hidden="true">W</i>' + esc(b[0]) + '</b><span>' + esc(b[1]) + '</span>' + covers(b) + '</div>'; }
 
   function table() {
     var s = D.stages, h = '<div class="crs-mx" role="table" aria-label="반별 언어 · 교재 · 과제 · 시험"><div class="crs-c0" role="columnheader"></div>' + s.map(function (x, i) {
@@ -72,7 +76,11 @@
     root = rootEl; o = o || {};
     root.classList.add('crs');
     root.innerHTML = html();
-    onClick = function (e) { var b = e.target.closest && e.target.closest('[data-back]'); if (b && o.back) o.back(); };
+    onClick = function (e) {
+      var c = e.target.closest && e.target.closest('[data-cover]');
+      if (c) { root.insertAdjacentHTML('beforeend', '<button type="button" class="crs-big" data-close aria-label="닫기"><img src="' + BASE + c.getAttribute('data-cover') + '.jpg" alt="교재 표지"></button>'); return; }
+      var x = e.target.closest && e.target.closest('[data-close]'); if (x) { x.remove(); return; }
+      var b = e.target.closest && e.target.closest('[data-back]'); if (b && o.back) o.back(); };
     root.addEventListener('click', onClick);
     try { root.scrollTop = 0; window.scrollTo(0, 0); } catch (e) { /* */ }
   }

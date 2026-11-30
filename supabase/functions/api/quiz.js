@@ -94,7 +94,8 @@ export async function rank(q, now = new Date()) {
     const ok = all.filter(x => (prac ? x.q : x.c) >= need);
     ok.sort((a, b) => b.f / b.q - a.f / a.q || b.q - a.q || a.t / a.q - b.t / b.q);   // 정답률 → 푼 문항 수 → 문항당 시간
     // char·ini 는 아래에서 한 번에 채움 (char = 캐릭터 상태 또는 null(끈 학생·명단 밖), ini = 이름 첫 글자)
-    const row = x => { const o = { name: x.name, acc: Math.round(x.f / x.q * 1000) / 10, q: x.q, c: x.c, char: null, ini: ini(x.name) }; tops.push([o, x.sid]); return o; };
+    // 이름은 「홍○동」 꼴로 가려 보냄 (2026-11-30 선생님: 랭킹에 이름이 그대로 안 나오게)
+    const row = x => { const o = { name: mask(x.name), acc: Math.round(x.f / x.q * 1000) / 10, q: x.q, c: x.c, char: null, ini: ini(x.name) }; tops.push([o, x.sid]); return o; };
     out.lists[k] = { n: ok.length, total: all.length, top: ok.slice(0, RANK_TOP).map(row) };
     if (prac) { const qty = all.slice().sort((a, b) => b.q - a.q || b.f / b.q - a.f / a.q); out.lists[k + '|qty'] = { n: qty.length, total: all.length, top: qty.slice(0, RANK_TOP).map(row) }; }
   });

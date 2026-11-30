@@ -1364,7 +1364,9 @@ function rankLoad(force){
     ()=>{ RK.loading=false; RK.err="net"; render(); });
 }
 function openRank(kind, back){ RK.kind=kind; RK.back=back; if(!RK.cls) RK.cls = entry.cls || preset.c || "전체"; go("rank"); window.scrollTo(0,0); }
-function rkIsMe(x){ const my = (S && S.name) || (me && me.nm) || entry.name || ""; return !!(x && (x.me || (my && String(x.name).replace(/\s+/g,"")===String(my).replace(/\s+/g,"")))); }
+/* 랭킹 이름은 서버가 「홍○동」으로 가려 보냄 (2026-11-30) — 「나」는 내 이름도 같은 꼴로 가려서 맞춤 */
+const rkMask = n => { const a=Array.from(String(n||"").replace(/\(.*?\)/g,"").replace(/\s+/g,"")); return a.length<=1? a.join("") : a.length===2? a[0]+"○" : a[0]+"○".repeat(a.length-2)+a[a.length-1]; };
+function rkIsMe(x){ const my = (S && S.name) || (me && me.nm) || entry.name || ""; return !!(x && (x.me || (my && rkMask(x.name)===rkMask(my)))); }
 function rkAv(x, size, crown){   // 랭킹 줄 캐릭터: 그 학생 몽글이(top[i].char) — 캐릭터를 끈 학생(null)은 이니셜 동그라미. 1위는 왕관
   const ini = x.ini || String(x.name||"").trim().charAt(0);
   // char: 객체 = 그 학생 몽글이 · null = 캐릭터를 끈 학생(이니셜) · 없음(서버가 아직 char 를 안 보냄) = 기본 몽글이
@@ -1390,7 +1392,7 @@ function renderRank(){   // 랭킹 (2026-11-29 선생님: J 포스터가 이상�
     const L0 = RK.data.lists[key], min=RK.data.min||{};
     if(!L0 && board==="qty") body=`<div class="rkb-msg">갓생러 랭킹은 곧 열려요!</div>`;
     else {
-      L = {...(L0||{n:0,top:[]})}; L.top=(L.top||[]).filter(x=>okName(String(x.name).trim())).slice(0,5);
+      L = {...(L0||{n:0,top:[]})}; L.top=(L.top||[]).filter(x=>/^[가-힣A-Za-z○]{1,12}$/.test(String(x.name).replace(/\s+/g,""))).slice(0,5).map(x=>({...x, name:rkMask(x.name)}));
       const big = x => board==="qty"? `${x.q}<em>문제</em>` : `${x.acc}<em>%</em>`;
       const sub = x => board==="qty"? `정답률 ${x.acc}%` : (prac? `${x.q}문제` : `${x.c}회 · ${x.q}문제`);
       // 시안 B(2026-11-30 선생님 선택): 1위는 큰 카드(색종이), 2~5위는 목록

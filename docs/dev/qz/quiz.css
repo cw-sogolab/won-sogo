@@ -552,3 +552,6 @@
 .qz .prompt .qw span{flex:1;min-width:0;font-size:19px;font-weight:800;line-height:1.55}
 [data-theme="dark"] .qz .prompt .qw i{color:#12112A}
 @media (max-width:420px){.qz .prompt .psg>div{font-size:15px}.qz .prompt .qw span{font-size:18px}}
+
+/* 옛 app.css 의 label 여백(위 16px·아래 7px)이 퇴근 미션 칸 위를 벌려서 없앰 — 칸 사이 간격은 .field 의 gap 이 정함 (2026-11-30) */
+.qz label{margin:0}

@@ -23,7 +23,7 @@
 .crs .crs-lang.mix{background:var(--yet-b);color:var(--yet-t)}
 .crs .crs-bk b{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;color:var(--ink)}
 .crs .crs-bk i{font-style:normal;font-family:var(--fn);font-size:11px;padding:2px 6px;border-radius:6px;background:var(--ink);color:var(--card);letter-spacing:.04em}
-.crs .crs-bk span{display:block;font-size:12.5px;color:var(--sub);font-weight:600;margin-top:2px;line-height:1.45}
+.crs .crs-bk>span:not(.crs-cv){display:block;font-size:12.5px;color:var(--sub);font-weight:600;margin-top:2px;line-height:1.45}
 .crs .crs-stack{display:flex;flex-direction:column;gap:8px}
 .crs .crs-blank{color:var(--sub);font-weight:700;opacity:.8}
 .crs .crs-note{margin-top:16px;font-size:12.5px;color:var(--sub);font-weight:600}
@@ -69,3 +69,12 @@
   .crs .crs-cards{display:flex}
   .crs .crs-sp{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* 언어 태그 여러 개 · 교재 표지 (2026-11-30) */
+.crs .crs-langs{display:flex;flex-wrap:wrap;gap:5px}
+.crs .crs-cv{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.crs .crs-cv button{padding:0;border:0;background:none;cursor:zoom-in;line-height:0;border-radius:6px}
+.crs .crs-cv img{height:60px;width:auto;border-radius:6px;box-shadow:0 0 0 1px var(--line),var(--sh-s)}
+.crs .crs-big{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:28px;background:rgba(18,16,40,.7);border:0;cursor:zoom-out}
+.crs .crs-big img{max-width:100%;max-height:100%;width:auto;border-radius:10px;box-shadow:var(--sh-big)}
+.crs .crs-big img{width:min(440px,100%);object-fit:contain}

@@ -79,7 +79,7 @@ await q(`insert into public."퀴즈기록"("시각","번호","이름","반","범
   ('2026-11-23 21:02+09','AB123450','셋째학생(동작)','화목반','경제 1회','8/10','100'),('2026-11-23 21:03+09','','이름만','화목반','경제 1회','7/10','100')`);
 const rk = await quiz.rank(q, NOW);
 const top = rk.lists['cls|전체|week'].top;
-assert.deepStrictEqual(top.map(x => x.name), ['테스트학생', '둘째학생', '셋째학생', '이름만']);
+assert.deepStrictEqual(top.map(x => x.name), ['테○○○생', '둘○○생', '셋○○생', '이○만']);
 assert.deepStrictEqual(Object.keys(top[0]), ['name', 'acc', 'q', 'c', 'char', 'ini']);
 assert.deepStrictEqual(top[0].char, { body: 'mint', hat: 'cap', glasses: 'round', charm: 'star', bg: 'none', hand: 'none' }); assert.strictEqual(top[0].ini, '테');
 assert.strictEqual(top[1].char, null, '캐릭터를 끈 학생은 null'); assert.strictEqual(top[1].ini, '둘');

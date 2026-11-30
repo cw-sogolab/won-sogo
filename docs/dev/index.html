@@ -28,19 +28,19 @@
 <!-- 옛 토큰(app.css — 아직 그 이름을 쓰는 모듈용)을 먼저 두고 바로 위에 디자인 토큰 ds.css 를 얹음(같은 이름은 ds 가 이김).
      아래 <style> 첫 규칙이 옛 이름을 ds 토큰에 이어 붙여, 옛 모듈도 data-theme 를 따라가게 함 -->
 <link rel="stylesheet" href="assets/app.css">
-<link rel="stylesheet" href="assets/ds.css?v=20261130l">
+<link rel="stylesheet" href="assets/ds.css?v=20261130m">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261130l">
-<link rel="stylesheet" href="grades-native/gr.css?v=20261130l">
-<link rel="stylesheet" href="home/home.css?v=20261130l">
-<link rel="stylesheet" href="closet/closet.css?v=20261130l">
-<link rel="stylesheet" href="settings/settings.css?v=20261130l">
-<link rel="stylesheet" href="course/course.css?v=20261130l">
-<link rel="stylesheet" href="curriculum/cur.css?v=20261130l">
-<link rel="stylesheet" href="qna/qna.css?v=20261130l">
-<link rel="stylesheet" href="grades-admin/ga.css?v=20261130l">
+<link rel="stylesheet" href="qz/quiz.css?v=20261130m">
+<link rel="stylesheet" href="grades-native/gr.css?v=20261130m">
+<link rel="stylesheet" href="home/home.css?v=20261130m">
+<link rel="stylesheet" href="closet/closet.css?v=20261130m">
+<link rel="stylesheet" href="settings/settings.css?v=20261130m">
+<link rel="stylesheet" href="course/course.css?v=20261130m">
+<link rel="stylesheet" href="curriculum/cur.css?v=20261130m">
+<link rel="stylesheet" href="qna/qna.css?v=20261130m">
+<link rel="stylesheet" href="grades-admin/ga.css?v=20261130m">
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -70,6 +70,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 .hub-tab .bd{position:absolute;right:2px;top:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--warn);color:#fff;font:800 11px/18px var(--fn);text-align:center}
 .hub-me{width:40px;height:40px;border-radius:14px;border:0;background:var(--card);box-shadow:var(--sh-s);display:grid;place-items:center;cursor:pointer;padding:0;line-height:0;flex:none}
 .hub-me[hidden],.hub-out[hidden]{display:none}
+.hub-me svg{width:22px;height:22px;color:var(--sub)}
 .hub-out{border:0;background:var(--card);box-shadow:var(--sh-s);color:var(--sub);font:700 13px var(--f);height:36px;padding:0 14px;border-radius:13px;cursor:pointer;flex:none}
 .hub-out:active{transform:translateY(1px)}
 .hub-body{flex:1;min-height:0;position:relative}
@@ -173,8 +174,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <!-- 옛 마스코트(아직 쓰는 모듈용) · 몽글이 · 허브 아이콘 -->
 <script src="assets/mascots.js"></script>
 <script>HubMascots.mount();</script>
-<script src="assets/mongle.js?v=20261130l"></script>
-<script src="home/icons.js?v=20261130l"></script>
+<script src="assets/mongle.js?v=20261130m"></script>
+<script src="home/icons.js?v=20261130m"></script>
 <script>
   HubIcons.mount();
   if (window.HubMongle) {
@@ -185,11 +186,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 </script>
 <script src="../assets/config.js"></script>
 <script src="assets/core.js"></script>
-<script src="hub-session.js?v=20261130l"></script>
+<script src="hub-session.js?v=20261130m"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261130l';
+  var V = '20261130m';
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL.dev) || '';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';
   var KEY = 'hub-dev.sid';
@@ -271,7 +272,14 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
       if (on !== was) { var s = b.querySelector('svg'); if (s) s.outerHTML = HubIcons.tab(b.dataset.icon, on); }
     });
   }
-  function show(id) {
+  var navReady = false;   // 처음 화면은 기록을 바꾸고, 그 뒤 화면을 옮길 때마다 방문 기록을 쌓음 → 브라우저·휴대폰 「뒤로」가 동작
+  window.addEventListener('popstate', function (e) {
+    if ($('#h-top').hidden) return;
+    var id = e.state && e.state.hub;
+    if (!id) id = teacher ? TABS[0].id : ((location.hash || '').slice(1) || 'home');
+    if (id !== cur) show(id, true);
+  });
+  function show(id, fromPop) {
     var sub = !teacher && SUB[id], tab = sub ? null : (TABS.filter(function (x) { return x.id === id; })[0] || TABS[0]);
     var pane = sub ? sub.pane : tab.pane; id = sub ? id : tab.id;
     if (cur === 'quiz' && id !== 'quiz' && !teacher && window.HubQuiz && HubQuiz.reset) { try { HubQuiz.reset(); } catch (e) {} }   // 퇴근 미션을 나가면 시작 화면으로 되돌려 둠
@@ -281,7 +289,13 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     if (sub) { Promise.resolve().then(function () { return sub.mount($('#' + pane)); }).catch(function () { soon($('#' + pane), sub.label); }); }
     else if (!loaded[id]) { loaded[id] = Promise.resolve().then(function () { return tab.mount($('#' + tab.pane)); }).catch(function () { soon($('#' + tab.pane), tab.label); }); }
     else if (id === 'home' && window.HubHome && HubHome.refresh) HubHome.refresh();
-    try { history.replaceState(null, '', location.pathname + location.search + (teacher ? '#teacher' : (id === 'home' ? '' : '#' + id))); } catch (e) {}
+    try {
+      var url = location.pathname + location.search + (teacher ? '#teacher' : (id === 'home' ? '' : '#' + id));
+      if (fromPop) { /* 뒤로·앞으로 — 기록은 브라우저가 이미 옮김 */ }
+      else if (!navReady || (history.state && history.state.hub === id)) history.replaceState({ hub: id }, '', url);
+      else history.pushState({ hub: id }, '', url);
+      navReady = true;
+    } catch (e) {}
     return loaded[id] || Promise.resolve();
   }
   /** 홈에서 들어가는 화면: closet · settings · rank(퇴근 미션 탭의 랭킹) */
@@ -301,7 +315,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     var b = $('#h-me'); if (teacher || !sid) return;
     HubSession.char().then(function (r) {
       var c = r.data || {};
-      b.innerHTML = window.HubMongle ? HubMongle.avatar(c.state, 34, { show: c.show !== false, initial: initialOf(myName) }) : '';
+      void c; b.innerHTML = window.HubIcons ? HubIcons.ic('gear') : '⚙';   // 설정 버튼은 톱니 (2026-11-30)
     });
   }
   window.addEventListener('hub:char', meBtn);
