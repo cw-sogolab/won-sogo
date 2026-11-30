@@ -177,8 +177,9 @@ const setById = id => String(id||"").includes(",") ? customSet(String(id).split(
 // 범위 목록 묶음 (화면 표시용). group 은 영역(분석·출제 비율용) 그대로 둠
 const MENU = [
   {menu:"통합본", ids:["all"]},
-  {menu:"일본", ids:["mix-jp","jp-region","jp-pref","jp-feature","jp-capital","jp-land","jp-his"]},
-  {menu:"세계", ids:["mix-w","g-country","g-capital","g-feature","g-land","g-climate","g-stat","w-pol","w-eco","w-soc","w-his","w-geo","w-top"]},
+  {menu:"일본", ids:["mix-jp","jp-region","jp-pref","jp-feature","jp-capital","jp-land"]},
+  {menu:"세계", ids:["mix-w","g-country","g-capital","g-feature","g-land","g-climate","g-stat"]},
+  {menu:"연표", ids:["jp-his","w-pol","w-eco","w-soc","w-his","w-geo","w-top"]},
   {menu:"개념", ids:["c-pol","c-eco","c-soc","c-his","c-geo","c-all"]},
 ];
 const MNAME = {"jp-his":"일본 연표", "w-pol":"세계 연표 · 정치", "w-eco":"세계 연표 · 경제", "w-soc":"세계 연표 · 현대사회", "w-his":"세계 연표 · 역사", "w-geo":"세계 연표 · 지리", "w-top":"세계 연표 · S·A 등급"};
@@ -1464,7 +1465,7 @@ function studentURL(){
 function teacherTabs(){ return `<div class="seg ttabs" role="tablist" aria-label="강사 화면">${[["set","오늘 세트"],["an","학생 분석"]].map(([k,t])=>`<button data-ttab="${k}" role="tab" aria-pressed="${(tstate.tab||"set")===k}">${t}</button>`).join("")}</div>`; }
 function renderTeacher(){
   if(tstate.tab==="an") return `<div class="wrap wide">${teacherTabs()}${renderAnalysis()}</div>`;
-  const MC = {"통합본":SUBJ.all[1], "일본":"var(--c-geo)", "세계":"var(--c-his)", "개념":SUBJ.con[1]};
+  const MC = {"통합본":SUBJ.all[1], "일본":"var(--c-geo)", "세계":"var(--c-his)", "연표":SUBJ.his[1], "개념":SUBJ.con[1]};
   const setlist = menuList(x=>!x.soon || x.id==="w-pol").map(({menu:g, sets:ss})=>
     `<div class="setgroup"><h3 style="--c:${MC[g]||"var(--go)"}">${esc(g)}</h3>${ss.map(s=>{
       const cnt = s.soon? s.soon : s.pool().length+"개";
