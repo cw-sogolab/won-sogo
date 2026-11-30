@@ -50,12 +50,14 @@
     ['heart', 'glasses', 'shop', '하트 안경'], ['monocle', 'glasses', 'shop', '모노클'], ['goggle', 'glasses', 'shop', '스키 고글'], ['threed', 'glasses', 'shop', '3D 안경'], ['cateye', 'glasses', 'shop', '캣아이 안경'],
     ['none', 'charm', 'basic', '없음'], ['star', 'charm', 'basic', '별 키링'], ['heart', 'charm', 'hip', '하트'], ['bolt', 'charm', 'hip', '번개'], ['chain', 'charm', 'hip', '체인'], ['fuji', 'charm', 'rare', '후지산'], ['sakura', 'charm', 'rare', '벚꽃'],
     ['clover', 'charm', 'shop', '네잎클로버'], ['onigiri', 'charm', 'shop', '주먹밥'], ['strawberry', 'charm', 'shop', '딸기'], ['taiyaki', 'charm', 'shop', '붕어빵'],
+    /* 2026-12-01 별 상점 추가 */ ['dango', 'charm', 'shop', '당고'], ['daruma', 'charm', 'shop', '다루마'], ['donut', 'charm', 'shop', '도넛'], ['paw', 'charm', 'shop', '고양이 발바닥'], ['moon', 'charm', 'shop', '초승달'], ['rainbow', 'charm', 'shop', '무지개'], ['macaron', 'charm', 'shop', '마카롱'], ['mikan', 'charm', 'shop', '귤'],
     /* 배경·소지품 (2026-11-30). id 는 종류 안에서만 고유(bg sakura·night·sky ≠ charm sakura · body night·sky) */
     ['none', 'bg', 'basic', '없음'], ['desk', 'bg', 'hip', '공부방'], ['sakura', 'bg', 'rare', '벚꽃길'],
     ['sky', 'bg', 'shop', '푸른 하늘'], ['night', 'bg', 'shop', '밤하늘'], ['beach', 'bg', 'shop', '바닷가'], ['torii', 'bg', 'shop', '도리이'], ['tokyo', 'bg', 'shop', '도쿄 야경'],
     ['bamboo', 'bg', 'shop', '대나무숲'], ['goldengate', 'bg', 'shop', '금문교'], ['eiffel', 'bg', 'shop', '에펠탑'], ['greenwich', 'bg', 'shop', '그리니치 천문대'], ['liberty', 'bg', 'shop', '자유의 여신상'], ['akamon', 'bg', 'shop', '아카몬'], ['ranch', 'bg', 'shop', '홋카이도 목장'],
     ['none', 'hand', 'basic', '없음'], ['pencil', 'hand', 'basic', '연필'], ['book', 'hand', 'hip', '책'], ['trophy', 'hand', 'rare', '트로피'],
-    ['balloon', 'hand', 'shop', '풍선'], ['icecream', 'hand', 'shop', '아이스크림'], ['bubbletea', 'hand', 'shop', '버블티'], ['passport', 'hand', 'shop', '여권'], ['lightstick', 'hand', 'shop', '응원봉']
+    ['balloon', 'hand', 'shop', '풍선'], ['icecream', 'hand', 'shop', '아이스크림'], ['bubbletea', 'hand', 'shop', '버블티'], ['passport', 'hand', 'shop', '여권'], ['lightstick', 'hand', 'shop', '응원봉'],
+    ['umbrella', 'hand', 'shop', '우산'], ['bouquet', 'hand', 'shop', '꽃다발'], ['camera', 'hand', 'shop', '카메라'], ['globe', 'hand', 'shop', '지구본'], ['uchiwa', 'hand', 'shop', '부채'], ['magnifier', 'hand', 'shop', '돋보기'], ['wordcard', 'hand', 'shop', '단어 카드'], ['tumbler', 'hand', 'shop', '텀블러']
   ].map(function (r) { return Object.freeze({ id: r[0], kind: r[1], grade: r[2], name: r[3] }); });
   Object.freeze(ITEMS);
 
@@ -169,6 +171,10 @@
       stops('gHeartLens', [[0, '#FFC2DA', 0.62], [1, '#FF6FA6', 0.5]]) + lin('gHeartFr', '#FF8FBA', '#D9306F') +
       lin('gRice', '#FFFFFF', '#E6E0F0') + lin('gNori', '#45534B', '#141E19') + lin('gBerry', '#FF8590', '#D9203F') +
       lin('gClover', '#A9F0A8', '#33A85A') + lin('gTaiyaki', '#FFD98A', '#C97620') +
+      /* 별 상점 키링·소지품 (2026-12-01) */
+      lin('gRedK', '#FF8A7A', '#D6382A') + lin('gBlueK', '#9FCBFF', '#3D7FEA') + lin('gOrK', '#FFC46B', '#F2830F') + lin('gBrownK', '#C99A72', '#8A5A3A') + lin('gWoodK', '#E3B98A', '#A8743F') + lin('gGrayK', '#6E6A88', '#3E3A58') + lin('gLavK', '#D9C8FF', '#9C82E8') +
+      rad('rPinkK', '#FFFFFF', '#FFC2D7', '#F07FA8') + rad('rWhiteK', '#FFFFFF', '#F6F3FF', '#D8D0EC') + rad('rGreenK', '#F4FFE6', '#B8E89A', '#78C26A') + rad('rRedK', '#FFC2B6', '#F2553C', '#B8281C') +
+      rad('rOrK', '#FFE8B0', '#FFA43A', '#E06A0C') + rad('rGlobeK', '#D6F0FF', '#6FB8F2', '#2F6FC6') + rad('rDoughK', '#FFE7C2', '#E8B276', '#B97B3E') + rad('rLensK', '#FFFFFF', '#DFF2FF', '#9FD0F2') +
       stops('gIri', [[0, '#FFFFFF', 0], [0.36, '#FFE0F6', 0], [0.47, '#FFE0F6', 0.55], [0.55, '#D6FFF3', 0.45], [0.64, '#D6FFF3', 0], [1, '#FFFFFF', 0]], 'x1="0" y1="0" x2="1" y2=".8"');
     Object.keys(COL).forEach(function (k) {
       var c = COL[k];
@@ -245,6 +251,7 @@
   }
   function sw(c, n) { return fx(c.q === 'lo' ? n * 1.35 : n); }
   function hl(cx, cy, rx, ry, rot, op) { return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="url(#@gHi)" opacity="' + op + '" transform="rotate(' + rot + ' ' + cx + ' ' + cy + ')"/>'; }
+  function hk(cx, cy, rx, ry, rot, op) { return hl(cx, cy, rx, ry, rot || 0, op == null ? 0.7 : op); }   // 2026-12-01 상점 아이템용 짧은 하이라이트
   function dot(cx, cy, r, op) { return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#fff" opacity="' + op + '"/>'; }
   /* 희귀 반짝이(네 갈래 별). 움직일 때만 깜빡임 */
   function glint(c, x, y, s) {
@@ -513,6 +520,58 @@
         '<path d="M208.5 193l2.5 4l-2.5 4" stroke="#A85E17" stroke-opacity=".45" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<circle cx="180.5" cy="194.5" r="1.9" fill="#4A2A10"/>' + dot(180, 194, 0.6, 0.9) +
         hl(184, 189.5, 5, 1.8, -12, 0.7) + dot(178.5, 199.5, 1.2, 0.6);
+    },
+    /* 당고: 분홍·흰·초록 경단 셋 (2026-12-01 별 상점) */
+    dango: function (c) {
+      return '<path d="M192 183V214" stroke="url(#@gWoodK)" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<circle cx="192" cy="190" r="7" fill="url(#@rPinkK)"/><circle cx="192" cy="200.5" r="7" fill="url(#@rWhiteK)"/><circle cx="192" cy="211" r="7" fill="url(#@rGreenK)"/>' +
+        hk(189.5, 187.5, 2.2, 1.4, -30) + hk(189.5, 198, 2.2, 1.4, -30) + hk(189.5, 208.5, 2.2, 1.4, -30);
+    },
+    /* 다루마: 빨간 오뚝이 · 소원 (2026-12-01 별 상점) */
+    daruma: function (c) {
+      return '<ellipse cx="192" cy="200" rx="13" ry="14.5" fill="url(#@rRedK)"/>' +
+        '<ellipse cx="192" cy="196" rx="8.2" ry="7.4" fill="#FFF4E6"/>' +
+        '<circle cx="189" cy="195.5" r="2" fill="#2A2238"/><circle cx="195" cy="195.5" r="2" fill="#FFF4E6" stroke="#2A2238" stroke-width="1"/>' +
+        '<path d="M187 191.6q2 -1.2 4 0M193 191.6q2 -1.2 4 0" stroke="#2A2238" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+        '<path d="M189.5 200q2.5 1.6 5 0" stroke="#C93D2C" stroke-width="1" fill="none" stroke-linecap="round"/>' +
+        '<path d="M185 208q7 4 14 0" stroke="#FFD36A" stroke-width="2" fill="none" stroke-linecap="round"/>' + hk(185, 190, 3, 1.6, -40, .55);
+    },
+    /* 도넛: 분홍 글레이즈 · 스프링클 (2026-12-01 별 상점) */
+    donut: function (c) {
+      return '<circle cx="192" cy="199" r="14" fill="url(#@rDoughK)"/>' +
+        '<path d="M178.6 197C179 186 205 186 205.4 197C206 202 202 200 200 204C197 208 194 202 192 206C189 202 186 208 183 204C181 200 178 202 178.6 197Z" fill="url(#@gPink)"/>' +
+        '<circle cx="192" cy="199" r="4.6" fill="#F6F1FF" stroke="#B97B3E" stroke-width="1"/>' +
+        '<path d="M184 193l2 -1.5M197 191l2 1M200 197l1.5 2M186 200l-1 2M194 193.5l1.6 .6" stroke="#FFF" stroke-width="1.5" stroke-linecap="round"/>' +
+        '<path d="M189 191.5l1.5 -1M182.6 197l.4 -2M199.5 193.5l-1.4 .8" stroke="#7FD4FF" stroke-width="1.5" stroke-linecap="round"/>' + hk(186, 191, 3, 1.4, -30, .6);
+    },
+    /* 고양이 발바닥: 말랑 분홍 젤리 (2026-12-01 별 상점) */
+    paw: function (c) {
+      return '<ellipse cx="192" cy="204" rx="9.5" ry="8" fill="url(#@rPinkK)"/>' +
+        '<ellipse cx="182.5" cy="194" rx="4" ry="4.8" fill="url(#@rPinkK)" transform="rotate(-20 182.5 194)"/><ellipse cx="188.5" cy="188.5" rx="4" ry="5" fill="url(#@rPinkK)"/>' +
+        '<ellipse cx="195.5" cy="188.5" rx="4" ry="5" fill="url(#@rPinkK)"/><ellipse cx="201.5" cy="194" rx="4" ry="4.8" fill="url(#@rPinkK)" transform="rotate(20 201.5 194)"/>' +
+        hk(188, 201, 3, 1.6, -20) + hk(187.5, 186.8, 1.4, 1, 0, .8) + hk(194.5, 186.8, 1.4, 1, 0, .8);
+    },
+    /* 초승달: 금빛 달 + 작은 별 (2026-12-01 별 상점) */
+    moon: function (c) {
+      return '<path d="M198 186A14 14 0 1 0 198 212A11 11 0 1 1 198 186Z" fill="url(#@gGold)" stroke="url(#@gGold)" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<path d="M202 194l1.3 2.7 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z" fill="#FFF6C4"/>' + hk(185.5, 193, 1.8, 4, 25, .75);
+    },
+    /* 무지개: 구름 둘에 걸린 무지개 (2026-12-01 별 상점) */
+    rainbow: function (c) {
+      return '<path d="M178 206A14 14 0 0 1 206 206" stroke="#FF7E6E" stroke-width="4" fill="none"/><path d="M182 206A10 10 0 0 1 202 206" stroke="#FFD36A" stroke-width="4" fill="none"/>' +
+        '<path d="M186 206A6 6 0 0 1 198 206" stroke="#6FD4A8" stroke-width="4" fill="none"/>' +
+        '<g fill="url(#@rWhiteK)"><circle cx="177" cy="207" r="5"/><circle cx="182" cy="208.5" r="4"/><circle cx="207" cy="207" r="5"/><circle cx="202" cy="208.5" r="4"/></g>' + hk(176, 205, 1.6, 1, 0, .9);
+    },
+    /* 마카롱: 라벤더 크림 (2026-12-01 별 상점) */
+    macaron: function (c) {
+      return '<ellipse cx="192" cy="193" rx="13" ry="6.5" fill="url(#@gLavK)"/><rect x="180" y="196" width="24" height="5" rx="2.5" fill="#FFF8F0"/>' +
+        '<ellipse cx="192" cy="205" rx="13" ry="6.5" fill="url(#@gLavK)"/><path d="M180 197.5q2 2 4 0t4 0 4 0 4 0 4 0 4 0" stroke="#B9A3EE" stroke-width="1" fill="none"/>' + hk(186, 191, 4, 1.6, -8, .6);
+    },
+    /* 귤: 잎 달린 주황 귤 (2026-12-01 별 상점) */
+    mikan: function (c) {
+      return '<circle cx="192" cy="200" r="12.5" fill="url(#@rOrK)"/><path d="M192 188q-1 -4 -4 -5" stroke="#6B4A2E" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M192 188C196 182 203 182 206 185C202 189 196 190 192 188Z" fill="url(#@gMint)"/><circle cx="192" cy="188.5" r="1.6" fill="#5E8A3A"/>' +
+        '<g fill="#E06A0C" opacity=".35"><circle cx="198" cy="203" r=".8"/><circle cx="186" cy="205" r=".8"/><circle cx="195" cy="208" r=".8"/></g>' + hk(186.5, 194, 3, 1.8, -30, .6);
     }
   };
   var RING = '<circle cx="182" cy="164" r="7" fill="none" stroke="#9E98BC" stroke-width="4.4"/><circle cx="182" cy="164" r="7" fill="none" stroke="url(#@gSilver)" stroke-width="3.2"/>' +
@@ -643,10 +702,73 @@
         '<path d="' + starPath(0, -27.4, 10.6, 5) + '" fill="url(#@gGold)" stroke="url(#@gGold)" stroke-width="2.6" stroke-linejoin="round"' + fl(c, 'S') + '/>' +
         '<path d="M-11.4 -33.6A13 13 0 0 1 -3.6 -40.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".95"/>' +
         dot(9.5, -20, 1.4, 0.8) + dot(-2.6, -30.6, 1.5, 0.9);
+    },
+    /* 우산: 하늘색 물방울 우산 (2026-12-01 별 상점) */
+    umbrella: function (c) {
+      return '<path d="M0 -40V20Q0 27 -6 27Q-11 27 -11 22" stroke="url(#@gGrayK)" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+        '<path d="M-30 -36C-30 -54 -16 -64 0 -64C16 -64 30 -54 30 -36Q22 -41 15 -36Q8 -41 0 -36Q-8 -41 -15 -36Q-22 -41 -30 -36Z" fill="url(#@gBlueK)"/>' +
+        '<path d="M0 -64C-7 -58 -14 -46 -15 -36M0 -64C7 -58 14 -46 15 -36" stroke="#fff" stroke-width="1" opacity=".5" fill="none"/>' +
+        '<g fill="#fff" opacity=".85"><circle cx="-20" cy="-46" r="2"/><circle cx="-6" cy="-54" r="1.6"/><circle cx="9" cy="-48" r="2"/><circle cx="20" cy="-42" r="1.4"/></g>' +
+        '<circle cx="0" cy="-65" r="2.4" fill="url(#@gGrayK)"/>' + hk(-17, -54, 6, 2.4, -30, .55);
+    },
+    /* 꽃다발: 분홍·노랑 꽃 + 리본 (2026-12-01 별 상점) */
+    bouquet: function (c) {
+      function flw(x, y, c) { return '<g transform="translate(' + x + ' ' + y + ')" fill="' + c + '"><circle cy="-5" r="4.4"/><circle cx="4.8" cy="-1.5" r="4.4"/><circle cx="3" cy="4" r="4.4"/><circle cx="-3" cy="4" r="4.4"/><circle cx="-4.8" cy="-1.5" r="4.4"/><circle r="3" fill="#FFC93D"/></g>'; }
+      return '<path d="M-14 -20L0 18L14 -20Z" fill="url(#@gMint)"/>' +
+        '<ellipse cx="-14" cy="-26" rx="5" ry="9" fill="#6FC283" transform="rotate(-35 -14 -26)"/><ellipse cx="15" cy="-28" rx="5" ry="9" fill="#6FC283" transform="rotate(35 15 -28)"/>' +
+        flw(-8, -32, 'url(#@rPinkK)') + flw(8, -34, '#FFFFFF') + flw(0, -46, 'url(#@rPinkK)') + flw(-12, -48, '#FFE38A') + flw(12, -48, '#FFB3CC') +
+        '<path d="M-9 -8L0 18L9 -8Z" fill="url(#@gCream)"/><path d="M-6 0q6 4 12 0l-2 6q-4 -2 -8 0z" fill="url(#@gPink)"/>' +
+        '<path d="M0 3l-7 9M0 3l7 9" stroke="#F45C92" stroke-width="2" stroke-linecap="round"/>' + hk(-5, -12, 2, 6, 20, .45);
+    },
+    /* 카메라: 민트 필름 카메라 (2026-12-01 별 상점) */
+    camera: function (c) {
+      return '<rect x="-24" y="-30" width="48" height="32" rx="7" fill="url(#@gMint)"/><rect x="-24" y="-20" width="48" height="13" fill="#2A8F6A" opacity=".25"/>' +
+        '<rect x="-16" y="-36" width="12" height="7" rx="2" fill="url(#@gGrayK)"/><rect x="12" y="-34" width="8" height="5" rx="1.5" fill="#FFE38A"/>' +
+        '<circle cx="2" cy="-14" r="11.5" fill="url(#@gGrayK)"/><circle cx="2" cy="-14" r="7.5" fill="url(#@rLensK)"/><circle cx="2" cy="-14" r="3.6" fill="#3E3A58"/>' +
+        hk(-1, -17.5, 2.2, 1.4, -30, .9) + hk(-14, -26, 7, 1.6, 0, .5) + '<rect x="-4" y="0" width="8" height="18" rx="3" fill="url(#@gGrayK)"/>';
+    },
+    /* 지구본: 받침 달린 지구본 (2026-12-01 별 상점) */
+    globe: function (c) {
+      return '<path d="M-14 16H14L10 22H-10Z" fill="url(#@gWoodK)"/><rect x="-2" y="6" width="4" height="11" fill="url(#@gGold)"/>' +
+        '<path d="M-22 -26A24 24 0 0 0 4 4" stroke="url(#@gGold)" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="-2" cy="-20" r="19" fill="url(#@rGlobeK)"/>' +
+        '<path d="M-14 -30C-9 -34 -3 -30 -6 -24C-9 -20 -15 -22 -14 -30ZM2 -34C8 -36 14 -30 12 -24C10 -20 4 -24 6 -18C8 -12 2 -6 -2 -10C-4 -14 0 -18 -2 -22C-4 -28 -2 -32 2 -34ZM-16 -14C-12 -16 -8 -12 -10 -8C-12 -4 -16 -8 -16 -14Z" fill="#8EDB86"/>' +
+        hk(-10, -30, 5, 3, -30, .7);
+    },
+    /* 부채: 여름 축제 둥근 부채 (2026-12-01 별 상점) */
+    uchiwa: function (c) {
+      return '<rect x="-2.5" y="-14" width="5" height="34" rx="2.5" fill="url(#@gWoodK)"/>' +
+        '<circle cx="0" cy="-34" r="21" fill="url(#@gCream)" stroke="#E7C39A" stroke-width="1.5"/>' +
+        '<path d="M-21 -34H21M0 -55V-13M-15 -49L15 -19M15 -49L-15 -19" stroke="#E7C39A" stroke-width=".8" opacity=".7"/>' +
+        '<circle cx="-6" cy="-38" r="7" fill="url(#@rRedK)" opacity=".9"/><path d="M4 -28q6 -6 12 0q-6 6 -12 0z" fill="#6FB8F2"/><path d="M-12 -24q4 -4 8 0q-4 4 -8 0z" fill="#6FB8F2" opacity=".8"/>' +
+        hk(-12, -46, 6, 2.4, -40, .6);
+    },
+    /* 돋보기: 금테 돋보기 (2026-12-01 별 상점) */
+    magnifier: function (c) {
+      return '<rect x="-3.5" y="-12" width="7" height="34" rx="3.5" fill="url(#@gBrownK)" transform="rotate(-18)"/>' +
+        '<circle cx="6" cy="-32" r="17" fill="url(#@rLensK)" opacity=".85"/><circle cx="6" cy="-32" r="17" fill="none" stroke="url(#@gGold)" stroke-width="4.5"/>' +
+        hk(0, -38, 5, 2.4, -40, .9) + '<path d="M14 -24a10 10 0 0 0 4 -10" stroke="#fff" stroke-width="1.6" opacity=".6" fill="none" stroke-linecap="round"/>';
+    },
+    /* 단어 카드: 고리에 꿴 암기 카드 (2026-12-01 별 상점) */
+    wordcard: function (c) {
+      return '<rect x="-15" y="-34" width="30" height="20" rx="3" fill="#FFE38A" transform="rotate(14 0 -24)"/><rect x="-15" y="-36" width="30" height="20" rx="3" fill="#B9E6FF" transform="rotate(7 0 -26)"/>' +
+        '<rect x="-15" y="-38" width="30" height="20" rx="3" fill="url(#@gCream)" stroke="#D8D0EC" stroke-width=".8"/>' +
+        '<path d="M-6 -29h14M-6 -24h9" stroke="#8E87B8" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<circle cx="-10" cy="-34" r="4.2" fill="none" stroke="url(#@gSilver)" stroke-width="2"/>' +
+        '<rect x="-3" y="-17" width="6" height="34" rx="3" fill="url(#@gPink)"/>' + hk(-8, -36, 5, 1.2, 0, .6);
+    },
+    /* 텀블러: 라벤더 텀블러 · 빨대 (2026-12-01 별 상점) */
+    tumbler: function (c) {
+      return '<path d="M8 -46L12 -64" stroke="#FF9DB8" stroke-width="3" stroke-linecap="round"/>' +
+        '<rect x="-14" y="-48" width="28" height="8" rx="3" fill="url(#@gCream)"/>' +
+        '<path d="M-13 -40H13L10 20Q10 24 6 24H-6Q-10 24 -10 20Z" fill="url(#@gLavK)"/>' +
+        '<path d="M-12 -18H12L11.2 -6H-11.2Z" fill="#FFF8F0" opacity=".85"/><path d="M-5 -12a3 3 0 0 1 6 0a3 3 0 0 1 6 0q0 4 -6 7q-6 -3 -6 -7z" fill="#FF9DB8" transform="translate(-1 -1) scale(.7)"/>' +
+        hk(-7, -24, 2, 12, 0, .45);
     }
   };
   /* [기본 기울기°, 배율, 아이콘 기울기°, 손 위치 보정 x] */
-  var HANDP = { pencil: [-24, 1.25, -32, 0], book: [-10, 1.3, 0, -4], trophy: [-4, 1.12, 0, 0], balloon: [0, 1.25, 0, 0], icecream: [-12, 1.3, 0, -1], bubbletea: [-8, 1.3, 0, -2], passport: [-10, 1.35, 0, -3], lightstick: [-18, 1.25, 0, 3] };
+  var HANDP = { pencil: [-24, 1.25, -32, 0], book: [-10, 1.3, 0, -4], trophy: [-4, 1.12, 0, 0], balloon: [0, 1.25, 0, 0], icecream: [-12, 1.3, 0, -1], bubbletea: [-8, 1.3, 0, -2], passport: [-10, 1.35, 0, -3], lightstick: [-18, 1.25, 0, 3],
+    umbrella: [-14, 1.05, 0, 0], bouquet: [-10, 1.2, 0, -2], camera: [-6, 1.15, 0, -2], globe: [-6, 1.1, 0, 0], uchiwa: [-14, 1.15, 0, 0], magnifier: [-12, 1.15, 0, 0], wordcard: [-10, 1.2, 0, -2], tumbler: [-8, 1.2, 0, -2] };
   /* 표정별 손 위치 [x, y, 기울기°] — figure()의 왼팔 타원과 맞춤 */
   var HANDA = { base: [28, 160, 0], happy: [19, 98, 8], wow: [16, 124, 4] };
   /* 풍선 [옆으로 비낌, 끈+풍선 높이] — 머리 옆에 뜨도록 표정마다 다름 */
@@ -655,7 +777,8 @@
   var HEXT = {
     pencil: [[-8, -30], [0, -50], [-8, 32]], book: [[-17, -25], [-17, 21], [10, 32]], trophy: [[-25.5, -40], [-25.5, -22], [-25, -11], [-16, -46], [-12, 12]],
     icecream: [[-15, -14.5], [-11.5, -25], [-13, -8], [0, 26], [-5, -48]], bubbletea: [[-15.5, -28.5], [-15.5, -22], [-10.6, 22], [9.5, -53]],
-    passport: [[-15.5, -22], [-15.5, 19]], lightstick: [[-16.5, -28], [-12, -40], [-12, -16], [-5.2, 28]]
+    passport: [[-15.5, -22], [-15.5, 19]], lightstick: [[-16.5, -28], [-12, -40], [-12, -16], [-5.2, 28]],
+    umbrella: [[-30, -36], [-16, -62], [-11, 25]], bouquet: [[-18, -48], [-19, -26], [-14, -20]], camera: [[-24, -30], [-24, 2], [-16, -36]], globe: [[-21, -26], [-14, 16], [-16, -34]], uchiwa: [[-21, -34], [-15, -49]], magnifier: [[-11, -32], [-6, -46], [-8, 20]], wordcard: [[-17, -38], [-15, -18]], tumbler: [[-14, -48], [-13, -40], [-10, 24]]
   };
   function handLayer(st, c, expr, F) {
     var id = st.hand, p = HANDP[id], base = expr !== 'happy' && expr !== 'wow', pose = base ? 'base' : expr, a = HANDA[pose];
@@ -1400,10 +1523,12 @@
     glasses: { round: [54, 108, 112, 58], sun: [52, 114, 116, 46], square: [52, 112, 116, 48], star: [48, 100, 124, 72], heart: [54, 112, 112, 50],
       monocle: [110, 108, 62, 88], goggle: [28, 112, 164, 48], threed: [50, 113, 120, 46], cateye: [46, 106, 128, 52] },
     charm: { star: [164, 152, 52, 62], heart: [164, 152, 52, 62], bolt: [164, 152, 52, 62], chain: [166, 152, 44, 80], fuji: [164, 152, 52, 66], sakura: [164, 152, 52, 66],
-      clover: [164, 152, 52, 66], onigiri: [164, 152, 52, 66], strawberry: [164, 152, 52, 66], taiyaki: [164, 152, 54, 64] },
+      clover: [164, 152, 52, 66], onigiri: [164, 152, 52, 66], strawberry: [164, 152, 52, 66], taiyaki: [164, 152, 54, 64],
+      dango: [164, 152, 52, 66], daruma: [164, 152, 52, 66], donut: [164, 152, 52, 66], paw: [164, 152, 52, 66], moon: [164, 152, 52, 66], rainbow: [164, 152, 52, 66], macaron: [164, 152, 52, 66], mikan: [164, 152, 52, 66] },
     /* 소지품: 손 기준 좌표(HAND), 아이콘 기울기(HANDP[2])를 준 뒤의 상자 */
     hand: { pencil: [-36, -48, 62, 82], book: [-19, -27, 39, 61], trophy: [-26, -60, 52, 73], balloon: [-23, -81, 38, 83], icecream: [-17, -51, 34, 79], bubbletea: [-17, -55, 34, 79],
-      passport: [-17, -24, 35, 47], lightstick: [-20, -48, 40, 78] }
+      passport: [-17, -24, 35, 47], lightstick: [-20, -48, 40, 78],
+      umbrella: [-32, -68, 64, 97], bouquet: [-20, -54, 40, 74], camera: [-26, -38, 52, 58], globe: [-23, -41, 40, 64], uchiwa: [-23, -57, 46, 79], magnifier: [-14, -52, 42, 76], wordcard: [-18, -41, 36, 59], tumbler: [-15, -65, 30, 90] }
   };
   function icon(kind, id, size) {
     kind = kind === 'color' ? 'body' : String(kind);

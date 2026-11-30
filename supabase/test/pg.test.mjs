@@ -140,7 +140,7 @@ const [qc, qd] = await pair('qnaAsk', i => ask(i, { photos: [{ b64: JPG }] }), '
 { const [a, b] = await pair('qnaAdminList', i => ({ token: 'wrong' }), 'QnA 강사 열쇠 없이 거절'); assert.ok(!a.ok && !b.ok); }
 // 몽글이 꾸미기 (2026-11-26): 퀴즈기록(읽기 전용)·학생별 접속기록을 읽어 계산한 결과가 두 쪽 같음
 { const [a] = await raw('charGet', i => ({ tok: tok[i] }));
-  assert.ok(a.ok && a.data.items.length === 74 && a.data.star > 0, '꾸미기 목록·별');
+  assert.ok(a.ok && a.data.items.length === 90 && a.data.star > 0, '꾸미기 목록·별');
   assert.ok(a.data.items.find(x => x.kind === 'body' && x.id === 'sky').owned, '퀴즈기록 날짜 + 접속기록 날짜로 7일 연속'); }
 await both('charSet', i => ({ tok: tok[i], body: 'sky', hat: 'beanie', glasses: 'sun', charm: 'heart' }), '꾸미기 입기');
 { const [a, b] = await raw('charSet', i => ({ tok: tok[i], hat: 'crown' })); assert.ok(!a.ok && !b.ok && b.error === '아직 얻지 못한 아이템이에요', '못 얻은 아이템 거절'); }

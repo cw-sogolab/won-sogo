@@ -782,7 +782,7 @@ const DESIGN_ITEMS = (() => {   // docs/dev/DESIGN.md 2번 아이템 표 → [ki
 })();
 const pick = (items, kind, id) => items.find(x => x.kind === kind && x.id === id);
 t('아이템 목록이 DESIGN.md 표와 id·kind·grade·이름까지 같음, 캐릭터 표 열', () => {
-  assert.strictEqual(DESIGN_ITEMS.length, 74);
+  assert.strictEqual(DESIGN_ITEMS.length, 90);
   assert.deepStrictEqual(Logic.CHAR_ITEMS.map(x => [x.kind, x.id, x.grade, x.name]), DESIGN_ITEMS);
   assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'hip' || x.grade === 'rare').every(x => x.cond && x.stat && x.goal > 0), 'hip·rare 는 조건이 하나씩');
   assert.ok(Logic.CHAR_ITEMS.filter(x => x.grade === 'shop').every(x => x.price > 0), '상점은 값이 있음');
@@ -797,7 +797,7 @@ t('charGet: 기록으로 계산한 얻은 아이템·진행·별 (출석 = 접�
   const r = R('charGet', { tok }); assert.ok(r.ok, r.error);
   const d = r.data;
   assert.deepStrictEqual(d.state, { body: 'mint', hat: 'cap', glasses: 'round', charm: 'star', bg: 'none', hand: 'none' }); assert.strictEqual(d.show, true);
-  assert.strictEqual(d.items.length, 74);
+  assert.strictEqual(d.items.length, 90);
   const own = d.items.filter(x => x.owned && x.grade !== 'basic').map(x => x.kind + ':' + x.id);
   assert.deepStrictEqual(own, ['body:mint', 'body:sky', 'hat:beanie', 'glasses:sun', 'charm:heart', 'bg:desk']);   // 공부방 배경 = 출석 14일
   assert.ok(d.items.filter(x => x.grade === 'basic').every(x => x.owned && x.progress === null && x.cond === '처음부터'));
@@ -881,7 +881,7 @@ t('CHAR_UNLOCK_ALL=Y: 모든 아이템 owned, 조건·진행·별은 규칙대�
 t('별 상점: 산 것만 가짐 · 남은 별 = 모은 별 − 쓴 별 · 모자라면 거절 · 두 번 못 삼 · 산 것은 입을 수 있음', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   const a = R('charGet', { tok }).data, shop = a.items.filter(x => x.grade === 'shop');
-  assert.strictEqual(shop.length, 42); assert.ok(shop.every(x => !x.owned && x.price > 0 && /별 \d+개/.test(x.cond)));
+  assert.strictEqual(shop.length, 58); assert.ok(shop.every(x => !x.owned && x.price > 0 && /별 \d+개/.test(x.cond)));
   assert.strictEqual(a.star, a.starTotal, '아직 쓴 별 없음');
   assert.ok(!R('charSet', { tok, body: 'coral' }).ok, '안 산 상점 아이템은 못 입음');
   const need = 200 - a.star;   // 퇴근 미션 첫 도전 통과(2개씩)로 별을 채움

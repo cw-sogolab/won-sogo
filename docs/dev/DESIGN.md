@@ -42,7 +42,7 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 | body | sunset · cotton · soda · aurora | 선셋 · 솜사탕 · 레몬소다 · 오로라 | shop |
 | hat | beret · ribbon · bearear · catear · bunnyear | 베레모 · 리본 · 곰 귀 · 고양이 귀 · 토끼 귀 | shop |
 | glasses | heart · monocle · goggle · threed · cateye | 하트 안경 · 모노클 · 스키 고글 · 3D 안경 · 캣아이 안경 | shop |
-| charm | clover · onigiri · strawberry · taiyaki | 네잎클로버 · 주먹밥 · 딸기 · 붕어빵 | shop |
+| charm | clover · onigiri · strawberry · taiyaki · dango · daruma · donut · paw · moon · rainbow · macaron · mikan | 네잎클로버 · 주먹밥 · 딸기 · 붕어빵 · 당고 · 다루마 · 도넛 · 고양이 발바닥 · 초승달 · 무지개 · 마카롱 · 귤 | shop |
 | bg | none | 없음 | basic |
 | bg | desk | 공부방 | hip |
 | bg | sakura | 벚꽃길 | rare |
@@ -50,7 +50,7 @@ HubMongle.mount()                  // 애니메이션 CSS·공용 SVG defs 를 �
 | hand | none · pencil | 없음 · 연필 | basic |
 | hand | book | 책 | hip |
 | hand | trophy | 트로피 | rare |
-| hand | balloon · icecream · bubbletea · passport · lightstick | 풍선 · 아이스크림 · 버블티 · 여권 · 응원봉 | shop |
+| hand | balloon · icecream · bubbletea · passport · lightstick · umbrella · bouquet · camera · globe · uchiwa · magnifier · wordcard · tumbler | 풍선 · 아이스크림 · 버블티 · 여권 · 응원봉 · 우산 · 꽃다발 · 카메라 · 지구본 · 부채 · 돋보기 · 단어 카드 · 텀블러 | shop |
 등급 표시: **희귀(rare)** = 보라·금 반짝 테두리 + 「희귀」, **힙(hip)** = 라임/핑크 꼬리표 「힙」, **상점(shop)** = 별 값 꼬리표(별로 삼, 2026-11-29), 기본은 표시 없음.
 
 ## 3. 서버 계약 (작업자 「server」 가 만듦 — `{action,payload}` POST, 응답 `{ok,data}`/`{ok:false,error}`)

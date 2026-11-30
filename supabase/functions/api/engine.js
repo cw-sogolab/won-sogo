@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'ee74e6af9d';
+  var VERSION = '321b664d46';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1637,6 +1637,7 @@ var Logic = (function () {
     ['hat', 'beret', '베레모', 'shop', 40], ['hat', 'ribbon', '리본', 'shop', 50], ['hat', 'bearear', '곰 귀', 'shop', 60], ['hat', 'catear', '고양이 귀', 'shop', 60], ['hat', 'bunnyear', '토끼 귀', 'shop', 60],
     ['glasses', 'heart', '하트 안경', 'shop', 50], ['glasses', 'monocle', '모노클', 'shop', 60], ['glasses', 'goggle', '스키 고글', 'shop', 60], ['glasses', 'threed', '3D 안경', 'shop', 40], ['glasses', 'cateye', '캣아이 안경', 'shop', 50],
     ['charm', 'clover', '네잎클로버', 'shop', 30], ['charm', 'onigiri', '주먹밥', 'shop', 30], ['charm', 'strawberry', '딸기', 'shop', 30], ['charm', 'taiyaki', '붕어빵', 'shop', 40],
+    ['charm', 'dango', '당고', 'shop', 30], ['charm', 'daruma', '다루마', 'shop', 30], ['charm', 'donut', '도넛', 'shop', 30], ['charm', 'paw', '고양이 발바닥', 'shop', 30], ['charm', 'moon', '초승달', 'shop', 40], ['charm', 'rainbow', '무지개', 'shop', 40], ['charm', 'macaron', '마카롱', 'shop', 30], ['charm', 'mikan', '귤', 'shop', 30],
     // 배경(bg)·소지품(hand) — 2026-11-30 추가. 조건·값은 가안
     ['bg', 'none', '없음', 'basic'],
     ['bg', 'desk', '공부방', 'hip', '출석 14일', 'days', 14],
@@ -1647,7 +1648,8 @@ var Logic = (function () {
     ['hand', 'none', '없음', 'basic'], ['hand', 'pencil', '연필', 'basic'],
     ['hand', 'book', '책', 'hip', '숙제 기한 내 20번', 'hwOnTime', 20],
     ['hand', 'trophy', '트로피', 'rare', '성적 달성 6번', 'rareWin', 6],
-    ['hand', 'balloon', '풍선', 'shop', 30], ['hand', 'icecream', '아이스크림', 'shop', 30], ['hand', 'bubbletea', '버블티', 'shop', 40], ['hand', 'passport', '여권', 'shop', 50], ['hand', 'lightstick', '응원봉', 'shop', 50]
+    ['hand', 'balloon', '풍선', 'shop', 30], ['hand', 'icecream', '아이스크림', 'shop', 30], ['hand', 'bubbletea', '버블티', 'shop', 40], ['hand', 'passport', '여권', 'shop', 50], ['hand', 'lightstick', '응원봉', 'shop', 50],
+    ['hand', 'umbrella', '우산', 'shop', 40], ['hand', 'bouquet', '꽃다발', 'shop', 40], ['hand', 'camera', '카메라', 'shop', 50], ['hand', 'globe', '지구본', 'shop', 50], ['hand', 'uchiwa', '부채', 'shop', 30], ['hand', 'magnifier', '돋보기', 'shop', 40], ['hand', 'wordcard', '단어 카드', 'shop', 30], ['hand', 'tumbler', '텀블러', 'shop', 40]
   ].map(function (a) {
     if (a[3] === 'shop') return { kind: a[0], id: a[1], name: a[2], grade: 'shop', cond: '상점 · 별 ' + a[4] + '개', price: a[4], stat: '', goal: 0, alt: null };
     // a[7]·a[8] = 또 다른 길(실전반: 모의고사 3등 안 횟수, 2026-11-26 사용자 결정). 둘 중 하나만 채우면 얻음
