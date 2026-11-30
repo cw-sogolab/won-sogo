@@ -170,25 +170,40 @@
   /* ── 별: 남은 별 · 이번 달 · 반 랭킹 ── */
   var rankSel = 0;
   function starBody(rk) {
-    var h = '<div class="sr-top"><div><small>남은 별</small><b><i class="ic">' + ic('coin') + '</i>' + (CH.star || 0) + '</b></div>' +
-      '<div><small>이번 달 모은 별</small><b>' + (CH.starMonth || 0) + '</b></div><div><small>지금까지 모은 별</small><b>' + (CH.starTotal || CH.star || 0) + '</b></div></div>';
-    h += '<h3 class="sr-h">이번 달 별 랭킹' + (rk && rk.ok && rk.data.total ? ' <small>전체 ' + rk.data.total + '명</small>' : '') + '</h3>';
-    if (!rk) return h + '<p class="sr-msg">불러오는 중…</p>';
+    var coin = '<i class="ic">' + ic('coin') + '</i>';
+    var h = '<div class="sr-me"><div class="sr-me-big"><small>남은 별</small><b>' + coin + '<span class="num">' + (CH.star || 0).toLocaleString('ko-KR') + '</span></b></div>' +
+      '<dl><div><dt>이번 달</dt><dd class="num">' + (CH.starMonth || 0) + '</dd></div><div><dt>지금까지</dt><dd class="num">' + (CH.starTotal || CH.star || 0).toLocaleString('ko-KR') + '</dd></div></dl></div>';
+    if (!rk) return h + '<p class="sr-msg">랭킹을 불러오는 중…</p>';
     if (!rk.ok) return h + '<p class="sr-msg">' + esc(rk.error || '불러오지 못했어요.') + '</p>';
-    var L = rk.data.lists || []; if (!L.length) return h + '<p class="sr-msg">아직 반이 없어요.</p>';
-    if (rankSel >= L.length) rankSel = 0;
-    if (L.length > 1) h += '<div class="sr-tabs">' + L.map(function (l, i) { return '<button type="button" data-rk="' + i + '" aria-pressed="' + (i === rankSel) + '">' + esc(l.name) + '</button>'; }).join('') + '</div>';
-    var rows = L[rankSel].rows;
-    h += '<ol class="sr-list">' + rows.map(function (r) {
-      var av = window.HubMongle && HubMongle.avatar ? HubMongle.avatar(r.char, 36, { show: !!r.char, initial: r.ini }) : '';
-      return '<li class="' + (r.me ? 'me' : '') + (r.rank <= 3 && r.star > 0 ? ' top' + r.rank : '') + '"><span class="sr-rk num">' + r.rank + '</span><span class="sr-av">' + av + '</span>' +
-        '<span class="sr-nm">' + esc(r.name) + (r.me ? ' <em>나</em>' : '') + '</span><span class="sr-st"><i class="ic">' + ic('coin') + '</i><span class="num">' + r.star + '</span></span></li>';
+    var L = rk.data.lists || []; if (!L.length || !L[0].rows.length) return h + '<p class="sr-msg">아직 랭킹이 없어요.</p>';
+    var rows = L[0].rows, av = function (r, size, crown) {
+      if (!window.HubMongle || !HubMongle.avatar) return '';
+      var st2 = r.char && crown ? Object.assign({}, r.char, { hat: 'crown' }) : r.char;
+      return HubMongle.avatar(st2, size, { show: !!r.char, initial: r.ini, expr: crown ? 'happy' : 'base' });
+    };
+    h += '<div class="sr-head"><h3>이번 달 별 랭킹</h3>' + (rk.data.total ? '<span>전체 ' + rk.data.total + '명</span>' : '') + '</div>';
+    // 1위(별이 있는 경우)는 큰 카드 — 같은 별이면 나란히 (3명까지, 넘으면 목록으로)
+    var first = rows.filter(function (r) { return r.rank === 1 && r.star > 0; });
+    var hero = first.length && first.length <= 3 ? first : [];
+    if (hero.length) {
+      var CF = ['#C6F432', '#FF6AD5', '#FFD35A', '#8FD3FF', '#fff'], cf = '';
+      for (var i = 0; i < 14; i++) cf += '<i style="left:' + (6 + i * 7) + '%;background:' + CF[i % 5] + ';animation-delay:' + (-(i * 0.37) % 2.6).toFixed(2) + 's"></i>';
+      h += '<div class="sr-hero n' + hero.length + '"><div class="cf" aria-hidden="true">' + cf + '</div><span class="tag">' + (hero.length > 1 ? '공동 1위' : '1위') + '</span><div class="who">' +
+        hero.map(function (r) { return '<div><span class="av">' + av(r, hero.length > 1 ? 68 : 88, true) + '</span><b>' + esc(r.name) + (r.me ? ' <em>나</em>' : '') + '</b></div>'; }).join('') +
+        '</div><span class="st">' + coin + '<span class="num">' + hero[0].star + '</span></span></div>';
+    }
+    var rest = rows.filter(function (r) { return hero.indexOf(r) < 0; });
+    h += '<ol class="sr-list">' + rest.map(function (r) {
+      return '<li class="' + (r.me ? 'me' : '') + (r.rank <= 3 && r.star > 0 ? ' top' + r.rank : '') + '"><span class="sr-rk num">' + r.rank + '</span><span class="sr-av">' + av(r, 32) + '</span>' +
+        '<span class="sr-nm">' + esc(r.name) + (r.me ? ' <em>나</em>' : '') + '</span><span class="sr-st">' + coin + '<span class="num">' + r.star + '</span></span></li>';
     }).join('') + '</ol><p class="sr-note">반 구분 없이 전체 학생을 이번 달 1일부터 모은 별로 줄 세워요(위 20명 + 나). 상점에서 써도 줄지 않아요.</p>';
+    var mine = rows.filter(function (r) { return r.me; })[0];
+    if (mine) h += '<div class="sr-mybar"><span>내 순위</span><b class="num">' + mine.rank + '위</b><i></i><span class="sr-st">' + coin + '<span class="num">' + mine.star + '</span></span></div>';
     return h;
   }
   var lastRank = null;
   function openStar() {
-    openSheet(sheet('별', starBody(null), 'star'));
+    openSheet(sheet('별 랭킹', starBody(null), 'star'));
     var g = gen;
     if (!O.session.starRank) { lastRank = { ok: false, error: '아직 준비 중이에요.' }; drawStar(); return; }
     O.session.starRank().then(function (r) { if (g !== gen || !root) return; lastRank = r; drawStar(); });

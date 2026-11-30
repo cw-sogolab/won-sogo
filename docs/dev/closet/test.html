@@ -24,7 +24,7 @@ var CHD = { state: Object.assign({ body: 'lavender', hat: 'cap' }, Q.get('bg') ?
 var NAMES = ['가람', '나래', '다솜', '라온', '마루', '바다', '사랑'];
 window.HubSession = { items: function () { return HubMongle.items; }, char: function () { return Promise.resolve({ ok: true, data: CHD }); }, setChar: function (s) { return Promise.resolve({ ok: true, data: { state: s } }); },
   buy: function (k, id) { var x = items.filter(function (i) { return i.kind === k && i.id === id; })[0]; if (CHD.star < x.price) return Promise.resolve({ ok: false, error: '별이 모자라요.' }); CHD.star -= x.price; x.owned = true; return Promise.resolve({ ok: true, data: CHD }); },
-  starRank: function () { var rows = NAMES.map(function (n, i) { return { name: '예시' + n, ini: '예', star: [40, 30, 30, 22, 12, 6, 0][i], me: i === 3, char: i % 3 ? { body: ['mint', 'sky', 'peach', 'butter'][i % 4], hat: ['cap', 'beanie', 'none', 'crown'][i % 4], glasses: 'none', charm: 'none' } : null }; });
+  starRank: function () { var rows = NAMES.map(function (n, i) { return { name: '예시' + n, ini: '예', star: (Q.has('tie') ? [30, 30, 22, 10, 10, 2, 0] : [40, 30, 30, 22, 12, 6, 0])[i], me: i === 3, char: i % 3 ? { body: ['mint', 'sky', 'peach', 'butter'][i % 4], hat: ['cap', 'beanie', 'none', 'crown'][i % 4], glasses: 'none', charm: 'none' } : null }; });
     rows.forEach(function (r) { r.rank = 1 + rows.filter(function (o) { return o.star > r.star; }).length; }); return Promise.resolve({ ok: true, data: { month: '2026-11', total: 42, lists: [{ code: 'all', name: '전체', rows: rows }] } }); } };
 </script>
 <script src="closet.js"></script>
