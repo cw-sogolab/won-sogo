@@ -50,6 +50,7 @@ const WRITES = new Set(Logic.WRITES);
  * 파일 이름 won-sogo-YYYYMMDD.json.gz (한국 날짜), BACKUP_KEEP_DAYS 지난 같은 이름 파일은 지움. 학생 정보가 들어 있으니 공개 장소(저장소·Actions 결과물)에 두지 않음 */
 const BACKUP_TABLES = [...new Set([...Object.keys(Logic.TABLES), ...Object.keys(Logic.READONLY || {}), "접속기록", "질문", "캐릭터", "별구매"])];
 const BACKUP_KEEP_DAYS = 30;
+const BACKUP_DIR = "db-backup";   // 드라이브 「일공_사진」/db-backup — 사진 창고는 폴더 이름에 영문·숫자만 받음(2026-12-02: 「DB백업」이라 매일 실패했음)
 const kstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
 async function backupDb() {
   const out: Record<string, unknown> = { at: new Date().toISOString(), ver: Logic.VERSION };
@@ -59,9 +60,9 @@ async function backupDb() {
   }
   const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(out)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
   const name = "won-sogo-" + kstDay(Date.now()) + ".json.gz";
-  await storage.upload("DB백업/" + name, "application/gzip", bytesToB64(gz));
+  await storage.upload(BACKUP_DIR + "/" + name, "application/gzip", bytesToB64(gz));
   let removed = "";
-  try { const old = "won-sogo-" + kstDay(Date.now() - BACKUP_KEEP_DAYS * 86400e3) + ".json.gz"; await storage.remove("DB백업/" + old); removed = old; } catch (_e) { /* 없으면 그만 */ }
+  try { const old = "won-sogo-" + kstDay(Date.now() - BACKUP_KEEP_DAYS * 86400e3) + ".json.gz"; await storage.remove(BACKUP_DIR + "/" + old); removed = old; } catch (_e) { /* 없으면 그만 */ }
   return { file: name, bytes: gz.length, tables: BACKUP_TABLES.length, removed };
 }
 let rankMemo: { at: number; v: unknown } | null = null;

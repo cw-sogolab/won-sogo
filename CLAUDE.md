@@ -10,7 +10,7 @@
 - 서버(`supabase/`, 서울): 규칙 `engine.js`(= `docs/dev/assets/core.js`+`logic.js`), 퇴근 미션 `quiz.js`+서버 채점 `qgen.js`(= `qz/data.js`+`quiz.js`), 저장 `pgstore.js`, 사진 `photostore.js`(선생님 드라이브, `photo-store/`). 마이그레이션 `supabase/migrations/001~006`.
 - 원외생 임시 코드: 강사 화면에서 발급(24시간) · 퇴근 미션 연습·커리큘럼·질문만.
 - 성적 화면의 「이번 달」 = 달력 개강~종강, 시험 날짜 = 점수 입력일. 성적 탭 갱신은 `DATA_VER` 가 같으면 서버가 표를 안 읽음.
-- 정기 작업 `.github/workflows/cron.yml`(매일 03:00): 서버 깨우기 · 옛 사진 정리 · DB 백업(선생님 드라이브 `DB백업`, 30일). Secrets `SUPABASE_FN_URL`(api-prod) · `CRON_KEY`.
+- 정기 작업 `.github/workflows/cron.yml`(매일 03:00): 서버 깨우기 · 옛 사진 정리 · DB 백업(선생님 드라이브 `일공_사진/db-backup`, 30일). Secrets `SUPABASE_FN_URL`(api-prod) · `CRON_KEY`.
 - 전환 때 쓰는 도구(전환 뒤 `tools/_migration/` 예정): `tools/import-xlsx.py`(옛 시트 xlsx → SQL, 학생 정보 파일은 저장소 밖에만) · `launch.sh` · `close-old.sh`.
 
 ## 규칙
