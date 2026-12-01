@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261201h">
+<link rel="stylesheet" href="qz/quiz.css?v=20261201w">
 <link rel="stylesheet" href="grades-native/gr.css?v=20261201h">
 <link rel="stylesheet" href="home/home.css?v=20261201v">
 <link rel="stylesheet" href="closet/closet.css?v=20261201h">
@@ -224,7 +224,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261201v';
+  var V = '20261201w';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
