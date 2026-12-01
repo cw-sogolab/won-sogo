@@ -16,7 +16,9 @@ echo "── 2/4 실제 기록장 데이터 · 설정 넣기"
 for f in "$@"; do echo "  $(basename "$f")"; npx supabase db query --remote="$REF" -f "$f"; done
 echo "── 3/4 본판 화면 올리기"
 sh tools/promote.sh front
-git add -A docs supabase/functions/api-prod && git commit -q -m "본판 전환 $(date +%Y-%m-%d)" && git push -q && echo "푸시 끝 (1~2분 뒤 반영)"
+git add -A docs supabase/functions/api-prod
+git diff --cached --quiet || git commit -q -m "본판 전환 $(date +%Y-%m-%d)"   # 본판 화면을 미리 올려 바뀐 것이 없을 수 있음
+git push -q && echo "푸시 끝 (1~2분 뒤 반영)"
 echo "── 4/4 확인"
 for f in api-dev api-prod; do printf "%s: " "$f"; curl -s -m 20 "https://$REF.supabase.co/functions/v1/$f" | sed -n 's/.*"ver":"\([^"]*\)".*"env":"\([^"]*\)".*/\1 \2/p'; done
 echo "끝 — 본판: https://cw-sogolab.github.io/won-sogo/"

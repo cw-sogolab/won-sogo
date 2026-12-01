@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '0b9b803909';
+  var VERSION = 'fb61c414fa';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1116,7 +1116,11 @@ var Logic = (function () {
   /* ---------- 출석·완강 (2026-11-30 선생님: 수업 날 퇴근 미션 기록으로 판정, 완강하면 별) ----------
    * 출석 = 그 수업 날짜에 내 퇴근 미션 기록(연습·원외생 제외)이 있음. 사이트에 출석부가 없어서 이 기록을 씀.
    * 수업 날 상태(att): 'yes' 출석 · 'no' 지난 날인데 기록 없음 · 'free' 지난 날인데 그 반 아무도 미션 기록이 없음(미션을 안 한 날 — 결석으로 안 셈) · 없음(아직 안 온 날, 오늘 아직 안 냄)
-   * 완강(한 반의 한 달) = 모든 수업 날이 yes/free 이고 yes 가 절반 이상. 완강 1번 = 별 CHAR_FULL_STAR 개 */
+   * 완강(한 반의 한 달) — 2026-12-01 선생님:
+   *   단풀·실전 = 모든 수업 날이 yes/free 이고, 「미션 날」(같은 반 HELD_MIN(3)명 이상 제출)에 한 번 이상 출석. 미션 없는 날은 결석으로 안 셈
+   *   개념(퇴근 미션 없음) = 그 달 숙제 · 주차 소테스트 · 월말테스트를 전부 냄(늦게 낸 것·선생님 대리 입력 포함, 「EJU 기출」은 조건 아님)
+   *   완강 1번 = 별 CHAR_FULL_STAR 개 (지난 달도 인정) */
+  var HELD_MIN = 3;
   var CHAR_FULL_STAR = 20;   // 2026-11-30 선생님: 30 → 20
   function planDate(v, ym) {
     var d = normDate(v); if (d) return d;
@@ -1136,19 +1140,20 @@ var Logic = (function () {
       return by;
     });
   }
-  function heldDays(env, cc) {
+  function heldDays(env, cc) {   // 날짜 → 그날 미션을 낸 그 반 학생 수. 「미션 날」인지는 isHeld
     return memo('held:' + cc, function () {
-      var by = missionDays(env), o = {};
-      students(env).forEach(function (s) { if (s.classes.indexOf(cc) >= 0 && by[s.code]) Object.keys(by[s.code]).forEach(function (d) { o[d] = 1; }); });
-      return o;
+      var by = missionDays(env), o = {}, members = 0;
+      students(env).forEach(function (s) { if (s.classes.indexOf(cc) < 0) return; members++; if (by[s.code]) Object.keys(by[s.code]).forEach(function (d) { o[d] = (o[d] || 0) + 1; }); });
+      return { n: o, min: Math.min(HELD_MIN, Math.max(1, members)) };
     });
   }
+  function isHeld(env, cc, d) { var h = heldDays(env, cc); return (h.n[d] || 0) >= h.min; }
   function dayState(env, code, cc, d) {
     var today = C.dateOf(env.now()), mine = missionDays(env)[code] || {};
     if (!d || d > today) return '';
     if (mine[d]) return 'yes';
     if (d === today) return '';
-    return heldDays(env, cc)[d] ? 'no' : 'free';
+    return isHeld(env, cc, d) ? 'no' : 'free';
   }
   function classMonths(env, cc) {
     return memo('classMonths:' + cc, function () {
@@ -1160,28 +1165,56 @@ var Logic = (function () {
   function hasClassToday(env, stu) {
     var today = C.dateOf(env.now()), ym = today.slice(0, 7), wd = '일월화수목금토'.charAt(new Date(dayNum(today) * 86400000).getUTCDay());
     return stu.classes.some(function (cc) {
-      var c = classes(env).filter(function (x) { return x.code === cc; })[0]; if (!c || !c.active) return false;
+      var c = classes(env).filter(function (x) { return x.code === cc; })[0]; if (!c || !c.active || c.kind === '개념') return false;   // 개념반은 퇴근 미션 없음
       var m = classMonths(env, cc).filter(function (x) { return x.month === ym; })[0];
       var days = m ? m.rows.filter(isClassRow).map(function (r) { return planDate(r.date, ym); }) : [];
       if (days.length) return days.indexOf(today) >= 0;
       return S(c.time).split(/\s+/)[0].indexOf(wd) >= 0;
     });
   }
-  /** 완강한 (반, 달) 수. cut 을 주면 마지막 수업이 cut 전인 달만 */
-  function fullMonths(env, stu, cut) {
-    var n = 0;
-    if (!Object.keys(missionDays(env)[stu.code] || {}).length) return 0;
+  function isEju(label) { return /EJU 기출/.test(S(label)); }
+  /** 개념반 완강: 그 달 숙제 · 주차 소테스트 · 월말테스트를 전부 낸 (반, 달). date = 마지막으로 낸 날(없으면 '') */
+  function conceptDone(env, stu) {
+    return memo('concept:' + stu.code, function () {
+      var kind = {}; classes(env).forEach(function (c) { kind[c.code] = c.kind; });
+      var res = memo('resByStu', function () { var by = {}; results(env).forEach(function (r) { (by[r.code] || (by[r.code] = {}))[r.exam] = r; }); return by; })[stu.code] || {};
+      var subs = memo('subByStu', function () { var by = {}; hwSubs(env).forEach(function (x) { (by[x.code] || (by[x.code] = {}))[x.hw] = x; }); return by; })[stu.code] || {};
+      var idx = memo('conceptIdx', function () {
+        var o = {}, at = function (cls, m) { var k = cls + '|' + m; return o[k] || (o[k] = { cls: cls, month: m, week: [], fin: [], hw: [] }); };
+        exams(env).forEach(function (e) { if (kind[e.cls] !== '개념' || !e.month || isEju(e.label)) return; if (e.kind === '월말테스트') at(e.cls, e.month).fin.push(e.id); else if (e.kind === '소테스트') at(e.cls, e.month).week.push(e.id); });
+        homework(env).forEach(function (h) { if (kind[h.cls] !== '개념' || !h.month || isEju(h.label)) return; at(h.cls, h.month).hw.push(h.id); });
+        return o;
+      });
+      var out = [];
+      Object.keys(idx).forEach(function (k) {
+        var m = idx[k]; if (!m.week.length || !m.fin.length) return;
+        var tests = m.week.concat(m.fin);
+        if (!tests.every(function (id) { return !!res[id]; }) || !m.hw.every(function (id) { return !!subs[id]; })) return;
+        var days = tests.map(function (id) { return normDate(res[id].at); }).concat(m.hw.map(function (id) { return normDate(subs[id].first); })).filter(Boolean).sort();
+        out.push({ cls: m.cls, month: m.month, kind: '개념', date: days.length ? days[days.length - 1] : '' });
+      });
+      return out;
+    });
+  }
+  /** 완강 목록 [{cls, month, kind, date}]. cut 을 주면 cut 전에 끝난 것만 */
+  function completions(env, stu, cut) {
+    var out = conceptDone(env, stu).filter(function (x) { return !cut || !x.date || x.date < cut; });
+    if (!Object.keys(missionDays(env)[stu.code] || {}).length) return out;
+    var kind = {}; classes(env).forEach(function (c) { kind[c.code] = c.kind; });
     stu.classes.forEach(function (cc) {
+      if (kind[cc] === '개념') return;
       classMonths(env, cc).forEach(function (m) {
         var days = m.rows.filter(isClassRow).map(function (r) { return planDate(r.date, m.month); });
         if (!days.length) return;
-        var yes = 0;
-        var all = days.every(function (d) { if (cut && !(d && d < cut)) return false; var st = dayState(env, stu.code, cc, d); if (st === 'yes') yes++; return st === 'yes' || st === 'free'; });
-        if (all && yes * 2 >= days.length) n++;
+        var attended = 0;
+        var all = days.every(function (d) { if (cut && !(d && d < cut)) return false; var st = dayState(env, stu.code, cc, d); if (st === 'yes' && isHeld(env, cc, d)) attended++; return st === 'yes' || st === 'free'; });
+        if (all && attended) out.push({ cls: cc, month: m.month, kind: kind[cc] || '', date: days.slice().sort()[days.length - 1] });
       });
     });
-    return n;
+    return out;
   }
+  /** 완강한 (반, 달) 수 */
+  function fullMonths(env, stu, cut) { return completions(env, stu, cut).length; }
 
   /** 학생: 내가 지금 듣는 반(수강 + 반 활성)의 월별 수업계획서. 최근 달이 먼저 */
   function curriculum(env, p) {
@@ -1189,8 +1222,13 @@ var Logic = (function () {
     stu.classes.forEach(function (code) {
       var c = classes(env).filter(function (x) { return x.code === code; })[0];
       if (!c || !c.active) return;
-      var months = curriculumOf(env, c, bank, cal);
-      months.forEach(function (m) { m.rows.forEach(function (r) { if (!isClassRow(r)) return; var st = dayState(env, stu.code, c.code, planDate(r.date, m.month)); if (st) r.att = st; }); });
+      var months = curriculumOf(env, c, bank, cal), done = {};
+      completions(env, stu).forEach(function (x) { done[x.cls + '|' + x.month] = 1; });
+      months.forEach(function (m) {
+        m.full = !!done[c.code + '|' + m.month];   // 완강 여부는 서버가 판정(화면은 그대로 보여 줌)
+        if (c.kind === '개념') return;   // 개념반은 퇴근 미션(출석)이 없음
+        m.rows.forEach(function (r) { if (!isClassRow(r)) return; var st = dayState(env, stu.code, c.code, planDate(r.date, m.month)); if (st) r.att = st; });
+      });
       out.push({ code: c.code, name: c.name, kind: c.kind, time: c.time, months: months });
     });
     return ok({ classes: out });
@@ -1444,6 +1482,7 @@ var Logic = (function () {
       var k1 = (d || '') + '|' + S(r['범위']).trim(); if (seen1[k1]) return; seen1[k1] = 1;
       o.quizN++; if (+m[1] === +m[2]) o.passN++;
       o.passStar += quizStar(+m[1]);
+      if (quizStar(+m[1])) (o.starRows || (o.starRows = [])).push({ d: d, s: S(r['범위']).trim(), n: quizStar(+m[1]) });
     });
     var log = [];
     try { log = env.readLog ? env.readLog(code) || [] : []; } catch (e) { log = []; }
@@ -1497,17 +1536,17 @@ var Logic = (function () {
     return what + ' ' + n + '번';
   }
   function charItemsFor(env, stu, st) {
-    var all = charUnlockAll(env), earned = 0, bought = charBought(env, stu.code);
+    var all = charUnlockAll(env), earned = 0, won = [], bought = charBought(env, stu.code);
     var items = CHAR_ITEMS.map(function (x) {
       if (x.grade === 'shop') return { id: x.id, kind: x.kind, grade: 'shop', name: x.name, owned: !!bought.has[x.kind + ':' + x.id], cond: x.cond, price: x.price, progress: null };
       var got = x.grade === 'basic' || st[x.stat] >= x.goal || !!(x.alt && st[x.alt.stat] >= x.alt.goal);
-      if (got && x.grade !== 'basic') earned++;
+      if (got && x.grade !== 'basic') { earned++; won.push(x.name); }
       // 진행도: 두 길 중 더 많이 찬 쪽
       var pg = x.grade === 'basic' ? null : { now: Math.min(x.goal, st[x.stat]), goal: x.goal };
       if (pg && x.alt && Math.min(1, st[x.alt.stat] / x.alt.goal) > pg.now / pg.goal) pg = { now: Math.min(x.alt.goal, st[x.alt.stat]), goal: x.alt.goal };
       return { id: x.id, kind: x.kind, grade: x.grade, name: x.name, owned: all || got, cond: x.stat === 'rareWin' ? rareLabel(env, stu, x.goal) : x.cond, progress: pg };
     });
-    return { items: items, earned: earned };
+    return { items: items, earned: earned, won: won };
   }
   /** 별 상점에서 산 것: {has:{'kind:id':1}, spent:<쓴 별 합>} */
   function charBought(env, code) {
@@ -1538,6 +1577,24 @@ var Logic = (function () {
     var row = charRow(env, stu.code), st = charStats(env, stu), it = charItemsFor(env, stu, st), full = fullMonths(env, stu), total = it.earned * 10 + st.passStar + full * CHAR_FULL_STAR;
     var cut = monthFirst(env), month = total - starOf(env, stu, charStats(env, stu, cut), cut);
     return { state: charStateOf(row), show: !row || S(row['표시']).trim() !== 'N', star: Math.max(0, total - charBought(env, stu.code).spent), starTotal: total, starMonth: Math.max(0, month), fullMonths: full, items: it.items };
+  }
+  /** 학생: 내 별 적립 내역 → {rows:[{d,t,s,n}], total, spent, left}. 합계는 charGet 의 별과 같은 계산 (2026-12-01) */
+  var STAR_LOG_MAX = 200;
+  function starLog(env, p) {
+    var stu = studentFor(env, p), st = charStats(env, stu), it = charItemsFor(env, stu, st), done = completions(env, stu), rows = [], spent = 0;
+    var name = {}; classes(env).forEach(function (c) { name[c.code] = c.kind ? c.kind + '반' : c.name; });
+    (st.starRows || []).forEach(function (r) { rows.push({ d: r.d, t: '퇴근 미션', s: r.s, n: r.n }); });
+    done.forEach(function (x) { rows.push({ d: x.date, t: '완강', s: (+x.month.slice(5)) + '월 ' + (name[x.cls] || ''), n: CHAR_FULL_STAR }); });
+    it.won.forEach(function (n) { rows.push({ d: '', t: '아이템 달성', s: n, n: 10 }); });
+    var bought; try { bought = env.store.all('별구매'); } catch (e) { bought = []; }
+    bought.forEach(function (r) {
+      if (C.normCode(r['번호']) !== stu.code) return;
+      var x = charItem(S(r['종류']).trim(), S(r['아이템']).trim()), n = num(r['별']); spent += n;
+      rows.push({ d: normDate(r['시각']), t: '상점', s: x ? x.name : S(r['아이템']), n: -n });
+    });
+    rows.sort(function (a, b) { return String(b.d || '').localeCompare(String(a.d || '')); });
+    var total = it.earned * 10 + st.passStar + done.length * CHAR_FULL_STAR;
+    return ok({ rows: rows.slice(0, STAR_LOG_MAX), total: total, spent: spent, left: Math.max(0, total - spent) });
   }
   /** 학생: 별 상점에서 사기 {kind,id} → charGet 과 같은 모양. 남은 별이 모자라면 오류 */
   function charBuy(env, p) {
@@ -1597,7 +1654,7 @@ var Logic = (function () {
   }
 
   var STUDENT = { login: login, hwPhoto: hwPhoto, hwFinish: hwFinish, practiceList: practiceList, practiceSubmit: practiceSubmit,
-    curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank };
+    curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank, starLog: starLog };
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
     hwPhotos: hwPhotos, ocrRoster: ocrRoster, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,

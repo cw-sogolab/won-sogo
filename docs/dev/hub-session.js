@@ -115,6 +115,7 @@
     },
     /** 이번 달 별 랭킹 (내 반마다) */
     starRank: function () { return call('starRank', {}, false); },
+    starLog: function () { return call('starLog', {}, false); },
     /** 아이템 이름·등급 목록 (HubMongle.items 가 있으면 그것) */
     items: function () { return itemList(); },
     clear: function () { S.code = ''; S.name = ''; S.tok = ''; S.tokP = null; S.admin = ''; S.view = null; S.ch = null; S.chP = null; },

@@ -169,7 +169,7 @@
     });
     items.sort(function (a, b) { var x = a.pd ? a.pd.iso : '', y = b.pd ? b.pd.iso : ''; return x === y ? 0 : (!x ? 1 : (!y ? -1 : (x < y ? -1 : 1))); });
     var n = items.filter(function (i) { return i.type === 'class'; }).length;
-    return { month: m.month, head: head, cal: cal, items: items, count: n };
+    return { month: m.month, head: head, cal: cal, items: items, count: n, full: typeof m.full === 'boolean' ? m.full : undefined };
   }
   /** 이 반에서 오늘 이후 첫 수업: {mi,ii,iso} */
   function nextOf(c) {
@@ -208,7 +208,7 @@
       return { it: it, st: st, no: isFinite(rn) && rn > 0 ? rn : i + 1 };
     });
     var left = nodes.length - done - missed;
-    return { m: m, nodes: nodes, total: nodes.length, done: done, missed: missed, yes: yes, att: seen, left: left, full: left === 0 && missed === 0 && (!seen || yes * 2 >= nodes.length) };
+    return { m: m, nodes: nodes, total: nodes.length, done: done, missed: missed, yes: yes, att: seen, left: left, full: typeof m.full === 'boolean' ? m.full : left === 0 && missed === 0 && (!seen || yes * 2 >= nodes.length) };   // 완강은 서버 판정(옛 서버면 화면 계산)
   }
   /** 칸 위치: 3칸씩 아래에서 위로 지그재그(뱀 모양), 맨 끝이 완강 보상. 가로는 340 기준(%로 늘고 줄어듦) */
   var MW = 340, XS = [64, 170, 276], ROWH = 88, PADT = 76, PADB = 44;
@@ -238,7 +238,7 @@
   function mapHtml(c) {
     var md = mapModel(c);
     if (!md) return '';
-    var g = mapGeom(md.total), pts = g.pts, goal = pts[md.total], all = md.full, over = md.left === 0;
+    var g = mapGeom(md.total), pts = g.pts, goal = pts[md.total], all = md.full, over = md.left === 0, con = c.kind === '개념';   // 개념반: 퇴근 미션(출석) 없음 — 숙제·시험을 다 내면 완강
     var nowI = -1; md.nodes.forEach(function (nd, i) { if (nd.st === 'now') nowI = i; });
     var doneTo = over ? md.total - (all ? 0 : 1) : (nowI >= 0 ? nowI : md.done - 1);   // 초록 길은 지금 칸까지
     var dRoad = roadD(pts), dDone = doneTo > 0 ? roadD(pts.slice(0, doneTo + 1)) : '';
@@ -267,13 +267,14 @@
       var it = nowNd.it;
       info = '<div class="cur-nowc"><span class="cur-nowl">' + (it.pd && it.pd.iso === todayIso() ? '오늘 수업' : '다음 수업') + ' · <b class="num">' + nowNd.no + '</b>회' + (it.pd ? ' · <b class="num">' + dateText(it.pd) + '</b>(' + wd(it.pd.iso) + ')' : '') + '</span>' +
         '<p class="cur-nowt">' + (it.content ? esc(it.content) : '<span class="cur-dim">내용 미정</span>') + '</p>' + (it.range ? '<p class="cur-rg"><span>범위</span>' + esc(it.range) + '</p>' : '') + '</div>';
-    } else info = '<div class="cur-nowc done"><span class="cur-nowl">' + esc(monthLabel(md.m.month).replace(/^\d+년 /, '')) + ' 수업</span><p class="cur-nowt">' + (all ? (md.att ? '이번 달 수업을 다 들었어요. 완강 별 20개!' : '이번 달 수업을 다 들었어요') : '이번 달 수업이 끝났어요') + '</p></div>';
-    if (md.att) info += '<p class="cur-att">출석은 수업 날 퇴근 미션 기록으로 세요.' + (md.missed ? ' 결석 <b class="num">' + md.missed + '</b>회' : '') + '</p>';
+    } else info = '<div class="cur-nowc done"><span class="cur-nowl">' + esc(monthLabel(md.m.month).replace(/^\d+년 /, '')) + ' 수업</span><p class="cur-nowt">' + (all ? (md.att || con ? '이번 달 수업을 다 들었어요. 완강 별 20개!' : '이번 달 수업을 다 들었어요') : '이번 달 수업이 끝났어요') + '</p></div>';
+    if (con) info += '<p class="cur-att">그 달 숙제 · 주차 소테스트 · 월말테스트를 모두 내면 완강이에요(별 20).</p>';
+    else if (md.att) info += '<p class="cur-att">출석은 수업 날 퇴근 미션 기록으로 세요. 미션이 없던 날은 결석이 아니에요.' + (md.missed ? ' 결석 <b class="num">' + md.missed + '</b>회' : '') + '</p>';
     var sj = subjOf(c.name);
     return '<div class="cur-card cur-mapc"><div class="cur-maph">' +
       '<div class="cur-pills"><span class="cur-pw">' + (sj ? '<i class="cur-kdot" style="background:' + sj.c + '"></i>' : '') + esc((c.kind ? c.kind + '반 · ' : '') + c.name) + '</span><span class="cur-pw num">' + md.done + ' / ' + md.total + '</span></div>' +
       '<p class="cur-mapm">' + esc(monthLabel(md.m.month)) + ' 수업 맵</p>' +
-      '<p class="cur-left">' + (all ? '완강했어요' : over ? '<span class="num">' + md.total + '</span>회 중 <span class="num">' + md.done + '</span>회 출석' : md.missed ? '남은 수업 <span class="num">' + md.left + '</span>회' : '완강까지 <span class="num">' + md.left + '</span>회 남음') + '</p>' +
+      '<p class="cur-left">' + (all ? '완강했어요' : over ? (con ? '이번 달 수업이 끝났어요' : '<span class="num">' + md.total + '</span>회 중 <span class="num">' + md.done + '</span>회 출석') : md.missed || con ? '남은 수업 <span class="num">' + md.left + '</span>회' : '완강까지 <span class="num">' + md.left + '</span>회 남음') + '</p>' +
       '<div class="cur-prog" role="progressbar" aria-label="이번 달 들은 회차" aria-valuemin="0" aria-valuemax="' + md.total + '" aria-valuenow="' + md.done + '"><i style="width:' + (md.total ? (md.done / md.total * 100).toFixed(1) : 0) + '%"></i></div>' +
       info + '</div>' +
       '<div class="cur-path" style="height:' + g.H + 'px">' + svg + '<ol class="cur-nds" aria-label="' + esc(monthLabel(md.m.month)) + ' 회차 ' + md.total + '개">' + nodes + '</ol>' + extra + '</div></div>';

@@ -911,7 +911,7 @@ function renderEntry(){
     </section>
     <section class="card" style="display:flex;flex-direction:column;gap:12px">
       ${clsFixed()? "" : `<div class="field"><span class="lbl">반</span>
-        <div class="seg" role="group" aria-label="반 선택">${Object.keys(CONFIG.classes).map(c=>`<button data-cls="${esc(c)}" aria-pressed="${c===entry.cls}">${clsBtn(c)}</button>`).join("")}</div>
+        <div class="seg" role="group" aria-label="반 선택">${MISSION_CLASSES().map(c=>`<button data-cls="${esc(c)}" aria-pressed="${c===entry.cls}">${clsBtn(c)}</button>`).join("")}</div>
       </div>`}
       ${AUTH? authBlock(false) : `<div class="field"><label for="name">이름</label>
         <input id="name" class="nameinput" type="text" inputmode="text" autocomplete="name" maxlength="20" placeholder="성과 이름 (예: 김하늘)" value="${esc(entry.name||entry.raw||"")}">
@@ -1060,6 +1060,7 @@ function bindPractice(){
   $("#to-rank").onclick=()=>openRank("prac", "practice");
 }
 
+const MISSION_CLASSES = () => Object.keys(CONFIG.classes).filter(c=>c!=="개념반");   // 개념반은 퇴근 미션이 없음(2026-12-01) — 반 고르기에서만 뺌(옛 기록·분석에는 남음)
 function clsBtn(c){ const k=(CONFIG.classKind||{})[c]; return k&&k!==c? `<span class="ck">${esc(k)}</span>${esc(c)}` : esc(c); }
 let starting=false;
 async function startQuiz(practice){
@@ -1486,7 +1487,7 @@ function renderTeacher(){
     <div style="display:flex;flex-direction:column;gap:4px"><span class="eyebrow">강사 화면 · ${korDate(new Date())}</span><h1 style="font-size:24px">오늘 세트 만들기</h1></div>
     <div class="tgrid">
       <section class="card" style="display:flex;flex-direction:column;gap:14px">
-        <div class="field"><span class="lbl">반</span><div class="seg" role="group" aria-label="반">${Object.keys(CONFIG.classes).map(c=>`<button data-tcls="${esc(c)}" aria-pressed="${c===tstate.cls}">${clsBtn(c)}</button>`).join("")}</div></div>
+        <div class="field"><span class="lbl">반</span><div class="seg" role="group" aria-label="반">${MISSION_CLASSES().map(c=>`<button data-tcls="${esc(c)}" aria-pressed="${c===tstate.cls}">${clsBtn(c)}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">문항 수</span><div class="seg" role="group" aria-label="문항 수">${[10,15,20,30,50].map(n=>`<button data-tn="${n}" aria-pressed="${n===tstate.n}">${n}문항</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">범위 <span class="muted" style="font-weight:500">· 여러 개 고르면 같은 비율로 섞여요</span></span><div class="setlist">${setlist}</div></div>
       </section>

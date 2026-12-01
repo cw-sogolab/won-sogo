@@ -167,7 +167,7 @@
         '<button class="ch" type="button" data-open="closet" aria-label="내 몽글이 꾸미기">' + mg(st, 140, { expr: left ? 'base' : 'happy', anim: true }) + '</button></div>'
       : '<div class="card hm-hero off">' + todoHtml + '</div>';
 
-    var mission = '<div class="card hm-mission"><div class="tile"><i class="ic">' + ic('house') + '</i></div><div class="tx"><small>' + (done || has ? '오늘 할 일' : '오늘은 수업이 없어요') + '</small><strong>' + (done ? '퇴근 미션 마침' : '퇴근 미션') + '</strong></div>' +
+    var mission = '<div class="card hm-mission"><div class="tile"><i class="ic">' + ic('house') + '</i></div><div class="tx"><small>' + (done || has ? '오늘 할 일' : cls.length && cls.every(function (c) { return c.kind === '개념'; }) ? '혼자 연습' : '오늘은 수업이 없어요') + '</small><strong>' + (done ? '퇴근 미션 마침' : '퇴근 미션') + '</strong></div>' +
       '<button class="go' + (done || !has ? ' sub' : '') + '" type="button" data-go="quiz">' + (done ? '다시 보기' : has ? '시작' : '연습하기') + '</button></div>';
 
     var next = nx ? '<div class="card hm-next" data-open="closet" role="button" tabindex="0"><div class="rowx"><span>다음 아이템까지</span><b><span class="num">' + nx.left + '</span> 남음</b></div>' +

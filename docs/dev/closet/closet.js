@@ -129,7 +129,7 @@
             return '<li><span class="pl"><i class="ic">' + ic('coin') + '</i><b class="num">+' + w[0] + '</b></span><span>' + w[1] + '</span></li>';
           }).join('') + '</ul>' +
           '<p class="gd-note">퇴근 미션 별 = 첫 시도에 맞힌 문제 10개마다 1개 (15개면 1개, 20개면 2개, 30개면 3개) (같은 날 같은 범위는 처음 한 번만)</p>' +
-          '<p class="gd-note">완강 = 한 반의 한 달 수업 날마다 퇴근 미션을 낸 것</p>' +
+          '<p class="gd-note">완강 = 단풀·실전반은 그 달 퇴근 미션을 한 날에 모두 낸 것 · 개념반은 그 달 숙제·주차 소테스트·월말테스트를 모두 낸 것</p>' +
           '<p class="gd-sub">이렇게 써요</p><div class="gd-use">' +
             '<div><h4>별 상점</h4><ul><li>「상점」 칸의 아이템을 별로 사요</li><li>색 · 그라데이션 색 · 동물 귀 · 리본 · 키링 · 배경 · 소지품</li><li>사면 바로 입혀지고, 별은 <b>돌려받지 않아요</b></li></ul></div>' +
             '<div><h4>별 랭킹</h4><ul><li>위쪽 <b>별 개수</b>를 누르면 열려요</li><li>전체 학생의 <b>이번 달</b> 별 순서</li><li>상점에서 써도 랭킹 별은 <b>줄지 않아요</b></li></ul></div>' +
@@ -221,13 +221,36 @@
   var lastRank = null, lastRankAt = 0;
   function openStar() {
     var fresh = lastRank && lastRank.ok && Date.now() - lastRankAt < 60000;   // 1분 안에 다시 열면 받은 것을 그대로(서버가 전체 학생을 다시 계산하지 않게)
-    openSheet(sheet('별 랭킹', starBody(fresh ? lastRank : null), 'star'));
+    starView = 'rank'; lastLog = null;
+    openSheet(sheet('별', starTabs() + starBody(fresh ? lastRank : null), 'star'));
     if (fresh) return;
     var g = gen;
     if (!O.session.starRank) { lastRank = { ok: false, error: '아직 준비 중이에요.' }; drawStar(); return; }
     O.session.starRank().then(function (r) { if (g !== gen || !root) return; lastRank = r; lastRankAt = Date.now(); drawStar(); });
   }
-  function drawStar() { var b = root && root.querySelector('.cl-gd.star .gd-body'); if (b) b.innerHTML = starBody(lastRank); }
+  function drawStar() { var b = root && root.querySelector('.cl-gd.star .gd-body'); if (b) b.innerHTML = starTabs() + (starView === 'log' ? logBody(lastLog) : starBody(lastRank)); }
+  /* 내 별 내역 (2026-12-01 선생님): 별 창 위의 「랭킹 | 내 별 내역」 */
+  var starView = 'rank', lastLog = null;
+  function starTabs() {
+    return '<div class="sr-tabs" role="tablist"><button type="button" role="tab" data-sv="rank" aria-selected="' + (starView === 'rank') + '">랭킹</button><button type="button" role="tab" data-sv="log" aria-selected="' + (starView === 'log') + '">내 별 내역</button></div>';
+  }
+  function logBody(r) {
+    var coin = '<i class="ic">' + ic('coin') + '</i>', num = function (v) { return (v || 0).toLocaleString('ko-KR'); };
+    if (!r) return '<p class="sr-msg">내역을 불러오는 중…</p>';
+    if (!r.ok) return '<p class="sr-msg">' + esc(r.error || '불러오지 못했어요.') + '</p>';
+    var d = r.data, head = '<p class="sr-wallet">남은 별 <b class="num">' + num(d.left) + '</b><i></i>모은 별 <b class="num">' + num(d.total) + '</b><i></i>쓴 별 <b class="num">' + num(d.spent) + '</b></p>';
+    if (!d.rows.length) return head + '<p class="sr-msg">아직 모은 별이 없어요.</p>';
+    return head + '<ol class="sl-list">' + d.rows.map(function (x) {
+      var day = /^\d{4}-(\d{2})-(\d{2})/.exec(x.d || '');
+      return '<li><span class="d num">' + (day ? (+day[1]) + '/' + (+day[2]) : '') + '</span><span class="w"><b>' + esc(x.t) + '</b><small>' + esc(x.s) + '</small></span><span class="n num' + (x.n < 0 ? ' use' : '') + '">' + coin + (x.n > 0 ? '+' : '') + x.n + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  function openLog() {
+    starView = 'log'; drawStar(); if (lastLog && lastLog.ok) return;
+    var g = gen;
+    if (!O.session.starLog) { lastLog = { ok: false, error: '아직 준비 중이에요.' }; drawStar(); return; }
+    O.session.starLog().then(function (r) { if (g !== gen || !root) return; lastLog = r; drawStar(); });
+  }
   function closeGuide() {
     var g = root && root.querySelector('.cl-gd'); if (!g) return;
     g.remove(); document.removeEventListener('keydown', onKey);
@@ -241,6 +264,7 @@
     if (t.dataset.buy !== undefined) { doBuy(t); return; }
     if (t.dataset.rk !== undefined) { rankSel = +t.dataset.rk; drawStar(); return; }
     if (t.dataset.star !== undefined) { openStar(); return; }
+    if (t.dataset.sv !== undefined) { if (t.dataset.sv === 'log') openLog(); else { starView = 'rank'; drawStar(); } return; }
     if (t.closest('.cl-gd')) return;
     if (t.dataset.back !== undefined) { if (O.back) O.back(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; drawCtl(); drawGrid(); return; }

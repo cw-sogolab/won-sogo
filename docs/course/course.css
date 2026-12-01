@@ -1,0 +1,91 @@
+/* 「현채원T 전체 커리큘럼」 (HubCourse) — 전부 .crs 아래. 색은 ds.css 변수 + 단계 색만 여기서 정함(임시 토큰 --crs-*). */
+.crs{box-sizing:border-box;display:block;width:100%;max-width:1040px;margin:0 auto;padding:4px 16px 56px;container-type:inline-size;color:var(--ink);font-family:var(--f);
+  --crs-k1:#5B5BFF;--crs-k1-l:#ECEBFF;--crs-k2:#13A36E;--crs-k2-l:#E1F8EE;--crs-k3:#F0590E;--crs-k3-l:#FFEADF;--crs-sp:#B26F00;--crs-sp-l:#FFF3CF}
+[data-theme="dark"] .crs{--crs-k1:#9A9AFF;--crs-k1-l:#2B2A5E;--crs-k2:#5FDFAA;--crs-k2-l:#143A2C;--crs-k3:#FF9A66;--crs-k3-l:#43251A;--crs-sp:#FFC94D;--crs-sp-l:#3A3114}
+.crs *,.crs *::before,.crs *::after{box-sizing:border-box;margin:0;padding:0}
+.crs button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+
+.crs .crs-bar{display:flex;align-items:center;gap:10px;margin:8px 0 14px}
+.crs .crs-back{width:40px;height:40px;border-radius:14px;background:var(--card);box-shadow:var(--sh-s);display:grid;place-items:center;color:var(--ink);transition:transform .16s var(--spring)}
+.crs .crs-back:active{transform:scale(.92)}
+.crs .crs-back svg{width:20px;height:20px}
+.crs .crs-bar span{font-size:15px;font-weight:800;color:var(--sub)}
+
+.crs .crs-sheet{background:var(--card);border-radius:28px;box-shadow:var(--sh);padding:30px 30px 26px}
+.crs .crs-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin-bottom:22px}
+.crs .crs-top small{display:block;font-size:13px;font-weight:800;color:var(--sub);letter-spacing:.02em}
+.crs .crs-top h1{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.25}
+.crs .crs-subj{display:flex;gap:6px;flex-wrap:wrap}
+.crs .crs-subj span{font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:10px;background:var(--soft);color:var(--body)}
+.crs .crs-lang{display:inline-flex;align-items:center;align-self:flex-start;height:26px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:800;white-space:nowrap}
+.crs .crs-lang.ko{background:var(--tag-b);color:var(--tag-t)}
+.crs .crs-lang.ja{background:var(--chip-b);color:var(--chip-t)}
+.crs .crs-lang.mix{background:var(--yet-b);color:var(--yet-t)}
+.crs .crs-bk b{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;color:var(--ink)}
+.crs .crs-bk i{font-style:normal;font-family:var(--fn);font-size:11px;padding:2px 6px;border-radius:6px;background:var(--ink);color:var(--card);letter-spacing:.04em}
+.crs .crs-bk>span:not(.crs-cv){display:block;font-size:12.5px;color:var(--sub);font-weight:600;margin-top:2px;line-height:1.45}
+.crs .crs-stack{display:flex;flex-direction:column;gap:8px}
+.crs .crs-blank{color:var(--sub);font-weight:700;opacity:.8}
+.crs .crs-note{margin-top:16px;font-size:12.5px;color:var(--sub);font-weight:600}
+
+/* 표 (넓은 칸) */
+.crs .crs-mx{display:grid;grid-template-columns:96px repeat(3,minmax(0,1fr));border-radius:20px;overflow:hidden;border:1.5px solid var(--line)}
+.crs .crs-mx>div{padding:14px 16px;border-top:1.5px solid var(--line);border-left:1.5px solid var(--line);font-size:14px;line-height:1.5;color:var(--body);min-width:0}
+.crs .crs-mx>.crs-h,.crs .crs-mx>.crs-c0{border-top:0}
+.crs .crs-mx>.crs-rl,.crs .crs-mx>.crs-c0{border-left:0;background:var(--soft)}
+.crs .crs-rl{font-weight:800;color:var(--sub);font-size:13px;display:flex;align-items:center}
+.crs .crs-h{padding:16px}
+.crs .crs-h b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.crs .crs-h span{font-size:12.5px;font-weight:700;color:var(--sub)}
+.crs .crs-h.k1{background:var(--crs-k1-l)} .crs .crs-h.k1 b{color:var(--crs-k1)}
+.crs .crs-h.k2{background:var(--crs-k2-l)} .crs .crs-h.k2 b{color:var(--crs-k2)}
+.crs .crs-h.k3{background:var(--crs-k3-l)} .crs .crs-h.k3 b{color:var(--crs-k3)}
+
+/* 반마다 카드 (좁은 칸) */
+.crs .crs-cards{display:none;flex-direction:column;gap:14px}
+.crs .crs-card{border-radius:20px;border:1.5px solid var(--line);overflow:hidden}
+.crs .crs-card .crs-h{padding:12px 14px}
+.crs .crs-card dl{display:flex;flex-direction:column;padding:4px 14px 12px}
+.crs .crs-card dl>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line2)}
+.crs .crs-card dl>div:first-child{border-top:0}
+.crs .crs-card dt{font-size:12.5px;font-weight:800;color:var(--sub);padding-top:2px}
+.crs .crs-card dd{font-size:14px;line-height:1.5;color:var(--body);min-width:0}
+
+/* 특강 */
+.crs .crs-sp-t{margin:26px 0 12px;display:flex;align-items:baseline;gap:10px}
+.crs .crs-sp-t h2{font-size:19px;font-weight:800}
+.crs .crs-sp-t span{font-size:13px;color:var(--sub);font-weight:700}
+.crs .crs-sp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.crs .crs-sp>div{background:var(--crs-sp-l);border-radius:20px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.crs .crs-sp h3{font-size:18px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px}
+.crs .crs-sp h3 em{font-style:normal;font-family:var(--fn);font-size:12px;color:var(--crs-sp);background:var(--card);border-radius:8px;padding:2px 7px}
+@media (prefers-reduced-motion:no-preference){.crs .crs-sheet{animation:crs-in .4s cubic-bezier(.2,.9,.3,1) both}}
+@keyframes crs-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+@container (max-width:720px){
+  .crs .crs-sheet{padding:20px 16px 18px;border-radius:24px}
+  .crs .crs-top h1{font-size:24px}
+  .crs .crs-mx{display:none}
+  .crs .crs-cards{display:flex}
+  .crs .crs-sp{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* 언어 태그 여러 개 · 교재 표지 (2026-11-30) */
+.crs .crs-langs{display:flex;flex-wrap:wrap;gap:5px}
+.crs .crs-cv{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.crs .crs-cv button{padding:0;border:0;background:none;cursor:zoom-in;line-height:0;border-radius:6px}
+.crs .crs-cv img{height:60px;width:auto;border-radius:6px;box-shadow:0 0 0 1px var(--line),var(--sh-s)}
+.crs .crs-big{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;padding:28px;background:rgba(18,16,40,.7);border:0;cursor:zoom-out}
+.crs .crs-big img{max-width:100%;max-height:100%;width:auto;border-radius:10px;box-shadow:var(--sh-big)}
+.crs .crs-big img{width:min(440px,100%);object-fit:contain}
+/* 교재 구매 문의 (카카오톡) */
+.crs .crs-buy{margin-top:22px;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:20px;background:#FEE500;color:#191600;text-decoration:none;box-shadow:var(--sh-s);transition:transform .16s var(--spring)}
+.crs .crs-buy:active{transform:scale(.98)}
+.crs .crs-buy-ic{width:40px;height:40px;flex:none;border-radius:12px;background:#191600;color:#FEE500;display:grid;place-items:center}
+.crs .crs-buy-ic svg{width:24px;height:24px}
+.crs .crs-buy-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.crs .crs-buy-t b{font-size:15.5px;font-weight:800;line-height:1.35}
+.crs .crs-buy-t span{font-size:12.5px;font-weight:700;opacity:.7}
+.crs .crs-buy-go{flex:none;font-size:13px;font-weight:800;padding:8px 12px;border-radius:12px;background:rgba(25,22,0,.1);white-space:nowrap}
+@container (max-width:520px){.crs .crs-buy-go{display:none}}
+

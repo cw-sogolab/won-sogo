@@ -237,3 +237,15 @@
 .closet .gd-use li{position:relative;padding-left:12px;font-size:13.5px;line-height:1.55;color:var(--body)}
 .closet .gd-use li::before{content:"";position:absolute;left:0;top:.7em;width:4px;height:4px;border-radius:50%;background:var(--sub)}
 .closet .gd-use li b{color:var(--ink)}
+/* 별 창: 랭킹 | 내 별 내역 (2026-12-01) */
+.closet .sr-tabs{display:flex;gap:6px;padding:4px;margin-bottom:12px;border-radius:16px;background:var(--soft)}
+.closet .sr-tabs button{flex:1;height:36px;border:0;border-radius:12px;background:none;color:var(--sub);font:800 13.5px var(--f);cursor:pointer}
+.closet .sr-tabs button[aria-selected="true"]{background:var(--pt);color:#fff}
+.closet .sl-list{list-style:none;margin:10px 0 0;padding:0}
+.closet .sl-list li{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.closet .sl-list .d{font-size:12px;font-weight:800;color:var(--sub)}
+.closet .sl-list .w b{display:block;font-size:13.5px;font-weight:800}
+.closet .sl-list .w small{display:block;font-size:12px;font-weight:600;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.closet .sl-list .n{display:inline-flex;align-items:center;gap:4px;font:800 15px var(--fn);color:var(--ok)}
+.closet .sl-list .n.use{color:var(--sub)}
+.closet .sl-list .n .ic{width:16px;height:16px;display:inline-grid}

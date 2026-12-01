@@ -34,8 +34,8 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="qz/quiz.css?v=20261201w">
 <link rel="stylesheet" href="grades-native/gr.css?v=20261201h">
-<link rel="stylesheet" href="home/home.css?v=20261201y">
-<link rel="stylesheet" href="closet/closet.css?v=20261201h">
+<link rel="stylesheet" href="home/home.css?v=20261201z">
+<link rel="stylesheet" href="closet/closet.css?v=20261201z">
 <link rel="stylesheet" href="settings/settings.css?v=20261201h">
 <link rel="stylesheet" href="course/course.css?v=20261201h">
 <link rel="stylesheet" href="curriculum/cur.css?v=20261201h">
@@ -111,6 +111,9 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 .hub-field.pw{text-transform:none;letter-spacing:.04em;font-size:18px}
 .hub-field::placeholder{color:var(--tabtx);opacity:.7}
 .hub-field:focus{outline:0;box-shadow:inset 0 0 0 2.5px var(--pt);background:var(--card)}
+/* 브라우저 자동 완성(Chrome 이 저장한 번호를 채우거나 미리 보여 줄 때): 작은 시스템 글꼴·파란 바탕이 되던 것을 입력 칸 모양 그대로 (2026-12-01) */
+.hub-field:-webkit-autofill,.hub-field:-webkit-autofill:hover,.hub-field:-webkit-autofill:focus{-webkit-text-fill-color:var(--ink);-webkit-box-shadow:inset 0 0 0 2.5px var(--pt),inset 0 0 0 60px var(--card);caret-color:var(--ink);transition:background-color 9999s ease-out}
+.hub-field:-webkit-autofill::first-line{font:800 22px var(--fn);letter-spacing:.12em}
 .hub-go{display:block;width:100%;height:54px;margin-top:12px;border:0;border-radius:18px;background:var(--pt);color:#fff;font:800 17px var(--f);cursor:pointer;
   box-shadow:0 12px 20px -10px var(--pt),inset 0 -4px 0 rgba(30,20,160,.28),inset 0 2px 0 rgba(255,255,255,.3);transition:transform .16s var(--spring),box-shadow .16s}
 .hub-go:active{transform:translateY(3px);box-shadow:0 4px 8px -6px var(--pt),inset 0 -1px 0 rgba(30,20,160,.28)}
@@ -224,11 +227,11 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261201y';
+  var V = '20261201z';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
-  if (ENV !== 'dev') { document.title = document.title.replace(/^\[개발판\]\s*/, ''); var _db = document.getElementById('devbar'); if (_db) _db.remove(); }
+  if (ENV !== 'dev') { document.title = document.title.replace(/^\[개발판\]\s*/, ''); var _db = document.getElementById('devbar'); if (_db) _db.remove(); var _fi = document.querySelector('link[rel=icon]'); if (_fi) _fi.href = 'assets/favicon.svg'; }
   var teacher = /^#(teacher|admin)$/.test(location.hash);
   var sid = '', myName = '', cur = null, loaded = {};
   var PANES = ['p-home', 'p-closet', 'p-settings', 'p-course', 'p-a', 'f-a', 'p-b', 'p-c', 'p-d'];

@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="home.css">
-<link rel="stylesheet" href="../closet/closet.css">
+<link rel="stylesheet" href="../closet/closet.css?v=z">
 <link rel="stylesheet" href="../settings/settings.css">
 <style>
 html,body{margin:0;height:100%}
@@ -72,6 +72,8 @@ window.fetch = function (url, o) {
       var st = {}; ['body', 'hat', 'glasses', 'charm'].forEach(function (k) { st[k] = p[k] || CH.state[k]; });
       CH.state = st; if (p.show !== undefined) CH.show = !!p.show; return res({ ok: true, data: { state: st, show: CH.show } });
     }
+    if (a === 'starRank') return res({ ok: true, data: { lists: [{ code: 'all', rows: [{ rank: 1, name: '이○플', star: 62, char: null, ini: '샘' }, { rank: 2, name: '김예시', star: 40, me: true, char: null, ini: '예' }] }] } });
+    if (a === 'starLog') return res({ ok: true, data: { total: 80, spent: 40, left: 40, rows: [{ d: d(-1), t: '퇴근 미션', s: '통합본', n: 2 }, { d: d(-3), t: '완강', s: '11월 개념반', n: 20 }, { d: d(-5), t: '상점', s: '당고', n: -30 }, { d: d(-9), t: '상점', s: '선셋', n: -10 }, { d: '', t: '아이템 달성', s: '공부방', n: 10 }] } });
     return res({ ok: false, error: '알 수 없는 요청이에요: ' + a });
   }
   return realFetch.apply(this, arguments);

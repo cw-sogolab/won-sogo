@@ -660,7 +660,7 @@ t('curriculum: 내가 듣는 반만, 최근 달 먼저, 계획서 줄·머리말
   assert.deepStrictEqual(gn.months.map(m => m.month), ['2026-10', '2026-09', '2026-07'], '최근 달 먼저, 과목을 알 수 있는 달만');
   const oct = gn.months[0];
   assert.strictEqual(oct.subj, '경제'); assert.strictEqual(oct.rows.length, 5);
-  assert.deepStrictEqual(oct.rows[1], { round: '02', date: '10월8일', content: '10강 국제 수지', range: 'p.89-95', homework: '주간 숙제', att: 'yes' });   // 그날 퇴근 미션 기록 있음
+  assert.deepStrictEqual(oct.rows[1], { round: '02', date: '10월8일', content: '10강 국제 수지', range: 'p.89-95', homework: '주간 숙제' });   // 개념반은 퇴근 미션(출석) 없음
   assert.strictEqual(oct.head['강의목표'].slice(0, 5), '경제체제와'); assert.strictEqual(oct.head['담당강사'], '예시 선생님');
   assert.ok(!('연락처' in oct.head) && !JSON.stringify(r.data).includes('sample-teacher-id'), '강사 연락처는 학생에게 안 보냄');
   assert.deepStrictEqual(Object.keys(oct.head), ['강의명', '부제', '강의목표', '담당강사', '강의기간', '강의시간', '강의실', '교재', '질문시간', '질문방법', '평가방법']);
@@ -965,24 +965,46 @@ t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난
   e._props.RANK_EXCLUDE = T['원생'].filter(y => y['일련번호'] !== 'KM482919').map(y => y['이름']).join(',');
   const after = R('starRank', { tok }).data; assert.ok(after.total < before && after.total === 1, 'RANK_EXCLUDE 는 빠짐'); assert.ok(full);
 });
-t('출석·완강: 수업 날 퇴근 미션 기록이 출석 · 아무도 안 낸 날은 free · 한 반의 한 달을 다 채우면 별 20', () => {
+t('출석·완강(단풀·실전): 미션 날(같은 반 3명 이상)만 결석 · 미션 날 전부 출석하면 별 20', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  T['반'].find(r => r['반코드'] === 'GN-HM')['종류'] = '단풀';
   const rows = T['계획서'].filter(r => r['월'] === '2026-10' && r['반종류'] === '개념' && r['과목'] === '경제').slice(0, 3);
   ['10월6일', '10월8일', '10월13일'].forEach((d, i) => { rows[i]['날짜'] = d; });
   T['계획서'] = T['계획서'].filter(r => !(r['월'] === '2026-10' && r['반종류'] === '개념') || rows.includes(r));
-  const rec = (no, d, extra) => Object.assign({ '시각': d + ' 21:00', '번호': no, '이름': '', '반': '개념반', '범위': '완강 시험', '첫시도정답': '4/5', '시도횟수': '1' }, extra || {});
-  T['퀴즈기록'] = [rec('KM482919', '2026-10-06'), rec('KM482919', '2026-10-08', { '반': '연습', '범위': '연습 · 지리' }), rec('TR520615', '2026-10-08')];
-  const gnClassmate = T['수강'].find(r => r['번호'] === 'TR520615'); if (!/GN-HM/.test(gnClassmate['반코드'])) gnClassmate['반코드'] += ',GN-HM';
-  const att = () => R('curriculum', { tok }).data.classes.find(c => c.code === 'GN-HM').months.find(m => m.month === '2026-10').rows.map(r => r.att);
-  assert.deepStrictEqual(att(), ['yes', 'no', 'free'], '연습 기록은 출석 아님 · 반 아무도 안 낸 날은 free');
+  rows.forEach(r => { r['반종류'] = '단풀'; });
+  const mates = ['TR520615', 'FH109318', 'QA000001'];
+  mates.forEach(no => { const x = T['수강'].find(r => r['번호'] === no); if (x) { if (!/GN-HM/.test(x['반코드'])) x['반코드'] += ',GN-HM'; } else T['수강'].push({ '번호': no, '반코드': 'GN-HM', '수정일': '' }); if (!T['원생'].some(r => r['일련번호'] === no)) T['원생'].push({ '일련번호': no, '이름': '학우' + no.slice(-1), '상태': '', '발급일': '', '메모': '' }); });
+  const rec = (no, d, extra) => Object.assign({ '시각': d + ' 21:00', '번호': no, '이름': '', '반': '단풀반', '범위': '완강 시험', '첫시도정답': '4/5', '시도횟수': '1' }, extra || {});
+  T['퀴즈기록'] = [rec('KM482919', '2026-10-06'), rec('KM482919', '2026-10-08', { '반': '연습', '범위': '연습 · 지리' }), ...mates.map(no => rec(no, '2026-10-08')), rec('TR520615', '2026-10-13'), rec('FH109318', '2026-10-13')];
+  const cur = () => R('curriculum', { tok }).data.classes.find(c => c.code === 'GN-HM').months.find(m => m.month === '2026-10');
+  assert.deepStrictEqual(cur().rows.map(r => r.att), ['yes', 'no', 'free'], '10/8 은 3명 → 미션 날(결석) · 10/13 은 2명뿐 → free'); assert.strictEqual(cur().full, false);
   const own = d => d.items.filter(x => x.owned && x.grade !== 'basic' && x.grade !== 'shop').length;
   const a = R('charGet', { tok }).data; assert.strictEqual(a.fullMonths, 0);
   T['퀴즈기록'].push(rec('KM482919', '2026-10-08'));
-  assert.deepStrictEqual(att(), ['yes', 'yes', 'free']);
+  assert.deepStrictEqual(cur().rows.map(r => r.att), ['yes', 'yes', 'free']); assert.strictEqual(cur().full, true);
   const b = R('charGet', { tok }).data; assert.strictEqual(b.fullMonths, 1);
   assert.strictEqual(b.starTotal - a.starTotal, 20 + (own(b) - own(a)) * 10, '완강 별 20');
   assert.strictEqual(b.starMonth - a.starMonth, b.starTotal - a.starTotal, '이번 달 완강은 이번 달 별');
+  const L = R('starLog', { tok }); assert.ok(L.ok, L.error);
+  assert.strictEqual(L.data.total, b.starTotal); assert.strictEqual(L.data.left, b.star); assert.ok(L.data.rows.some(x => x.t === '완강' && x.n === 20 && x.d === '2026-10-13'));
+  assert.strictEqual(L.data.rows.reduce((s, x) => s + x.n, 0), L.data.total - L.data.spent, '내역 합 = 모은 별 − 쓴 별');
   T['퀴즈기록'] = []; assert.strictEqual(R('charGet', { tok }).data.fullMonths, 0, '내 기록이 없으면 완강 아님(미션 없는 달이어도)');
+});
+t('완강(개념반): 그 달 숙제·주차 소테스트·월말테스트를 전부 내면 별 20 (EJU 기출은 조건 아님)', () => {
+  const { T, R, tokOf, adm } = qEnv(), tok = tokOf('KM482919'), me = 'KM482919';
+  T['시험'] = []; T['시험결과'] = []; T['숙제'] = []; T['숙제제출'] = []; T['퀴즈기록'] = [];
+  const ex = (label, kind) => { const r = R('addExam', { token: adm, cls: 'GN-HM', label, total: 2, key: '12', kind, month: '2026-09', date: '2026-09-10' }); assert.ok(r.ok, r.error); return r.data.id; };
+  const w1 = ex('경제 1주차', '소테스트'), w2 = ex('경제 2주차', '소테스트'), fin = ex('경제 월말', '월말테스트'); ex('경제 EJU 기출', '소테스트');
+  const hw = R('addHomework', { token: adm, cls: 'GN-HM', label: '경제 1주차 일문일답', total: 10, month: '2026-09' }); assert.ok(hw.ok, hw.error);
+  const full = () => R('charGet', { tok }).data.fullMonths;
+  [w1, w2].forEach(id => assert.ok(R('saveResult', { token: adm, exam: id, code: me, answers: '12' }).ok));
+  assert.strictEqual(full(), 0, '월말·숙제가 남음');
+  assert.ok(R('saveResult', { token: adm, exam: fin, code: me, answers: '12' }).ok); assert.strictEqual(full(), 0, '숙제가 남음');
+  const before = R('charGet', { tok }).data.starTotal;
+  T['숙제제출'].push({ '숙제ID': hw.data.id, '번호': me, '맞은개수': '9', '사진수': '1', '확인': 'N', '대리입력': 'N', '최종제출일': '2026-09-28 20:00', '처음제출일': '2026-09-28 20:00' });
+  assert.strictEqual(full(), 1, '전부 냄 → 완강 (지난 달도 인정, EJU 기출은 안 봐도 됨)');
+  const L = R('starLog', { tok }).data; assert.ok(L.rows.some(x => x.t === '완강' && x.n === 20)); assert.ok(L.total - before >= 20);
+  assert.strictEqual(R('curriculum', { tok }).data.classes.find(c => c.code === 'GN-HM').months.every(m => m.rows.every(r => !r.att)), true, '개념반 수업 맵에는 출석 표시 없음');
 });
 t('로그인: 오늘 수업이 있는 날만 classToday', () => {
   const { T, R } = qEnv();
