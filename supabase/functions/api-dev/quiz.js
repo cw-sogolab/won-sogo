@@ -1,5 +1,6 @@
 // 帰宅クイズ 서버 기능 (예전 Apps Script kitaku_apps_script.gs 를 Postgres 로): 번호 확인(who) · 랭킹(rank) · 강사용 기록(stats) · 결과 기록(log)
 // q(text, params) → Promise<rows[]>.  원생 = 「원생」 표(성적노트와 같은 명단). 막을 때는 상태 「차단」.
+import { gen } from './qgen.js';
 const SID_RE = /^[A-HJ-NP-Z]{2}\d{6}$/;
 const RANK_TOP = 5, RANK_MIN = { prac: 50, clsWeek: 1, clsMonth: 3 }, GUEST_CLS = '원외생';
 const sidNorm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -146,12 +147,47 @@ export async function stats(q, key, token, hide = null) {
     }), at: new Date().toISOString() };
 }
 
+/* ── 서버 채점 (2026-12-01) ──
+ * 시작(quizStart): 서버가 시드를 정해 「시도」로 3시간 기억(kv_cache qa:<id>) → 화면은 그 시드로 문제를 만듦.
+ * 기록(quizLog): 화면이 보낸 첫 시도 답(ans, 문항 순서대로)을 서버가 같은 시드로 문제를 다시 만들어(qgen.js = 화면 quiz.js 의 문제 만들기) 채점.
+ *   첫시도정답·문항 수·걸린 시간은 서버 값으로 적고, 화면이 보낸 first 는 쓰지 않음. 시도는 한 번만 쓸 수 있음.
+ *   시도 없는 기록(서버에 못 닿았을 때·옛 화면)은 ATTEMPT_FROM 전까지만 받음 */
+const ATTEMPT_FROM = new Date('2026-12-02T06:00:00+09:00'), ATTEMPT_MIN = 180, START_PER_MIN = 600;
+const randU32 = () => crypto.getRandomValues(new Uint32Array(1))[0];
+export async function start(q, p, now = new Date()) {
+  const n = Number(p.n), G = gen(), set = G.setById(String(p.set || ''));
+  if (!(Number.isInteger(n) && n > 0 && n <= LOG_MAX_N) || set.id !== String(p.set || '')) return { ok: false, error: 'set' };
+  if (await bump(q, 'qstart:' + Math.floor(now.getTime() / 60000), 2) > START_PER_MIN) return { ok: false, error: 'busy' };
+  const id = crypto.randomUUID(), seed = randU32();
+  const att = { rid: String(p.rid || '').slice(0, 40), set: set.id, n, seed, t0: now.getTime(), practice: !!p.practice };
+  await q(`insert into public.kv_cache(k,v,exp) values($1,$2,now()+make_interval(mins=>$3))`, ['qa:' + id, JSON.stringify(att), ATTEMPT_MIN]);
+  return { ok: true, id, seed };
+}
+/** 시도(att)와 첫 시도 답(ans) → { first, n }. 답은 객관식 = 고른 번호, 순서 맞히기 = 고른 순서를 「.」으로 이은 것 */
+export function grade(att, ans) {
+  const G = gen(), set = G.setById(att.set), plans = G.planSet(set, att.n, att.seed);
+  let first = 0;
+  plans.forEach((pl, i) => {
+    const qq = G.buildQ(set, pl, G.QSEED(att.seed, i, 1)), a = String((ans || [])[i] ?? '');
+    if (qq.order ? a === qq.correctOrder.join('.') : a !== '' && a === String(qq.answer)) first++;
+  });
+  return { first, n: plans.length };
+}
+
 // 결과 기록. 원생은 일련번호(rid)로 오고 서버가 명단 이름을 붙임. 원외생·이름만 온 것은 그대로.
 export async function log(q, p, now = new Date(), hide = null) {
   const s = (v, n) => String(v == null ? '' : v).slice(0, n);
   // 점수부터 봄(정수 · 문항 수 1~LOG_MAX_N). 그다음 번호 — 명단에 없는 번호는 「받았다」고만 답하고 적지 않음(번호가 맞는지 알려 주지 않게, 2026-11-30)
-  const first = Number(p.first), n = Number(p.n);
+  let first = Number(p.first), n = Number(p.n), sec = Math.max(0, Math.round(Number(p.elapsed) || 0));
   if (!(Number.isInteger(first) && Number.isInteger(n) && n > 0 && n <= LOG_MAX_N && first >= 0 && first <= n)) return { ok: false, error: 'score' };
+  if (p.attempt) {   // 서버 채점: 시도는 한 번만(지우면서 읽음), 시작한 사람과 같은 번호(이름)여야 함
+    const rows = await q('delete from public.kv_cache where k=$1 returning v, exp > now() as live', ['qa:' + s(p.attempt, 60)]);
+    if (!rows.length || !rows[0].live) return { ok: false, error: 'attempt' };
+    let att; try { att = JSON.parse(rows[0].v); } catch (e) { return { ok: false, error: 'attempt' }; }
+    if (String(att.rid) !== s(p.rid, 40)) return { ok: false, error: 'attempt' };
+    const g = grade(att, Array.isArray(p.ans) ? p.ans.slice(0, LOG_MAX_N).map(x => s(x, 20)) : []);
+    first = g.first; n = g.n; sec = Math.max(0, Math.round((now.getTime() - att.t0) / 1000));
+  } else if (now >= ATTEMPT_FROM) return { ok: false, error: 'attempt' };
   if (await bump(q, 'qlog:' + Math.floor(now.getTime() / 60000), 2) > LOG_PER_MIN) return { ok: false, error: 'busy' };
   const R = await roster(q, hide), rid = sidNorm(p.rid || '');
   let no = '', nm = s(p.name, 40);
@@ -162,6 +198,6 @@ export async function log(q, p, now = new Date(), hide = null) {
   }
   if (!nm) return { ok: false, error: 'name' };
   await q('insert into public."퀴즈기록"("번호","이름","반","범위","첫시도정답","걸린시간","틀린문항","시도횟수","판") values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-    [no, nm, s(p.cls, 20), s(p.setName, 80), first + '/' + n, String(Math.max(0, Math.round(Number(p.elapsed) || 0))), s(p.wrong, 1500), String(Math.round(Number(p.rounds) || 1)), s(p.env, 10)]);
+    [no, nm, s(p.cls, 20), s(p.setName, 80), first + '/' + n, String(sec), s(p.wrong, 1500), String(Math.round(Number(p.rounds) || 1)), s(p.env, 10)]);
   return { ok: true };
 }

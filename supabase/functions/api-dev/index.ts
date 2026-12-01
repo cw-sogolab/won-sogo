@@ -68,6 +68,7 @@ Deno.serve(async (req) => {
   let body: { action?: string; payload?: Record<string, unknown> } = {};
   try { body = await req.json(); } catch { return json({ ok: false, error: "요청을 읽지 못했어요." }); }
   const action = String(body.action || ""), payload = body.payload || {};
+  if (action === "quizStart") { try { return json(await quiz.start(q, payload as never, new Date())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 퇴근 미션 시작: 서버가 시드를 정함(서버 채점)
   if (action === "quizLog") { try { return json(await quiz.log(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }
   if (action === "quizStats") { try { return json(await quiz.stats(q, "", String(payload.token || ""), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답은 mode=stats 와 같은 {ok,head,rows,at}
   if (action === "cron") {   // 정기 작업(GitHub Actions 가 부름): CRON_KEY 를 아는 쪽만. job = keepalive | cleanupPhotos

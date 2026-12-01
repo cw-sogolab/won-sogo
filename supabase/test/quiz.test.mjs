@@ -134,4 +134,28 @@ assert.ok(cgP.ok && cgD.ok); assert.ok(cgD.data.items.filter(x => x.grade !== 's
 r = await prodRun('charSet', { tok: tokP, body: 'lavender' }, { write: true }); assert.ok(r.ok, r.error);
 assert.strictEqual(+(await q(`select count(*) c from public."원생"`))[0].c, before10, '본판 쓰기가 숨긴 학생 줄을 지우지 않음');
 assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일련번호"='AB123450'`))[0].c, 1); ok('prod: 쓰기 뒤에도 숨긴 줄 그대로');
+
+// 서버 채점 (2026-12-01)
+{
+  const { gen } = await import('../functions/api-dev/qgen.js');
+  const G = gen();
+  const ids = ['all','mix-jp','mix-w','jp-region','jp-pref','jp-feature','jp-capital','jp-land','jp-his','g-country','g-capital','g-feature','g-land','g-climate','g-stat','w-pol','w-eco','w-soc','w-his','w-geo','w-top','c-pol','c-eco','c-soc','c-his','c-geo','c-all','g-country,c-soc'];
+  const key = (set, seed, n) => G.planSet(set, n, seed).map((pl, i) => { const x = G.buildQ(set, pl, G.QSEED(seed, i, 1)); return JSON.stringify([x.answer, x.correctOrder, (x.choices || []).map(c => typeof c === 'string' ? c : (c.main || c.ja || c.ko || JSON.stringify(c)))]); }).join('|');
+  for (const id of ids) { const set = G.setById(id); assert.strictEqual(set.id, id, id); for (const seed of [1, 98765, 4000000000]) assert.strictEqual(key(set, seed, 30), key(set, seed, 30), id + ' 같은 시드 = 같은 문제'); }
+  ok('서버 채점: 모든 범위에서 같은 시드면 같은 문제·같은 정답');
+  const answers = (att) => G.planSet(G.setById(att.set), att.n, att.seed).map((pl, i) => { const x = G.buildQ(G.setById(att.set), pl, G.QSEED(att.seed, i, 1)); return x.order ? x.correctOrder.join('.') : String(x.answer); });
+  const cnt2 = async () => (await q('select count(*)::int c from public."퀴즈기록"'))[0].c;
+  const last = async () => (await q('select "첫시도정답" f, "걸린시간" t from public."퀴즈기록" order by id desc limit 1'))[0];
+  let st = await quiz.start(q, { rid: 'KM482919', set: 'all', n: 20 }, NOW); assert.ok(st.ok && st.id && Number.isInteger(st.seed));
+  const att = { set: 'all', n: 20, seed: st.seed }, right = answers(att);
+  let n1 = await cnt2(); let r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 0, n: 20, attempt: st.id, ans: right }, new Date(NOW.getTime() + 95e3));
+  assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt2(), n1 + 1); assert.deepStrictEqual(await last(), { f: '20/20', t: '95' }); ok('서버 채점: 화면이 0점이라 보내도 맞힌 답이면 20/20 · 걸린 시간은 서버 시각');
+  r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 20, n: 20, attempt: st.id, ans: right }, NOW); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 같은 시도로 두 번 못 냄');
+  st = await quiz.start(q, { rid: 'KM482919', set: 'jp-pref', n: 10 }, NOW);
+  r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 10, n: 10, attempt: st.id, ans: Array(10).fill('9') }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual((await last()).f, '0/10'); ok('서버 채점: 화면이 10/10 이라 보내도 틀린 답이면 0/10');
+  st = await quiz.start(q, { rid: 'KM482919', set: 'c-pol', n: 10 }, NOW);
+  r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 10, n: 10, attempt: st.id, ans: [] }, NOW); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 다른 번호의 시도는 못 씀');
+  r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 5, n: 5 }, new Date('2026-12-02T07:00:00+09:00')); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 12/2 06시부터 시도 없는 기록은 안 받음');
+  assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'nope', n: 10 }, NOW), { ok: false, error: 'set' }); assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'all', n: 500 }, NOW), { ok: false, error: 'set' }); ok('서버 채점: 없는 범위·너무 많은 문항은 거절');
+}
 console.log('quiz.test 통과');

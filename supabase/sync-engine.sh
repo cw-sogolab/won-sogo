@@ -5,3 +5,4 @@ SRC=docs/dev/assets
 { echo "// 자동 생성 (supabase/sync-engine.sh) — 직접 고치지 말 것. 원본: docs/dev/assets/core.js · logic.js"
   cat $SRC/core.js; echo; cat $SRC/logic.js; echo; echo "export { Core, Logic };"; } > supabase/functions/api-dev/engine.js
 echo "engine.js $(wc -c < supabase/functions/api-dev/engine.js)자"
+sh supabase/build-qgen.sh

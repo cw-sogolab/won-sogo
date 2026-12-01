@@ -256,8 +256,8 @@ const CLIM_CONF = {Af:["Am","Aw","Cfa"], Am:["Af","Aw","Cw"], Aw:["Am","Cw","BS"
 const CLIM_NAME = Object.fromEntries(CLIM.map(c=>[c.k,[c.kn,c.kj]]));
 function climWrong(k, r, n=3){ const pref=shuffle(CLIM_CONF[k]||[], r); const rest=shuffle(Object.keys(CLIM_NAME).filter(x=>x!==k && !pref.includes(x)), r); return [...pref,...rest].filter(x=>CLIM_NAME[x]).slice(0,n); }
 const climExplain = st => `<b>${esc(st.k)} ${esc(st.kn)}</b> <span class="ja muted">${esc(st.kj)}</span><br>${esc(st.why)}<br><span class="muted">${esc(st.ko)}${st.cn&&st.cn!==st.ko?`(${esc(st.cn)})`:""} · 기상청 세계 평년값(1991–2020)${st.st?` · ${esc(st.st)} 관측소`:""}</span>`;
-function nearCountries(c, n, pred=()=>true){
-  const t=WPATH[c.iso]; if(!t) return shuffle(CTRY.filter(x=>x!==c && pred(x)), Math.random).slice(0,n);
+function nearCountries(c, n, pred=()=>true, r=Math.random){   // r: 문항 시드 (서버 채점에서 같은 문제가 나오게)
+  const t=WPATH[c.iso]; if(!t) return shuffle(CTRY.filter(x=>x!==c && pred(x)), r).slice(0,n);
   return CTRY.filter(x=>x!==c && WPATH[x.iso] && pred(x)).map(x=>[x, Math.hypot(WPATH[x.iso].c[0]-t.c[0], WPATH[x.iso].c[1]-t.c[1])]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(a=>a[0]);
 }
 const ctryLabel = c => ({main:c.ko, sub:c.ja});
@@ -567,24 +567,24 @@ const BUILD = {
       explain:`정답 <b>${L[ans]}</b> — ${esc(x.ko)} (${esc(llTxt(x.lat,x.lon))})<br><span class="muted">${esc(x.note)}</span><br><span class="muted">${all.map((p,i)=>i===ans?"":`${L[i]}: ${llTxt(p[0],p[1])}`).filter(Boolean).join(" / ")}</span>`};
   },
   countryMap(c, r){
-    const w = nearCountries(c, 3);
+    const w = nearCountries(c, 3, undefined, r);
     const k = mk(c, w, r, ctryLabel);
     return {...k, tag:"나라 위치", prompt:`지도에 <span style="color:var(--map-hl)">빨간색</span>으로 칠한 나라는?`, svg:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   countryCapital(c, r){
-    const w = nearCountries(c, 6, x=>x.cap && x.cap!==c.cap).slice(0,3);
+    const w = nearCountries(c, 6, x=>x.cap && x.cap!==c.cap, r).slice(0,3);
     const k = mk(c, w, r, x=>({main:x.cap}));
     return {...k, tag:"수도", prompt:`<span style="color:var(--map-hl)">빨간색</span>으로 칠한 나라의 수도는?`, svg:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   capitalCountry(c, r){
     if(c.cap===c.ko) return BUILD.countryCapital(c, r);
-    const w = nearCountries(c, 3, x=>x.cap);
+    const w = nearCountries(c, 3, x=>x.cap, r);
     const k = mk(c, w, r, ctryLabel);
     return {...k, tag:"수도", prompt:`<span class="big">${esc(c.cap)}</span>어느 나라의 수도일까요?`, svgAfter:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   countryHint(f, r){
     const c = f.base || f, h = f.fh || c.hint;
-    const reg = shuffle(CTRY.filter(x=>x!==c && x.reg===c.reg), r), near = nearCountries(c, 6);
+    const reg = shuffle(CTRY.filter(x=>x!==c && x.reg===c.reg), r), near = nearCountries(c, 6, undefined, r);
     const w=[]; for(const x of [...reg, ...near]){ if(w.length>=3) break; if(!w.includes(x)) w.push(x); }
     const k = mk(c, w, r, ctryLabel);
     const more = (c.feats||[]).filter(x=>x!==h).slice(0,2);
@@ -785,6 +785,10 @@ function buildQ(set, plan, seed){
   const src = plan.sid ? setById(plan.sid) : set;
   return {...BUILD[plan.kind](plan.it, r, src.pool()), src};
 }
+/* 서버 채점 (2026-12-01): 서버(supabase/functions/api-dev/qgen.js)가 이 파일을 화면 없이 읽어 같은 시드로 문제를 다시 만들고 첫 시도 답을 채점함.
+   KQ_SERVER 일 때는 문제 만드는 부분까지만 읽고 여기서 멈춤 — 이 줄 위에는 화면(document·location 등)을 쓰는 코드를 두지 말 것 */
+const QSEED = (seed, idx, tries) => seed + idx*7919 + tries*104729;   // 문항 하나의 시드 (서버와 같은 식)
+if(window.KQ_SERVER){ window.KQ_GEN = { setById, planSet, buildQ, QSEED }; return; }
 
 /* ───────── 상태 ───────── */
 const params = new URLSearchParams(location.search);
@@ -1056,7 +1060,9 @@ function bindPractice(){
 }
 
 function clsBtn(c){ const k=(CONFIG.classKind||{})[c]; return k&&k!==c? `<span class="ck">${esc(k)}</span>${esc(c)}` : esc(c); }
-function startQuiz(practice){
+let starting=false;
+async function startQuiz(practice){
+  if(starting) return;
   if(AUTH ? gateMsg(practice) : (!entry.name || gateMsg(practice))) return;
   if(AUTH && practice){ fixGuestPrac(); if(!nOpts().includes(prac.n)) prac.n=10; }
   if(!practice && clsFixed()) entry.cls = preset.c;
@@ -1064,16 +1070,30 @@ function startQuiz(practice){
   const set=setById(practice? prac.set : preset.set);
   const nWant = practice? prac.n : preset.n;
   const disp = AUTH ? me.nm : entry.name, rid = AUTH ? (me.guest? me.nm : me.id) : entry.name;   // 화면엔 가린 이름, 기록엔 일련번호(원외생은 쓴 이름)
-  const seed = hashStr(today()+"|"+set.id+"|"+rid+"|"+Date.now());
+  // 서버 채점 (2026-12-01): 시드는 서버가 정해 줌(기록할 때 서버가 같은 문제를 다시 만들어 첫 시도 답을 채점). 서버에 못 닿으면 기기에서 정함(기록은 「미검증」)
+  const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice});
+  const seed = att ? att.seed : hashStr(today()+"|"+set.id+"|"+rid+"|"+Date.now());
   const plans = planSet(set, nWant, seed);
-  S = { set, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed,
+  S = { set, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
         round:1, queue:plans.map((_,i)=>i), pos:0, next:[], cleared:new Set(), firstOk:new Set(), firstWrong:[],
         streak:{}, tries:{}, startAt:Date.now(), done:false, q:null, sel:[] };
   loadQ(); go("quiz");
 }
+/** 서버에 시드 받기 — 3초 안에 못 받으면 null (허브가 아닐 때·주소가 없을 때도 null) */
+async function quizAttempt(p){
+  if(!(DEV || window.HUB) || !CONFIG.statsUrl) return null;
+  starting=true;
+  try{
+    const ac = typeof AbortController==="function" ? new AbortController() : null, tm = ac ? setTimeout(()=>ac.abort(), 3000) : 0;
+    const r = await fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizStart",payload:{...p, env:DEV?"dev":"prod"}}),signal:ac?ac.signal:undefined}).then(x=>x.json());
+    clearTimeout(tm);
+    return r && r.ok && r.id && Number.isInteger(r.seed) ? {id:r.id, seed:r.seed} : null;
+  }catch(e){ return null; }
+  finally{ starting=false; }
+}
 function loadQ(){
   const idx=S.queue[S.pos]; S.tries[idx]=(S.tries[idx]||0)+1;
-  S.q = buildQ(S.set, S.plans[idx], S.seed + idx*7919 + S.tries[idx]*104729);
+  S.q = buildQ(S.set, S.plans[idx], QSEED(S.seed, idx, S.tries[idx]));
   S.sel=[]; S.answered=false;
 }
 
@@ -1147,6 +1167,7 @@ function choose(i){
   else S.sel=[i];
   const ok = q.order ? S.sel.every((v,k)=>v===q.correctOrder[k]) : i===q.answer;
   const idx=S.queue[S.pos];
+  if(S.tries[idx]===1 && !(idx in S.ans)) S.ans[idx] = q.order ? S.sel.join(".") : String(i);   // 첫 시도 답(서버 채점용)
   S.answered=true; S.lastOk=ok; S.just=true;
   if(ok){ S.cleared.add(idx); S.streak[idx]=0; S.missRun=0; if(S.round===1){ S.firstOk.add(idx); S.cel=pickCeleb(); } S.locked=false; }
   else { S.streak[idx]=(S.streak[idx]||0)+1; S.missRun=(S.missRun||0)+1; S.next.push(idx); if(S.round===1) S.firstWrong.push(idx); S.locked = S.missRun>=3; }   // 문제가 달라도 세 번 연속 틀리면 잠금 (2026-11-30)
@@ -1195,7 +1216,7 @@ function finish(){
 function submit(rec){
   const f=CONFIG.form;
   if(DEV || window.HUB){   // 허브(개발판·본판 모두): 새 서버(Supabase)의 퀴즈기록 표로 보냄 (판='dev'|'prod')
-    try{ fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizLog",payload:{rid:rec.rid||"",name:rec.name||"",cls:rec.cls,setName:rec.setName,first:rec.first,n:rec.n,elapsed:Math.round(rec.elapsed/1000),wrong:rec.wrong.map(w=>w.id+" "+w.name).join(", "),rounds:rec.rounds,env:DEV?"dev":"prod"}})}).catch(()=>{}); return true; }catch(e){ return false; }
+    try{ fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizLog",payload:{rid:rec.rid||"",name:rec.name||"",cls:rec.cls,setName:rec.setName,first:rec.first,n:rec.n,elapsed:Math.round(rec.elapsed/1000),wrong:rec.wrong.map(w=>w.id+" "+w.name).join(", "),rounds:rec.rounds,attempt:S.attempt||"",ans:Array.from({length:S.n},(_,k)=>k in S.ans? S.ans[k] : ""),env:DEV?"dev":"prod"}})}).catch(()=>{}); return true; }catch(e){ return false; }
   }
   if(!f.url) return false;
   try{
