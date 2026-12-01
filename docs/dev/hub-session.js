@@ -67,6 +67,8 @@
   window.HubSession = {
     init: function (o) { S.code = String(o.code || ''); S.name = o.name || ''; S.env = o.env === 'prod' ? 'prod' : 'dev'; S.apiUrl = o.apiUrl || ''; S.tok = ''; S.tokP = null; S.admin = ''; S.view = null; S.ch = null; S.chP = null; },
     call: function (a, p) { return call(a, p, false); },
+    /** 로그인 열쇠 (없으면 로그인 — 한 번호 = 한 브라우저 검사를 거침). 퇴근 미션 시작용 (2026-12-02). 실패하면 {ok:false, error} */
+    tok: function () { return ensureTok().then(function (t) { return t.ok && S.tok ? { ok: true, tok: S.tok } : (t.ok ? { ok: false, error: '번호로 다시 들어와 주세요.' } : t); }); },
     adminLogin: function (pw) { return post('adminLogin', { password: pw, dev: deviceId() }).then(function (r) { if (r.ok && r.data && r.data.token) S.admin = r.data.token; return r; }); },
     adminCall: function (a, p) { return post(a, Object.assign({}, p || {}, { token: S.admin })).then(function (r) { if (!r.ok && r.needLogin) S.admin = ''; return r; }); },
     /** 로그인 응답(반·테스트·숙제 요약) — 홈 화면용. refresh=true 면 서버에서 새로 받음 */

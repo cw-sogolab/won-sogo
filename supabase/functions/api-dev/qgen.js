@@ -1084,6 +1084,7 @@ async function startQuiz(practice){
   const disp = AUTH ? me.nm : entry.name, rid = AUTH ? (me.guest? me.nm : me.id) : entry.name;   // 화면엔 가린 이름, 기록엔 일련번호(원외생은 쓴 이름)
   // 서버 채점 (2026-12-01): 시드는 서버가 정해 줌(기록할 때 서버가 같은 문제를 다시 만들어 첫 시도 답을 채점). 서버에 못 닿으면 기기에서 정함(기록은 「미검증」)
   const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice});
+  if(att && att.err){ alert(att.err); return; }   // 허브: 번호로 로그인한 브라우저에서만 시작 (2026-12-02 선생님)
   const seed = att ? att.seed : hashStr(today()+"|"+set.id+"|"+rid+"|"+Date.now());
   const plans = planSet(set, nWant, seed);
   S = { set, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
@@ -1096,11 +1097,18 @@ async function quizAttempt(p){
   if(!(DEV || window.HUB) || !CONFIG.statsUrl) return null;
   starting=true;
   try{
+    if(window.HUB && window.HubSession && HubSession.tok){   // 로그인 열쇠를 같이 보냄 — 서버가 번호와 브라우저를 확인
+      const t = await HubSession.tok();
+      if(!t || !t.ok) return {err: (t && t.error) || "번호로 다시 들어와 주세요."};
+      p = {...p, tok:t.tok};
+    }
     const ac = typeof AbortController==="function" ? new AbortController() : null, tm = ac ? setTimeout(()=>ac.abort(), 3000) : 0;
     const r = await fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizStart",payload:{...p, env:DEV?"dev":"prod"}}),signal:ac?ac.signal:undefined}).then(x=>x.json());
     clearTimeout(tm);
-    return r && r.ok && r.id && Number.isInteger(r.seed) ? {id:r.id, seed:r.seed} : null;
-  }catch(e){ return null; }
+    if(r && r.error==="login") return {err:"이 브라우저에서는 퇴근 미션을 시작할 수 없어요. 내 번호로 처음 들어온 브라우저에서 해 주세요. (바꿨으면 선생님께 말해 주세요)"};
+    if(r && r.ok && r.id && Number.isInteger(r.seed)) return {id:r.id, seed:r.seed};
+    return window.HUB ? {err:"지금은 퇴근 미션을 시작할 수 없어요. 잠시 뒤 다시 눌러 주세요."} : null;
+  }catch(e){ return window.HUB ? {err:"인터넷 연결을 확인하고 다시 눌러 주세요."} : null; }
   finally{ starting=false; }
 }
 function loadQ(){

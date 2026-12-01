@@ -160,11 +160,20 @@ export async function stats(q, key, token, hide = null) {
  * 기록(quizLog): 화면이 보낸 첫 시도 답(ans, 문항 순서대로)을 서버가 같은 시드로 문제를 다시 만들어(qgen.js = 화면 quiz.js 의 문제 만들기) 채점.
  *   첫시도정답·문항 수·걸린 시간은 서버 값으로 적고, 화면이 보낸 first 는 쓰지 않음. 시도는 한 번만 쓸 수 있음.
  *   시도 없는 기록(서버에 못 닿았을 때·옛 화면)은 ATTEMPT_FROM 전까지만 받음 */
-const ATTEMPT_FROM = new Date('2026-12-02T06:00:00+09:00'), ATTEMPT_MIN = 180, START_PER_MIN = 600;
+const ATTEMPT_FROM = new Date('2026-12-02T00:30:00+09:00'),   // 12/2 오픈 뒤로는 시도(서버 채점) 없는 기록을 안 받음
+      ATTEMPT_MIN = 180, START_PER_MIN = 600;
 const randU32 = () => crypto.getRandomValues(new Uint32Array(1))[0];
-export async function start(q, p, now = new Date()) {
+export async function start(q, p, now = new Date(), hide = null) {
   const n = Number(p.n), G = gen(), set = G.setById(String(p.set || ''));
   if (!(Number.isInteger(n) && n > 0 && n <= LOG_MAX_N) || set.id !== String(p.set || '')) return { ok: false, error: 'set' };
+  // 번호로 로그인한 사람만 (2026-12-02 선생님): 로그인 열쇠(tok)는 로그인(한 번호 = 한 브라우저 검사)을 통과해야 받음.
+  //   원생은 열쇠의 번호 = rid, 원외생은 열쇠가 원외생 임시 코드여야 함(rid 는 쓴 이름)
+  const tr = await q('select v from public.kv_cache where k=$1 and exp>now()', ['stu:' + String(p.tok || '').slice(0, 80)]);
+  const code = tr.length ? sidNorm(tr[0].v) : '';
+  if (!code) return { ok: false, error: 'login' };
+  const ridN = sidNorm(p.rid || '');
+  if (SID_RE.test(ridN)) { if (ridN !== code) return { ok: false, error: 'login' }; }
+  else { const R = await roster(q, hide, now), r = R.ids[code]; if (!r || !r.guest || r.expired) return { ok: false, error: 'login' }; }
   if (await bump(q, 'qstart:' + Math.floor(now.getTime() / 60000), 2) > START_PER_MIN) return { ok: false, error: 'busy' };
   const id = crypto.randomUUID(), seed = randU32();
   const att = { rid: String(p.rid || '').slice(0, 40), set: set.id, n, seed, t0: now.getTime(), practice: !!p.practice };

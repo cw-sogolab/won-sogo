@@ -147,17 +147,23 @@ assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일�
   const answers = (att) => G.planSet(G.setById(att.set), att.n, att.seed).map((pl, i) => { const x = G.buildQ(G.setById(att.set), pl, G.QSEED(att.seed, i, 1)); return x.order ? x.correctOrder.join('.') : String(x.answer); });
   const cnt2 = async () => (await q('select count(*)::int c from public."퀴즈기록"'))[0].c;
   const last = async () => (await q('select "첫시도정답" f, "걸린시간" t from public."퀴즈기록" order by id desc limit 1'))[0];
-  let st = await quiz.start(q, { rid: 'KM482919', set: 'all', n: 20 }, NOW); assert.ok(st.ok && st.id && Number.isInteger(st.seed));
+  await q(`insert into public.kv_cache(k,v,exp) values('stu:T1','KM482919',now()+interval '1 hour'),('stu:T2','AB123450',now()+interval '1 hour')`);
+  assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'all', n: 10 }, NOW), { ok: false, error: 'login' });
+  assert.deepStrictEqual(await quiz.start(q, { tok: 'nope', rid: 'KM482919', set: 'all', n: 10 }, NOW), { ok: false, error: 'login' });
+  assert.deepStrictEqual(await quiz.start(q, { tok: 'T2', rid: 'KM482919', set: 'all', n: 10 }, NOW), { ok: false, error: 'login' });
+  assert.deepStrictEqual(await quiz.start(q, { tok: 'T1', rid: '손님', set: 'all', n: 10 }, NOW), { ok: false, error: 'login' });
+  ok('퇴근 미션 시작: 로그인 열쇠가 없거나 · 남의 번호거나 · 원생 열쇠로 원외생 이름이면 막음');
+  let st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 20 }, NOW); assert.ok(st.ok && st.id && Number.isInteger(st.seed));
   const att = { set: 'all', n: 20, seed: st.seed }, right = answers(att);
   let n1 = await cnt2(); let r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 0, n: 20, attempt: st.id, ans: right }, new Date(NOW.getTime() + 95e3));
   assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt2(), n1 + 1); assert.deepStrictEqual(await last(), { f: '20/20', t: '95' }); ok('서버 채점: 화면이 0점이라 보내도 맞힌 답이면 20/20 · 걸린 시간은 서버 시각');
   r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 20, n: 20, attempt: st.id, ans: right }, NOW); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 같은 시도로 두 번 못 냄');
-  st = await quiz.start(q, { rid: 'KM482919', set: 'jp-pref', n: 10 }, NOW);
+  st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'jp-pref', n: 10 }, NOW);
   r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 10, n: 10, attempt: st.id, ans: Array(10).fill('9') }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual((await last()).f, '0/10'); ok('서버 채점: 화면이 10/10 이라 보내도 틀린 답이면 0/10');
-  st = await quiz.start(q, { rid: 'KM482919', set: 'c-pol', n: 10 }, NOW);
+  st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'c-pol', n: 10 }, NOW);
   r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 10, n: 10, attempt: st.id, ans: [] }, NOW); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 다른 번호의 시도는 못 씀');
-  r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 5, n: 5 }, new Date('2026-12-02T07:00:00+09:00')); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 12/2 06시부터 시도 없는 기록은 안 받음');
-  assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'nope', n: 10 }, NOW), { ok: false, error: 'set' }); assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'all', n: 500 }, NOW), { ok: false, error: 'set' }); ok('서버 채점: 없는 범위·너무 많은 문항은 거절');
+  r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 5, n: 5 }, new Date('2026-12-02T07:00:00+09:00')); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 12/2 00:30부터 시도 없는 기록은 안 받음');
+  assert.deepStrictEqual(await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'nope', n: 10 }, NOW), { ok: false, error: 'set' }); assert.deepStrictEqual(await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 500 }, NOW), { ok: false, error: 'set' }); ok('서버 채점: 없는 범위·너무 많은 문항은 거절');
 }
 // 원외생 임시 코드 (2026-12-01): who 가 guest 로 알려 주고, 24시간 지나면 expired · 이름으로는 잇지 않음
 {
