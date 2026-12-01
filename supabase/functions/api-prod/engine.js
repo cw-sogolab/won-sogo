@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'f60f676b5c';
+  var VERSION = 'b8ac13b856';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1698,10 +1698,16 @@ var Logic = (function () {
     var ds = Object.keys(days).sort(), run = 0, prev = null;
     ds.forEach(function (d) { var n = dayNum(d); run = prev !== null && n - prev === 1 ? run + 1 : 1; prev = n; if (run > o.streak) o.streak = run; });
     o.days = ds.length;
-    var hwById = {}; homework(env).forEach(function (h) { hwById[h.id] = h; });
-    hwSubs(env).forEach(function (s) {
-      var h = hwById[s.hw];
-      if (s.code === code && h && !s.proxy && s.first && before(s.first) && !isLate(h, s)) o.hwOnTime++;
+    // 숙제 찾기·학생별 제출은 요청마다 한 번만 만듦 (별 랭킹이 학생마다 전체 제출을 다시 훑던 것, 2026-12-01)
+    var hx = memo('hwIdx', function () {
+      var byId = {}, bySt = {};
+      homework(env).forEach(function (h) { byId[h.id] = h; });
+      hwSubs(env).forEach(function (s) { (bySt[s.code] || (bySt[s.code] = [])).push(s); });
+      return { byId: byId, bySt: bySt };
+    });
+    (hx.bySt[code] || []).forEach(function (s) {
+      var h = hx.byId[s.hw];
+      if (h && !s.proxy && s.first && before(s.first) && !isLate(h, s)) o.hwOnTime++;
     });
     o.qna = qnaRows(env).filter(function (r) { return S(r['번호']) === code && before(r['작성일']); }).length;
     // 성적 달성(희귀, 2026-11-30 선생님): 개념·단풀 = 월말테스트에서 반 3등 안 · 실전 = EJU 기출 회차에서 1등(실전반 전체를 합친 등수, groupKey).

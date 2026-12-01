@@ -46,6 +46,7 @@ const run = async (action: string, payload: unknown, opt?: Record<string, unknow
 const KO = /^[가-힣「]/;   // 우리 코드가 낸 안내 문구만 그대로 보냄. 그 밖의 오류(SQL 등)는 속 내용을 내보내지 않음
 const errText = (e: unknown) => { const m = String((e as Error)?.message || e); return KO.test(m) ? m : "서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 주세요."; };
 const WRITES = new Set(Logic.WRITES);
+let rankMemo: { at: number; v: unknown } | null = null;
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey", "access-control-allow-methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
@@ -60,7 +61,10 @@ Deno.serve(async (req) => {
     try {
       const hide = await devOnly();
       if (mode === "who") return out(await quiz.who(q, u.searchParams.get("id") || "", new Date(), hide));
-      if (mode === "rank") return out(await quiz.rank(q, new Date(), hide));
+      if (mode === "rank") {   // 랭킹은 30초 기억 — 홈을 열 때마다·랭킹 화면 60초마다 명단·퀴즈기록·캐릭터를 다시 읽던 것 (2026-12-01)
+        if (!rankMemo || Date.now() - rankMemo.at > 30000) rankMemo = { at: Date.now(), v: await quiz.rank(q, new Date(), hide) };
+        return out(rankMemo.v);
+      }
       if (mode === "stats") return out(await quiz.stats(q, u.searchParams.get("key") || "", u.searchParams.get("token") || "", hide));
     } catch (e) { console.error(mode, e); return out({ ok: false, error: "server" }); }
     return json({ ok: true, data: { app: "성적노트", time: new Date().toISOString() }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });

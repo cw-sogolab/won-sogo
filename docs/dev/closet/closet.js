@@ -16,7 +16,7 @@
 
   function names() { var m = {}; (window.HubSession && HubSession.items ? HubSession.items() : []).forEach(function (x) { m[x.kind + ':' + x.id] = x; }); return m; }
   function art(kind, id) {
-    if (window.HubMongle && HubMongle.icon) return HubMongle.icon(kind, id, 0);
+    if (window.HubMongle && HubMongle.icon) return HubMongle.icon(kind, id, 50);   // 50 = 칸 크기 — 0(최고 품질)이면 칸마다 결·흐림 필터가 붙어 무거움 (2026-12-01)
     if (window.HubMongle && HubMongle.svg && kind === 'body') return HubMongle.svg({ body: id }, 0, { anim: false, shadow: false });
     return '<span class="cl-noart" aria-hidden="true"></span>';
   }
@@ -157,7 +157,7 @@
     var left = typeof CH.star === 'number' ? CH.star : 0, ok = left >= x.price;
     buying = x;
     var mine = Object.assign({}, st); mine[x.kind] = x.id;
-    var pv = window.HubMongle && HubMongle.svg ? HubMongle.svg(mine, 0, { expr: 'happy', anim: true, bg: x.kind === 'bg' }) : art(x.kind, x.id);
+    var pv = window.HubMongle && HubMongle.svg ? HubMongle.svg(mine, 0, { expr: 'happy', anim: x.kind !== 'bg', bg: x.kind === 'bg' }) : art(x.kind, x.id);
     var coin = '<i class="ic">' + ic('coin') + '</i>', need = x.price - left, pct = Math.max(0, Math.min(100, Math.round(left / x.price * 100)));
     var money = ok
       ? '<div class="by-row"><span>값</span><b>' + coin + x.price + '</b></div><div class="by-row"><span>남은 별</span><b>' + coin + left + ' → ' + (left - x.price) + '</b></div>' +

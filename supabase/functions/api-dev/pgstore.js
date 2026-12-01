@@ -19,6 +19,7 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
   const imgs = new Map();   // 사진 경로 → {mime,b64}
   let logRows = null, propsAll = false;
   const logBy = new Map();  // 학생 번호 → 그 학생 접속기록 (readLog(code))
+  const logWant = new Set();   // 이번 판에 접속기록을 읽어야 할 번호들 — 한 번의 쿼리로 모아 읽음(2026-12-01: 별 랭킹이 학생마다 한 번씩 읽어 200번 쿼리하던 것)
   const stats = { passes: 0 };
   const RO = Logic.READONLY || {};   // 규칙이 읽기만 하는 표 (퀴즈기록) — 쓰면 오류
   const cols = t => Logic.TABLES[t] || RO[t] || (t === '접속기록' ? Logic.ACCESS_HEAD : null);
@@ -29,7 +30,7 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
 
   async function run(action, payload, { write, fn } = {}) {
     // 요청마다 처음부터 읽음(다른 Edge 인스턴스가 쓴 것을 놓치지 않게). 쓰기 요청은 읽기 전에 잠금부터 잡아 읽고-고치고-쓰는 사이에 끼어들지 못하게 함
-    Object.keys(base).forEach(k => delete base[k]); kv.clear(); props.clear(); imgs.clear(); logRows = null; logBy.clear(); propsAll = false; stats.passes = 0;
+    Object.keys(base).forEach(k => delete base[k]); kv.clear(); props.clear(); imgs.clear(); logRows = null; logBy.clear(); logWant.clear(); propsAll = false; stats.passes = 0;
     if (write) return tx(async qq => { await qq('select pg_advisory_xact_lock(7101)'); return go(qq, true, action, payload, fn); });
     return go(q, false, action, payload, fn);
   }
@@ -52,7 +53,8 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
       const want = ['gfail', 'agfail', 'lock:s:' + dev, 'fail:s:' + dev, 'lock:a:' + dev, 'fail:a:' + dev];
       if (p.tok) want.push('stu:' + S(p.tok));
       if (p.token) want.push('adm:' + S(p.token));
-      const rows = await qr("select k, v from public.kv_cache where exp>now() and (k = any($1::text[]) or k like 'eq1:%')", [want]);
+      // 득점등화(eq1:)는 가장 최근 것 하나만 — 저장할 때마다 열쇠가 바뀌어 옛 줄(각 40KB)이 6시간 쌓이는데, 전부 읽으면 요청마다 수백 KB (2026-12-01)
+      const rows = await qr("select k, v from public.kv_cache where exp>now() and (k = any($1::text[]) or k = (select k from public.kv_cache where k like 'eq1:%' and exp>now() order by exp desc limit 1))", [want]);
       want.forEach(k => kv.set(k, null)); rows.forEach(r => kv.set(r.k, r.v));
     }
     for (let attempt = 0; attempt < 60; attempt++) {
@@ -93,7 +95,14 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
         readLog: code => {
           if (code) {
             const c = S(code);
-            if (!logBy.has(c)) { missing.set('l:' + c, async () => { logBy.set(c, await qr('select * from public."접속기록" where "번호"=$1 order by id', [c])); }); return []; }
+            if (!logBy.has(c)) {
+              logWant.add(c);
+              missing.set('l:codes', async () => {
+                const cs = [...logWant].filter(x => !logBy.has(x)); cs.forEach(x => logBy.set(x, []));
+                for (const r of await qr('select * from public."접속기록" where "번호" = any($1::text[]) order by id', [cs])) { const k = S(r['번호']); if (logBy.has(k)) logBy.get(k).push(r); }
+              });
+              return [];
+            }
             return logBy.get(c).map(logObj).concat(accessNew.filter(r => S(r['번호']) === c).map(logObj));
           }
           if (!logRows) { missing.set('l', async () => { logRows = vis(await qr('select * from public."접속기록" order by id desc limit 20000')); }); return []; }

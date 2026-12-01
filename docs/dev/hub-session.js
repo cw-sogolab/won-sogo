@@ -44,8 +44,15 @@
       .then(function (r) { return r.json(); })
       .catch(function () { return { ok: false, error: '인터넷 연결을 확인해 주세요.' }; });
   }
+  /* 로그인은 한 번에 하나만 (2026-12-01): 홈·몽글이·성적이 동시에 열쇠 없이 부르면 로그인이 2~3번 나가 접속기록·서버 부담이 늘던 것 */
   function ensureTok() {
     if (S.tok) return Promise.resolve({ ok: true });
+    if (S.tokP) return S.tokP;
+    var p = S.tokP = loginNow();
+    p.then(function () { if (S.tokP === p) S.tokP = null; }, function () { if (S.tokP === p) S.tokP = null; });
+    return p;
+  }
+  function loginNow() {
     return post('login', { code: S.code, dev: deviceId() }).then(function (r) { if (r.ok && r.data && r.data.tok) { S.tok = r.data.tok; S.view = r.data; if (r.data.name) S.name = r.data.name; return { ok: true }; } return r.ok ? { ok: false, error: '로그인 열쇠를 받지 못했어요.' } : r; });
   }
   function call(action, payload, again) {
@@ -58,14 +65,14 @@
     });
   }
   window.HubSession = {
-    init: function (o) { S.code = String(o.code || ''); S.name = o.name || ''; S.env = o.env === 'prod' ? 'prod' : 'dev'; S.apiUrl = o.apiUrl || ''; S.tok = ''; S.admin = ''; S.view = null; S.ch = null; S.chP = null; },
+    init: function (o) { S.code = String(o.code || ''); S.name = o.name || ''; S.env = o.env === 'prod' ? 'prod' : 'dev'; S.apiUrl = o.apiUrl || ''; S.tok = ''; S.tokP = null; S.admin = ''; S.view = null; S.ch = null; S.chP = null; },
     call: function (a, p) { return call(a, p, false); },
     adminLogin: function (pw) { return post('adminLogin', { password: pw, dev: deviceId() }).then(function (r) { if (r.ok && r.data && r.data.token) S.admin = r.data.token; return r; }); },
     adminCall: function (a, p) { return post(a, Object.assign({}, p || {}, { token: S.admin })).then(function (r) { if (!r.ok && r.needLogin) S.admin = ''; return r; }); },
     /** 로그인 응답(반·테스트·숙제 요약) — 홈 화면용. refresh=true 면 서버에서 새로 받음 */
     view: function (refresh) {
       if (S.view && !refresh) return Promise.resolve({ ok: true, data: S.view });
-      S.tok = '';
+      if (!S.tokP) S.tok = '';   // 로그인이 이미 오가는 중이면 그 응답(새 자료)을 같이 씀
       return ensureTok().then(function (t) { return t.ok ? { ok: true, data: S.view } : t; });
     },
     isAdmin: function () { return !!S.admin; },
@@ -108,7 +115,7 @@
     starRank: function () { return call('starRank', {}, false); },
     /** 아이템 이름·등급 목록 (HubMongle.items 가 있으면 그것) */
     items: function () { return itemList(); },
-    clear: function () { S.code = ''; S.name = ''; S.tok = ''; S.admin = ''; S.view = null; S.ch = null; S.chP = null; },
+    clear: function () { S.code = ''; S.name = ''; S.tok = ''; S.tokP = null; S.admin = ''; S.view = null; S.ch = null; S.chP = null; },
     get code() { return S.code; }, get name() { return S.name; }, get env() { return S.env; }, get apiUrl() { return S.apiUrl; }
   };
 })();
