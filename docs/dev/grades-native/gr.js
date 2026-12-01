@@ -123,7 +123,7 @@
     return call('login', { code: code, auto: quiet ? 1 : 0 }).then(function (r) {
       if (g !== gen) return r;   // 그 사이에 unmount·다시 mount 됨
       btn.textContent = '새로고침';
-      if (r.ok && r.ver) dver = r.ver;
+      if (r.ok && r.dver) dver = r.dver;
       if (!r.ok) {
         if (quiet && !/번호|없는/.test(r.error)) return r;   // 인터넷이 잠깐 끊긴 것: 그려 둔 화면을 그대로 둠
         view = null;
@@ -894,10 +894,10 @@
     if (Date.now() - lastTouch > IDLE_MS || $('#gr-panel .up')) return;
     var a = document.activeElement; if (a && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     var g = gen; polling = true;
-    call('login', { code: code, auto: 1, poll: 1, tok: tok, ver: dver }).then(function (r) {   // 내 열쇠를 같이 보내면 서버가 새 열쇠를 만들지 않음 · ver 가 같으면 서버가 「같음」만 답함
+    call('login', { code: code, auto: 1, poll: 1, tok: tok, dver: dver }).then(function (r) {   // 내 열쇠를 같이 보내면 서버가 새 열쇠를 만들지 않음 · ver 가 같으면 서버가 「같음」만 답함
       polling = false;
       if (g !== gen || !r || !r.ok || !view || $('#gr-panel .up')) return;
-      if (r.ver) dver = r.ver;
+      if (r.dver) dver = r.dver;
       if (r.same) return;   // 바뀐 게 없음 (서버가 표를 읽지 않음)
       tok = r.data.tok || tok;
       var keep = Object.assign({}, r.data); delete keep.tok;

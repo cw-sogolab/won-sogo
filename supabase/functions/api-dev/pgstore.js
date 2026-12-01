@@ -192,12 +192,12 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
   return { run, stats };
 }
 
-/** 성적 탭 자동 갱신 빠른 길 (2026-12-01): 자료 판 번호(DATA_VER) + 10분 칸이 화면이 가진 ver 와 같고 열쇠가 그 학생 것이면 same=true.
+/** 성적 탭 자동 갱신 빠른 길 (2026-12-01): 자료 판 번호(DATA_VER) + 10분 칸이 화면이 가진 dver 와 같고 열쇠가 그 학생 것이면 same=true.
  *  ver 는 표를 읽기 「전에」 정함 — 읽는 사이에 저장이 끼면 다음 갱신에서 다시 받게 */
 export async function pollCheck(q, payload, nowMs = Date.now()) {
   const tok = S(payload.tok), code = S(payload.code).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const [r] = await q("select (select v from public.kv_props where k='DATA_VER') as dv, (select v from public.kv_cache where k=$1 and exp>now()) as who", ['stu:' + tok]);
   const ver = S((r && r.dv) || '0') + '|' + Math.floor(nowMs / 600000);
-  return { ver, same: S(payload.poll) === '1' && !!tok && S(payload.ver) === ver && !!r && S(r.who) === code };
+  return { ver, same: S(payload.poll) === '1' && !!tok && S(payload.dver) === ver && !!r && S(r.who) === code };
 }
 
