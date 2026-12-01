@@ -452,7 +452,8 @@
   function testItem(t, extra, noDate, noWrong, prac) {
     // 시안 ②: 이름 아래 작은 줄에 날짜 · 등수, 오른쪽에 점수 크게
     var sub = [];
-    if (!noDate && t.date) sub.push('<span>' + esc(dateLabel(t.date)) + '</span>');
+    var dd = t.at || (t.score !== null && t.at === undefined ? t.date : '');   // 성적 입력일 (옛 서버면 시험일)
+    if (!noDate && dd) sub.push('<span>' + esc(dateLabel(dd)) + '</span>');
     if (t.rank) sub.push('<span class="rk">' + t.rank + '등<em>/ ' + t.n + '명</em></span>');
     var h = '<div class="item"><div class="row"><div class="tt"><b>' + esc(t.label) + (extra ? ' <span class="meta">' + esc(extra) + '</span>' : '') + '</b>' +
       (sub.length ? '<p class="meta">' + sub.join('') + '</p>' : '') + '</div>' +
