@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'c7c6f42cd0';
+  var VERSION = 'f60f676b5c';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -813,7 +813,8 @@ var Logic = (function () {
           });
           // 등수: 같은 시험(그 반·그 달)에서 나보다 점수가 높은 사람 수 + 1 (같은 점수는 같은 등수). 다른 학생 이름·점수는 안 보냄
           var rank = me && !(e.total && me.score > e.total) ? 1 + all.filter(function (x) { return x > me.score; }).length : null;
-          var t = { id: e.id, month: e.month, kind: e.kind, label: e.label, date: e.date, total: e.total,
+          // at = 내 성적을 입력한 날 (2026-12-01 선생님: 화면 날짜는 시험 등록일이 아니라 성적 입력일). 옮겨 온 옛 성적처럼 입력일이 없으면 빈 값
+          var t = { id: e.id, month: e.month, kind: e.kind, label: e.label, date: e.date, at: me ? normDate(me.at) : '', total: e.total,
             score: me ? me.score : null, avg: C.mean(all), n: all.length, rank: rank,
             conv: me ? convOf(env, me) : null, convAvg: C.mean(convs), wrong: me ? me.wrong : [],
             fixed: me ? retryFixed(e.key, me.wrong, me.retry) : [] };   // fixed: 오답 채점에서 다시 맞힌 번호 (정답은 안 보냄)
