@@ -153,6 +153,12 @@
     (data.classes || []).forEach(function (c) {
       c.tests = (c.tests || []).filter(function (t) { return !t.month || t.month <= tm; });
       c.hw = (c.hw || []).filter(function (h) { return !h.month || h.month <= tm; });
+      // 단풀반 「EJU 기출」은 숙제 (2026-12-01 선생님) — 테스트 목록·평균·그래프에서 빼고, 숙제 줄의 틀린 문항 표시에만 씀(c.prac)
+      if (kindOf(c) === '단풀') {
+        var isPrac = function (t) { return /EJU 기출/.test(t.label); };
+        c.prac = (c.prac || []).concat(c.tests.filter(isPrac));
+        c.tests = c.tests.filter(function (t) { return !isPrac(t); });
+      }
     });
     view = data;
     $('#gr-nm').textContent = view.name;
@@ -503,7 +509,7 @@
   /** 단풀반 「과목 EJU 기출」 숙제 (2026-10-26 사용자): 사진 없이 답안만 입력 → 바로 채점·틀린 문항 표시, 한 번만 낼 수 있고 맞은 개수는 고칠 수 없음 */
   function pracHwItem(w, s) {
     var due = dueLine(w), detail = [w.total ? w.total + '문' : '', w.done ? '맞은 개수 ' + w.count + (w.total ? ' / ' + w.total : '') : '답안을 입력해서 내요'].filter(Boolean).join(' · ');
-    var t = null; view.classes.forEach(function (c) { if (kindOf(c) === '단풀') c.tests.forEach(function (x) { if (x.month === w.month && x.label === w.label && x.score !== null) t = x; }); });
+    var t = null; view.classes.forEach(function (c) { (c.prac || []).forEach(function (x) { if (x.month === w.month && x.label === w.label && x.score !== null) t = x; }); });
     var go = !w.done && w.month === thisMonth() && canPractice(s);
     return '<div class="item"><div class="row"><div><b>' + esc(w.label) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
       (w.done ? '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ok">채점 완료</span></span>'
@@ -608,7 +614,7 @@
     tMonths.sort().reverse();
     if (tmKey !== mode + '|' + s || tMonths.indexOf(tmSel) < 0) { tmKey = mode + '|' + s; tmSel = tMonths[0] || ''; }
     function testsCard(k, ttl) {
-      var all = tests.filter(function (x) { return x.kind === k; }), pm = thisMonth(), canP = pracOK && !!pracKind[k];
+      var all = tests.filter(function (x) { return x.kind === k; }), pm = thisMonth(), canP = pracOK && !!pracKind[k] && k !== '단풀';   // 단풀반 기출 입력은 숙제 줄에서
       if (!all.length && !canP) return '';
       if (!real) {   // 개념반·단풀반: 달로 나누지 않고 한 페이지에 달마다 묶어서 (2026-10-26 사용자: 수강 이력이 있으면 언제 들었는지만 표기)
         var ms = []; all.forEach(function (x) { if (ms.indexOf(x.t.month) < 0) ms.push(x.t.month); });
@@ -657,10 +663,13 @@
     } else {
       // 개념반·단풀반은 반마다 한 덩어리로 (2026-10-26 사용자: 성적을 반별로 그룹져서 구분) — 덩어리 안에 그 반의 테스트·숙제
       var groups = '', none = [];
-      [['개념', '개념반', '소테스트·월말'], ['단풀', '단풀반', '월말 · EJU 기출']].forEach(function (g) {
+      [['개념', '개념반', '소테스트·월말'], ['단풀', '단풀반', '월말']].forEach(function (g) {
         var k = g[0], tc = testsCard(k, g[2]), hk = hwBy[k];
+        // 이번 달 기출 숙제가 아직 없으면 입력할 숙제 줄을 먼저 보여 줌 (낼 때 서버가 등록)
+        if (k === '단풀' && pracOK && pracKind[k] && !hk.some(function (w) { return w.month === thisMonth() && /EJU 기출/.test(w.label); }))
+          hk = hk.concat([{ id: '', month: thisMonth(), label: s + ' EJU 기출', practice: true, done: false, count: null, total: 0, due: '', overdue: false }]);
         if (!tc && !hk.length) { none.push(g); return; }
-        var body = '<div class="kbody">' + (tc || '<div class="card"><p class="empty">아직 등록된 테스트가 없어요.</p></div>') + (hk.length ? '<div class="hwc">' + hwCard(k, hk) + '</div>' : '') + '</div>';
+        var body = '<div class="kbody">' + (tc || (k === '단풀' && hk.length ? '' : '<div class="card"><p class="empty">아직 등록된 테스트가 없어요.</p></div>')) + (hk.length ? '<div class="hwc">' + hwCard(k, hk) + '</div>' : '') + '</div>';
         groups += '<section class="kgrp" style="--tone:' + toneOf(k, s) + '"><h2 class="kh"><i class="kdot" style="background:' + toneOf(k, s) + '"></i>' + g[1] + (function () { var mm = []; tests.filter(function (x) { return x.kind === k; }).forEach(function (x) { if (x.t.month && mm.indexOf(x.t.month) < 0) mm.push(x.t.month); }); hwBy[k].forEach(function (w) { if (w.month && mm.indexOf(w.month) < 0) mm.push(w.month); }); var tx = [timeBy[k], monthsText(mm)].filter(Boolean).join(' · '); return tx ? '<small>' + esc(tx) + '</small>' : ''; })() + '</h2>' + body + '</section>';
       });
       // 한쪽 반 기록이 없으면 그 자리에 「수강 이력 없음」 — 한쪽만 넓게 그리지 않음 (2026-10-26 사용자)

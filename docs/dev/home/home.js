@@ -138,10 +138,10 @@
     var hw = [], tests = [];
     cls.forEach(function (c) {
       (c.hw || []).forEach(function (h) { if (!h.practice && !h.done) hw.push({ h: h, c: c }); });
-      (c.tests || []).forEach(function (t) { tests.push({ t: t, c: c }); });
+      (c.tests || []).forEach(function (t) { if (!(c.kind === '단풀' && /EJU 기출/.test(t.label))) tests.push({ t: t, c: c }); });   // 단풀반 EJU 기출은 숙제
     });
     hw.sort(function (a, b) { return String(a.h.due || '9').localeCompare(String(b.h.due || '9')); });
-    tests.sort(function (a, b) { return String(b.t.date || '').localeCompare(String(a.t.date || '')); });
+    tests.sort(function (a, b) { return String(b.t.at || b.t.date || '').localeCompare(String(a.t.at || a.t.date || '')); });
     var overdue = hw.filter(function (x) { return x.h.overdue; }).length;
 
     var bar = '<div class="hm-bar"><div class="who"><div class="hello">' + todayTxt() + '</div><div class="name">' + greet() + (name ? ', ' + esc(name) + '님' : '') + '</div>' +
@@ -184,7 +184,8 @@
     }).join('') + (hw.length > 3 ? '<div class="hm-more">외 ' + (hw.length - 3) + '개</div>' : '');
     var tHtml = !tests.length ? '<div class="hm-empty">아직 본 테스트가 없어요</div>' : tests.slice(0, 2).map(function (x) {
       var t = x.t, has = !(t.score === null || t.score === undefined || t.score === '');
-      return '<div class="tr"><div class="t"><b>' + esc(t.label) + '</b><small>' + esc(t.date ? due(t.date) : '') + '</small></div><span class="sc">' +
+      var dd = t.at || (has && t.at === undefined ? t.date : '');   // 성적 노트와 같게 점수 입력일 (2026-12-01 선생님)
+      return '<div class="tr"><div class="t"><b>' + esc(t.label) + '</b><small>' + esc(dd ? due(dd) : '') + '</small></div><span class="sc">' +
         (has ? '<span class="num">' + esc(t.score) + '</span><em> / ' + esc(t.total) + '</em>' + (t.total ? '<small class="num">' + pct(+t.score, +t.total) + '%</small>' : '') : '<em>—</em>') + '</span></div>';
     }).join('');
 
