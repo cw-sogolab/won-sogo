@@ -17,5 +17,12 @@ insert into public.kv_props(k, v) values ('ADMIN_PASSWORD', '$ESC') on conflict 
 insert into public.kv_props(k, v) values ('ADMIN_GEN', '$(date +%s)') on conflict (k) do update set v = excluded.v;
 delete from public.kv_cache where k like 'adm:%' or k = 'agfail' or k like 'fail:a:%' or k like 'lock:a:%';
 SQL
-npx supabase db query --remote="$REF" -f "$TMP" >/dev/null
-echo "바꿨어요. 선생님 화면에서 새 비밀번호로 다시 로그인해 주세요. (전에 로그인해 둔 기기는 모두 로그아웃돼요)"
+echo "Supabase 가 물으면 y 를 눌러 주세요."
+npx supabase db query --remote="$REF" -f "$TMP"   # 확인 질문이 보이게 출력은 숨기지 않음(2026-12-02: 숨겼더니 질문이 안 보여 바뀌지 않았음)
+# 정말 바뀌었는지 확인 (비밀번호는 보내지 않고 md5 만 비교)
+H=$(printf '%s' "$P1" | md5 -q 2>/dev/null || printf '%s' "$P1" | md5sum | cut -c1-32)
+if npx supabase db query --remote="$REF" --read-only -o json "select md5(v) as h from public.kv_props where k='ADMIN_PASSWORD'" 2>/dev/null | grep -q "$H"; then
+  echo "바꿨어요. 선생님 화면에서 새 비밀번호로 다시 로그인해 주세요. (전에 로그인해 둔 기기는 모두 로그아웃돼요)"
+else
+  echo "아직 안 바뀌었어요. 위에 나온 내용을 클코에게 붙여 넣어 주세요."; exit 1
+fi
