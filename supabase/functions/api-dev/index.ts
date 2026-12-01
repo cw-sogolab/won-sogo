@@ -88,7 +88,8 @@ Deno.serve(async (req) => {
   if (action === "login") {
     let ver = "";
     try { const pc = await pollCheck(q, payload); ver = pc.ver; if (pc.same) return json({ ok: true, same: true, dver: ver }); } catch (e) { console.error("pollCheck", e); }
-    try { const res = await run(action, payload, { write: WRITES.has(action) }) as Record<string, unknown>; if (res && res.ok && ver) res.dver = ver;   // ver 는 서버 코드 버전(Logic.VERSION) 칸이라 따로 return json(res); }
+    // 자료 번호는 dver 칸에 (ver 는 서버 코드 버전 Logic.VERSION 칸)
+    try { const res = await run(action, payload, { write: WRITES.has(action) }) as Record<string, unknown>; if (res && res.ok && ver) res.dver = ver; return json(res); }
     catch (e) { console.error(action, e); return json({ ok: false, error: errText(e) }); }
   }
   if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString() }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
