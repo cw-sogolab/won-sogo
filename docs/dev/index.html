@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="qz/quiz.css?v=20261201h">
 <link rel="stylesheet" href="grades-native/gr.css?v=20261201h">
-<link rel="stylesheet" href="home/home.css?v=20261201h">
+<link rel="stylesheet" href="home/home.css?v=20261201v">
 <link rel="stylesheet" href="closet/closet.css?v=20261201h">
 <link rel="stylesheet" href="settings/settings.css?v=20261201h">
 <link rel="stylesheet" href="course/course.css?v=20261201h">
@@ -92,6 +92,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 @media (max-width:760px){
   .hub-tabs{display:none}.hub-bar{display:flex}.hub-who{display:none}
   body.hub.hub-stu .hub-top{display:none}             /* 학생 휴대폰: 각 화면이 자기 머리띠를 가짐(홈 톱니 → 설정) */
+  body.hub.hub-stu.hub-guest .hub-top{display:flex}   /* 원외생은 홈·설정이 없어 머리띠(나가기)를 보임 */
   .hub-top{padding:8px 16px;padding-top:max(8px,env(safe-area-inset-top))}.hub-out{margin-left:auto}
 }
 /* 로그인 */
@@ -120,10 +121,21 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 .hub-foot{margin-top:18px;color:var(--tabtx);font-size:12px}
 @media (prefers-reduced-motion:reduce){.hub-tab,.hub-go{transition:none}}
 /* 번호 받는 법 (2026-11-30 선생님: 번호는 카카오톡으로만, 정해진 형식으로) */
-.hub .hub-getno{display:flex;flex-direction:column;gap:3px;margin-top:14px;padding:12px 14px;border-radius:16px;background:#FFF7C2;color:#3D3500;text-decoration:none;font-size:12.5px;line-height:1.5}
-.hub .hub-getno b{font-size:13.5px;font-weight:800}
-.hub .hub-guestno{margin-top:6px;padding-top:8px;border-top:1px dashed currentColor;border-top-color:color-mix(in srgb,currentColor 30%,transparent)}
-.hub .hub-guestno b{font-size:inherit}
+.hub .hub-getno{display:block;margin-top:14px;padding:12px 14px;border-radius:16px;background:#FFF7C2;color:#3D3500;text-decoration:none;font-size:12.5px;line-height:1.5}
+/* 번호 안내: 평소에는 제목 한 줄, 마우스를 올리거나(PC) 누르면(휴대폰·키보드) 펼쳐짐 (2026-12-01 선생님: 노란 상자가 읽기 어려움) */
+.hub .gn-head{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;width:100%;cursor:pointer;gap:10px}
+.hub .gn-head:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:6px}
+.hub .gn-head b{font-size:13.5px;font-weight:800}
+.hub .gn-head i{font-style:normal;font-weight:800;font-size:18px;line-height:1;transition:transform .2s}
+.hub .gn-body{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .22s ease,visibility .22s}
+.hub .gn-body>div{overflow:hidden;min-height:0}
+.hub .hub-getno.open .gn-body{grid-template-rows:1fr;visibility:visible}
+.hub .hub-getno.open .gn-head i{transform:rotate(90deg)}
+@media (hover:hover){.hub .hub-getno:hover .gn-body{grid-template-rows:1fr;visibility:visible}.hub .hub-getno:hover .gn-head i{transform:rotate(90deg)}}
+.hub .gn-body a{display:flex;flex-direction:column;gap:3px;margin-top:10px;padding:11px 12px;border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;text-align:left}
+.hub .gn-body a b{font-size:13px;font-weight:800;color:var(--pt)}
+.hub .gn-body a span{font-size:13px;line-height:1.65;font-weight:600;word-break:keep-all}
+.hub .gn-body em{display:block;margin-top:8px;font-style:normal;font-size:12px;font-weight:700;opacity:.75;text-align:right}
 [data-theme="dark"] .hub .hub-getno{background:#3A3414;color:#FFE98A}
 /* 카카오톡 안 브라우저로 열었을 때 (2026-11-30 선생님: 다른 브라우저로 열기를 권함) */
 .hub .hub-kakao{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;padding:14px;border-radius:16px;background:#FEE500;color:#191600;font-size:13px;line-height:1.5}
@@ -158,7 +170,14 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
       <button class="hub-go" id="h-go" type="button">들어가기</button>
       <div class="hub-err" id="h-err" role="alert"></div>
       <a class="hub-guide" href="guide/" target="_blank" rel="noopener">처음이라면 <b>사용 방법</b>을 먼저 읽어 주세요 ›</a>
-      <a class="hub-getno" href="https://open.kakao.com/o/sFh5or9h" target="_blank" rel="noopener"><b>번호가 아직 없나요?</b><span>현채원T 카카오톡으로 「○○반 ○○○인데 cw-sogolab 코드 받을 수 있을까요?」라고 보내 주세요 ›</span><span class="hub-guestno"><b>원외생</b>이라면 「원외생 임시 코드 받을 수 있을까요?」라고 보내 주세요. 하루 동안 쓸 수 있는 임시 코드로 퇴근 미션 연습 · 전체 커리큘럼 · 질문하기를 이용할 수 있어요 ›</span></a>
+      <div class="hub-getno" id="h-getno">
+        <button type="button" class="gn-head" id="h-getno-btn" aria-expanded="false" aria-controls="h-getno-body"><b>번호가 아직 없나요?</b><i aria-hidden="true">›</i></button>
+        <div class="gn-body" id="h-getno-body"><div>
+          <a href="https://open.kakao.com/o/sFh5or9h" target="_blank" rel="noopener"><b>원생</b><span>현채원T 카카오톡으로 「○○반 ○○○인데 cw-sogolab 코드 받을 수 있을까요?」라고 보내 주세요.</span></a>
+          <a href="https://open.kakao.com/o/sFh5or9h" target="_blank" rel="noopener"><b>원외생</b><span>「원외생 임시 코드 받을 수 있을까요?」라고 보내 주세요. 24시간 쓸 수 있는 코드로 퇴근 미션 연습 · 전체 커리큘럼 · 질문하기를 이용할 수 있어요.</span></a>
+          <em>누르면 카카오톡이 열려요 ›</em>
+        </div></div>
+      </div>
     </div>
     <div class="hub-foot">made by cw-sogolab</div>
   </section>
@@ -205,7 +224,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261201u';
+  var V = '20261201v';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
@@ -378,6 +397,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     }).catch(function () { $('#h-go').disabled = false; if (!quiet) err.textContent = '인터넷 연결을 확인하고 다시 눌러 주세요.'; });
   }
 
+  $('#h-getno-btn').onclick = function () { var o = $('#h-getno').classList.toggle('open'); this.setAttribute('aria-expanded', String(o)); };
   $('#h-sid').addEventListener('input', function () { var v = Core.normCode(this.value); this.value = Core.fmtCode ? Core.fmtCode(v) : v; $('#h-err').textContent = ''; });
   $('#h-sid').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#h-go').click(); });
   $('#h-go').onclick = function () { login($('#h-sid').value, $('#h-rem').checked); };

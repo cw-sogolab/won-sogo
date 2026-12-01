@@ -167,3 +167,14 @@
 /* 내 반 칩 (2026-11-30) */
 .home .hm-cls{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .home .hm-cls span{font-size:12px;font-weight:800;color:var(--tag-t);background:var(--tag-b);border-radius:9px;padding:3px 9px;line-height:1.5}
+/* 설정 톱니 — 휴대폰에서는 허브 머리띠(오른쪽 위 설정 버튼)가 숨겨지므로 홈 머리에 둠 (2026-12-01: 휴대폰에서 설정에 갈 길이 없었음). 넓은 화면은 머리띠 것을 씀 */
+.home .hm-gear{display:none;width:36px;height:36px;flex:none;border:0;border-radius:13px;background:var(--pt-l);place-items:center;padding:0;cursor:pointer;line-height:0}
+.home .hm-gear svg{width:21px;height:21px;color:var(--pt)}
+@media (max-width:760px){
+  .home .hm-gear{display:grid}
+  /* 톱니 때문에 반 칩이 두 줄로 밀리지 않게: 별·톱니는 오른쪽 위에 띄우고 반 칩은 전체 너비를 씀 */
+  .home .hm-bar{position:relative}.home .hm-bar .who{width:100%}
+  .home .hm-bar .acts{position:absolute;right:16px;top:20px}
+  .home .hm-bar .hello,.home .hm-bar .name{padding-right:128px}
+}
+

@@ -146,7 +146,8 @@
 
     var bar = '<div class="hm-bar"><div class="who"><div class="hello">' + todayTxt() + '</div><div class="name">' + greet() + (name ? ', ' + esc(name) + '님' : '') + '</div>' +
       (cls.length ? '<div class="hm-cls" aria-label="내 반">' + cls.map(function (c) { return '<span>' + esc(c.name || ((c.kind || '') + '반 ' + (c.time || ''))) + '</span>'; }).join('') + '</div>' : '') + '</div><div class="acts">' +
-      (star !== null ? '<span class="coin" aria-label="별 ' + star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + star + '</span></span>' : '')  + '</div></div>';   // 설정은 위쪽 내 동그라미(허브)에서 — 겹치는 톱니는 뺌(2026-11-30)
+      (star !== null ? '<span class="coin" aria-label="별 ' + star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + star + '</span></span>' : '') +
+      '<button type="button" class="hm-gear" data-open="settings" aria-label="설정">' + (window.HubIcons ? HubIcons.ic('gear') : '⚙') + '</button></div></div>';   // 설정은 위쪽 내 동그라미(허브)에서 — 겹치는 톱니는 뺌(2026-11-30)
 
     var sayTxt = left ? '이번 주 할 일 <b class="num">' + left + '</b>개 남음' : '이번 주 할 일 끝';
     var todoHtml = '<div class="todo"><small>이번 주 할 일</small><div class="big"><span class="num">' + left + '</span><em>개 남음</em></div><ul>' +
