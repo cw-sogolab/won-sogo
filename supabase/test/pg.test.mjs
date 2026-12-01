@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import assert from 'node:assert';
-import { makeRunner } from '../functions/api/pgstore.js';
+import { makeRunner } from '../functions/api-dev/pgstore.js';
 const require = createRequire(import.meta.url);
 process.env.TZ = 'Asia/Seoul';
 const Logic = require('../../docs/dev/assets/logic.js');

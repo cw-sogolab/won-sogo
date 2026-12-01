@@ -1,8 +1,8 @@
 # Supabase CLI 설정 — 이 폴더(supabase/)가 프로젝트 루트의 supabase/ 로 쓰입니다.
-[functions.api]
+[functions.api-dev]
 # 로그인 열쇠는 우리 쪽(logic.js)이 확인하므로 Supabase 의 JWT 확인은 끈다 (Apps Script 웹앱과 같은 방식)
 verify_jwt = false
 
-# 본판 서버 (tools/promote.sh server 가 functions/api 를 복사해 만듦 — 같은 DB, 코드만 따로)
+# 본판 서버 (tools/promote.sh server 가 functions/api-dev 를 복사해 만듦 — 같은 DB, 코드만 따로)
 [functions.api-prod]
 verify_jwt = false

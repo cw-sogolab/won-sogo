@@ -1,6 +1,6 @@
 #!/bin/sh
 # 개발판 → 본판 승격 (선생님이 개발판을 확인한 뒤에만). 사용: sh tools/promote.sh server | front | all
-#   server : supabase/functions/api → supabase/functions/api-prod (IS_PROD 만 true 로). 그 뒤 선생님이 api-prod 를 배포.
+#   server : supabase/functions/api-dev → supabase/functions/api-prod (IS_PROD 만 true 로). 그 뒤 선생님이 api-prod 를 배포.
 #   front  : docs/dev → docs (시안 v2·옛 단독 퀴즈 quiz·test.html 은 빼고, docs/assets/config.js 는 그대로). 그 뒤 푸시하면 본판 화면이 바뀜.
 # 데이터(DB)는 두 판이 같이 씀. 코드만 따로.
 cd "$(dirname "$0")/.." || exit 1
@@ -8,7 +8,7 @@ WHAT="${1:?server | front | all 중 하나를 적어 주세요}"
 if [ "$WHAT" = server ] || [ "$WHAT" = all ]; then
   sh supabase/sync-engine.sh >/dev/null || exit 1
   mkdir -p supabase/functions/api-prod
-  rsync -a --delete supabase/functions/api/ supabase/functions/api-prod/ || exit 1
+  rsync -a --delete supabase/functions/api-dev/ supabase/functions/api-prod/ || exit 1
   sed -i '' 's/^const IS_PROD = false;/const IS_PROD = true;/' supabase/functions/api-prod/index.ts
   grep -q '^const IS_PROD = true;' supabase/functions/api-prod/index.ts || { echo "IS_PROD 줄을 못 바꿨어요"; exit 1; }
   echo "server ok — 배포: npx supabase functions deploy api-prod --project-ref <ref> --no-verify-jwt"

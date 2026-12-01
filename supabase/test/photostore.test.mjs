@@ -1,6 +1,6 @@
 // node supabase/test/photostore.test.mjs — 사진 저장소 고르기(드라이브 / Supabase Storage) 테스트. 가짜 fetch 가 photo-store/Code.gs 를 흉내 냄
 import assert from 'node:assert';
-import { makeStorage } from '../functions/api/photostore.js';
+import { makeStorage } from '../functions/api-dev/photostore.js';
 const KEY = 'k-secret', URL_ = 'https://script.google.com/macros/s/xxx/exec';
 const drive = new Map(), supa = new Map(); let calls = [], down = false;
 const fetchImpl = async (url, o) => {
