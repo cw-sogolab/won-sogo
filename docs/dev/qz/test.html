@@ -53,7 +53,9 @@ var RANK={ok:true, at:new Date().toISOString(), weekStart:W, monthStart:T.slice(
 ["week","month"].forEach(function(p){ RANK.lists["prac|"+p]={n:5,total:9,top:topRows()}; RANK.lists["prac|"+p+"|qty"]={n:5,total:9,top:topRows().reverse()}; });
 var F0=window.fetch.bind(window);
 window.fetch=function(u,o){ u=String(u);
-  if(/supabase|script\.google|docs\.google/.test(u)){ var body=/mode=rank/.test(u)? RANK : {ok:true};
+  if(/supabase|script\.google|docs\.google/.test(u)){ var pb={}; try{ pb=JSON.parse((o&&o.body)||'{}'); }catch(e){}
+    var body=/mode=rank/.test(u)? RANK : pb.action==='quizStart'? {ok:true,id:'t1',seed:777} : {ok:true};   // 서버 채점: 시드 777
+    if(pb.action==='quizLog') window.__lastLog=pb.payload;
     return Promise.resolve(new Response(JSON.stringify(body),{status:200,headers:{'content-type':'application/json'}})); }
   return F0(u,o); };
 </script>
@@ -65,17 +67,19 @@ window.fetch=function(u,o){ u=String(u);
   function right(){ var Q=q.S.q; if(Q.order){ Q.correctOrder.forEach(function(i){ q.choose(i); }); } else q.choose(Q.answer); }
   function wrong(){ var Q=q.S.q; if(Q.order){ Q.correctOrder.slice().reverse().forEach(function(i){ q.choose(i); }); } else q.choose((Q.answer+1)%Q.choices.length); }
   function start(){ var b=$('#start'); if(b) b.click(); }
+  function when(fn){ var t=setInterval(function(){ if(q.S && q.S.q){ clearInterval(t); fn(); } }, 50); }   // 시작이 비동기(서버 시드)라 문제가 뜰 때까지 기다림
   setTimeout(function(){
     if(V==='practice'||V==='result'){ q.go('practice'); }
-    if(V==='quiz'){ start(); right(); q.advance(); right(); q.advance(); right(); }
-    if(V==='quiz0'){ start(); right(); q.advance(); right(); q.advance(); }
-    if(V==='wrong'){ start(); right(); q.advance(); wrong(); }
-    if(V==='lock'){ start(); wrong(); q.advance(); wrong(); q.advance(); wrong(); }   // 세 번 연속 틀림 → 10초 잠금
-    if(V==='lap'){ start(); wrong(); var g3=0; while(g3++<200){ q.advance(); if(document.querySelector('.lapcard')) break; right(); } }
-    if(V==='ticket'||V==='result'){ start(); var g=0; while(q.S && !q.S.done && g++<200){ right(); q.advance(); } }
+    if(V==='quiz'){ start(); when(function(){ right(); q.advance(); right(); q.advance(); right(); }); }
+    if(V==='quiz0'){ start(); when(function(){ right(); q.advance(); right(); q.advance(); }); }
+    if(V==='wrong'){ start(); when(function(){ right(); q.advance(); wrong(); }); }
+    if(V==='lock'){ start(); when(function(){ wrong(); q.advance(); wrong(); q.advance(); wrong(); }); }   // 세 번 연속 틀림 → 10초 잠금
+    if(V==='lap'){ start(); when(function(){ wrong(); var g3=0; while(g3++<200){ q.advance(); if(document.querySelector('.lapcard')) break; right(); } }); }
+    if(V==='ticket'||V==='result'){ start(); when(function(){ var g=0; while(q.S && !q.S.done && g++<200){ right(); q.advance(); } }); }
+    if(V==='mix'){ start(); when(function(){ var g4=0, k=0; while(q.S && !q.S.done && g4++<400){ if(q.S.round===1 && (k++%3===0)) wrong(); else right(); if(q.S.locked){ q.S.locked=false; } q.advance(); if(document.querySelector('.lapcard')){ var b=document.querySelector('.lapcard button, #lapgo'); if(b) b.click(); } } }); }   // 서버 채점 확인: 첫 바퀴 3문제마다 1개 틀림
     if(V==='rank'){ q.openRank(P.get('kind')||'cls','entry'); }
     if(V==='hubrank'){ window.HubQuiz.openRank(P.get('kind')); }
-    if(V==='mine'){ start(); var g2=0; while(q.S && !q.S.done && g2++<200){ right(); q.advance(); } q.go('mine'); }
+    if(V==='mine'){ start(); when(function(){ var g2=0; while(q.S && !q.S.done && g2++<200){ right(); q.advance(); } q.go('mine'); }); }
   }, 300);
 })();
 </script>

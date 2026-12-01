@@ -17,4 +17,4 @@
 - 개발판 먼저 → 선생님 확인 → 본판. 한꺼번에 올리지 않는다.
 - 학생들이 지금 쓰는 것은 **seiseki 본판**뿐(2026-11-26 기준). 본판 전환 전까지 seiseki 본판은 건드리지 않는다.
 - 테스트: `node tests/logic.test.js` · `node supabase/test/pg.test.mjs` · `node supabase/test/quiz.test.mjs` · `node supabase/test/photostore.test.mjs` (`supabase/test` 에서 `npm i` 필요).
-- 서버 코드(`docs/dev/assets/logic.js`·`core.js`)를 고치면 `sh supabase/sync-engine.sh` 후 테스트, 선생님이 `npx supabase functions deploy api-dev --project-ref kzgjmpckgqfabyiphskg --no-verify-jwt`.
+- 서버 코드(`docs/dev/assets/logic.js`·`core.js`, 퇴근 미션 `docs/dev/qz/data.js`·`quiz.js` — 서버 채점 `qgen.js` 가 이것으로 만들어짐)를 고치면 `sh supabase/sync-engine.sh` 후 테스트, 선생님이 `npx supabase functions deploy api-dev --project-ref kzgjmpckgqfabyiphskg --no-verify-jwt`.
