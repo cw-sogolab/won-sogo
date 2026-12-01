@@ -10,7 +10,10 @@ const LAZY = new Set(['숙제사진', '평가', '질문']);   // 로그인 같�
 
 // hide(Set<번호>) · prod(true) = 본판 서버. 본판에서는 개발 전용 번호(설정 DEV_ONLY — QA 계정)의 줄을 읽을 때 걸러서, 로그인도 안 되고 반 평균·등수에도 안 섞임.
 //   DB 의 줄은 그대로 있고(개발판 서버는 다 봄), 저장할 때 비교하는 기준(base)도 같이 걸러져 있어 그 줄을 지우거나 고치지 않음.
-export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, now = () => new Date(), uuid = () => crypto.randomUUID(), rand32 = () => crypto.getRandomValues(new Uint32Array(1))[0] }) {
+// 한국 시각 (2026-12-01 전환 날 발견): Logic 은 getHours·getDate 같은 「그 자리 시각」으로 날짜·마감·이번 달을 계산하는데(옛 Apps Script 는 한국 시간대),
+//   Edge Function 은 UTC 라서 접속기록·입력일이 9시간 느리게 찍히고 0~9시에는 「오늘」이 어제였음. 어느 시간대에서 돌아도 읽으면 한국 시각이 나오는 Date 를 줌.
+export const kstNow = () => new Date(Date.now() + (540 + new Date().getTimezoneOffset()) * 60000);
+export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, now = kstNow, uuid = () => crypto.randomUUID(), rand32 = () => crypto.getRandomValues(new Uint32Array(1))[0] }) {
   const codeOf = r => S(r['번호'] !== undefined ? r['번호'] : r['일련번호']).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const vis = rows => (hide && hide.size ? rows.filter(r => !hide.has(codeOf(r))) : rows);
   const base = {};          // 표 이름 → [{id, ...열}]   (읽어 온 그대로, 요청 동안 안 바뀜)

@@ -3,7 +3,7 @@
 import postgres from "npm:postgres@3.4.4";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Logic } from "./engine.js";
-import { makeRunner, pollCheck } from "./pgstore.js";
+import { makeRunner, pollCheck, kstNow } from "./pgstore.js";
 import * as quiz from "./quiz.js";
 import { makeStorage } from "./photostore.js";
 
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       }
       if (mode === "stats") return out(await quiz.stats(q, u.searchParams.get("key") || "", u.searchParams.get("token") || "", hide));
     } catch (e) { console.error(mode, e); return out({ ok: false, error: "server" }); }
-    return json({ ok: true, data: { app: "성적노트", time: new Date().toISOString() }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
+    return json({ ok: true, data: { app: "성적노트", time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   }
   let body: { action?: string; payload?: Record<string, unknown> } = {};
   try { body = await req.json(); } catch { return json({ ok: false, error: "요청을 읽지 못했어요." }); }
@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
     try { const res = await run(action, payload, { write: WRITES.has(action) }) as Record<string, unknown>; if (res && res.ok && ver) res.dver = ver; return json(res); }
     catch (e) { console.error(action, e); return json({ ok: false, error: errText(e) }); }
   }
-  if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString() }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
+  if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   try {
     return json(await run(action, payload, { write: WRITES.has(action) }));
   } catch (e) {
