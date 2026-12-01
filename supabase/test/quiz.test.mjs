@@ -159,4 +159,10 @@ assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일�
   r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 5, n: 5 }, new Date('2026-12-02T07:00:00+09:00')); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 12/2 06시부터 시도 없는 기록은 안 받음');
   assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'nope', n: 10 }, NOW), { ok: false, error: 'set' }); assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'all', n: 500 }, NOW), { ok: false, error: 'set' }); ok('서버 채점: 없는 범위·너무 많은 문항은 거절');
 }
+// 원외생 임시 코드 (2026-12-01): who 가 guest 로 알려 주고, 24시간 지나면 expired · 이름으로는 잇지 않음
+{
+  await q(`insert into public."원생"("일련번호","이름","상태","발급일") values('GQ482911','손님학생','원외생','2026-11-24 10:00')`);
+  let w = await quiz.who(q, 'GQ482911', new Date('2026-11-24T12:00:00+09:00')); assert.deepStrictEqual([w.member, w.guest], [true, true]); ok('who: 원외생 임시 코드 → guest');
+  w = await quiz.who(q, 'GQ482911', new Date('2026-11-25T10:01:00+09:00')); assert.deepStrictEqual([w.member, w.expired], [false, true]); ok('who: 24시간 지나면 expired');
+}
 console.log('quiz.test 통과');

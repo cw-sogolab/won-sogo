@@ -70,14 +70,16 @@
     return '<a class="crs-buy" href="' + KAKAO + '" target="_blank" rel="noopener"><span class="crs-buy-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4C7 4 3 7.1 3 11c0 2.5 1.7 4.7 4.2 6l-1 3.6c-.1.4.3.7.6.5l4.2-2.8c.3 0 .7.1 1 .1 5 0 9-3.1 9-7s-4-7.4-9-7.4z" fill="currentColor"/></svg></span>' +
       '<span class="crs-buy-t"><b>교재 구매는 현채원T 카카오톡으로 문의해 주세요</b><span>WON 시리즈 교재 · 가격 · 받는 방법</span></span><span class="crs-buy-go">카카오톡 문의 ›</span></a>';
   }
+  var BACKBAR = true;   // 원외생 「커리큘럼」 탭처럼 돌아갈 곳이 없으면 숨김(mount 의 back 이 없을 때)
   function html() {
-    return '<div class="crs-bar"><button type="button" class="crs-back" data-back aria-label="수업으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>수업</span></div>' +
+    return (BACKBAR ? '<div class="crs-bar"><button type="button" class="crs-back" data-back aria-label="수업으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>수업</span></div>' : '') +
       '<article class="crs-sheet"><header class="crs-top"><div><small>WON SOGO · 종합과목</small><h1>현채원T 전체 커리큘럼</h1></div>' +
       '<div class="crs-subj"><span>정치</span><span>경제</span><span>현대사회</span><span>역사</span><span>지리</span></div></header>' +
       table() + cards() + special() + buy() +
       '</article>';
   }
   function mount(rootEl, o) {
+    BACKBAR = !!(o && o.back);
     if (root) unmount();
     root = rootEl; o = o || {};
     root.classList.add('crs');

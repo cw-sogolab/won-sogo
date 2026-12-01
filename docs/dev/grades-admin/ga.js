@@ -1267,6 +1267,8 @@
     var cur = D.students.filter(function (s) { return s.classes.length; });
     var list = (stuFilter === 'cur' ? cur : D.students).slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
     $('#ga-view').innerHTML =
+      '<div class="card"><h2>원외생 임시 코드</h2><p class="meta">이름을 넣고 만들면 <b>24시간</b> 쓸 수 있는 번호가 나와요. 아래 안내문이 복사되니 카카오톡에 붙여넣어 보내 주세요. 원외생은 <b>퇴근 미션 연습(일부 범위·10문항) · 전체 커리큘럼 · 질문하기</b>만 볼 수 있어요.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ga-gName" maxlength="20" placeholder="이름 (예: 김예시)" aria-label="원외생 이름" style="flex:1;min-width:140px"><button type="button" class="btn" id="ga-gGo">임시 코드 만들기</button></div><div id="ga-gOut"></div></div>' +
       '<div class="card"><h2>월초 명단 붙여넣기</h2><p class="meta">aca2000에서 복사한 이름과 반을 한 줄에 하나씩 붙여넣으세요. 이름과 반은 띄어쓰기·탭·쉼표 중 아무거나로 나누면 됩니다(예: 홍길동 개념반 화목 20:20). 반이 여러 개면 / 로 이어 쓰세요. 반은 이름·시간(예: 화목 20:20)으로 찾습니다.<br>' +
       '이름은 <b>원생명단</b>(퇴근 미션과 같이 쓰는 명단)에서 찾아 그 번호를 쓰고, 명단에 없는 이름만 새 번호를 만들어 원생명단에 추가합니다.</p>' +
       '<p class="meta" style="margin-top:10px"><b>캡처로 넣기</b> — aca2000 「출석 체크」 화면(맨 위에 [11월]반 이름이 보이게)을 캡처해 올리면 이름과 반을 읽어 아래 칸에 채웁니다. 반마다 한 장씩, 여러 장 한꺼번에 올려도 됩니다. 사진에서 읽은 글이라 <b>이름 오타를 꼭 확인</b>한 뒤 반영하세요.</p>' +
@@ -1330,6 +1332,21 @@
         fr.onerror = function () { notes.push({ bad: 1, t: files[i].name + ': 파일을 읽지 못했어요.' }); next(i + 1); };
         fr.readAsDataURL(files[i]);
       })(0);
+    };
+    $('#ga-gGo').onclick = function () {   // 원외생 임시 코드 (2026-12-01)
+      var b = this, nm = $('#ga-gName').value.trim(), out = $('#ga-gOut');
+      if (!nm) { out.innerHTML = '<p class="msg err">이름을 넣어 주세요.</p>'; return; }
+      b.disabled = true;
+      req('guestCode', { name: nm }).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) { out.innerHTML = '<p class="msg err">' + esc(r.error) + '</p>'; return; }
+        var x = r.data, code = Core.fmtCode(x.code), m = /(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(x.until || ''), until = m ? (+m[2]) + '월 ' + (+m[3]) + '일 ' + m[4] : x.until;
+        var msg = '[cw-sogolab 원외생 임시 코드]\n' + x.name + ' 님, 임시 코드는 ' + code + ' 입니다.\n' + until + '까지 쓸 수 있어요.\n\nhttps://cw-sogolab.github.io/won-sogo/ 에서 코드를 넣고 들어오면 퇴근 미션 연습 · 전체 커리큘럼 · 질문하기를 이용할 수 있어요.';
+        out.innerHTML = '<div class="okbox" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>' + esc(x.name) + '</b> · <b style="font-size:18px;letter-spacing:.04em">' + esc(code) + '</b> · ' + esc(until) + '까지</span><button type="button" class="btn sm" id="ga-gCp">카카오톡 안내문 복사</button></div><div id="ga-gCopy"></div>';
+        var cp = function () { UI.copy(msg, $('#ga-gCopy'), '카카오톡 안내문을 복사했어요. 그대로 붙여넣어 보내 주세요.'); };
+        $('#ga-gCp').onclick = cp; cp();   // 버튼(누를 때 복사 — 브라우저가 자동 복사를 막을 때)
+        $('#ga-gName').value = '';
+      });
     };
     $('#ga-issue').onclick = function () {
       var b = this; b.disabled = true;

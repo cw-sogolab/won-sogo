@@ -824,6 +824,7 @@ const isMember = () => AUTH && !!(me && me.id);
 const guestOk = id => CONFIG.guestSets.includes(id);
 const nOpts = () => !AUTH ? [10,20,30] : isGuest() ? [CONFIG.guestN] : CONFIG.memberN;
 function fixGuestPrac(){ if(!isGuest()) return; if(!guestOk(prac.set)) prac.set=CONFIG.guestSets[0]; prac.n=CONFIG.guestN; }
+if(window.HUB && isGuest()){ mode="practice"; fixGuestPrac(); if(view==="entry") view="practice"; }   // 허브에 원외생 임시 코드로 들어옴(2026-12-01): 수업 퇴근 미션 없이 바로 혼자 연습(일부 범위·10문항)
 fixGuestPrac();
 if(AUTH && !nOpts().includes(prac.n)) prac.n = 10;
 let clockTimer = null, advTimer = null, lockTimer = null;

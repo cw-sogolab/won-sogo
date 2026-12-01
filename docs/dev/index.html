@@ -122,6 +122,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 /* 번호 받는 법 (2026-11-30 선생님: 번호는 카카오톡으로만, 정해진 형식으로) */
 .hub .hub-getno{display:flex;flex-direction:column;gap:3px;margin-top:14px;padding:12px 14px;border-radius:16px;background:#FFF7C2;color:#3D3500;text-decoration:none;font-size:12.5px;line-height:1.5}
 .hub .hub-getno b{font-size:13.5px;font-weight:800}
+.hub .hub-guestno{margin-top:6px;padding-top:8px;border-top:1px dashed currentColor;border-top-color:color-mix(in srgb,currentColor 30%,transparent)}
+.hub .hub-guestno b{font-size:inherit}
 [data-theme="dark"] .hub .hub-getno{background:#3A3414;color:#FFE98A}
 /* 카카오톡 안 브라우저로 열었을 때 (2026-11-30 선생님: 다른 브라우저로 열기를 권함) */
 .hub .hub-kakao{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;padding:14px;border-radius:16px;background:#FEE500;color:#191600;font-size:13px;line-height:1.5}
@@ -156,7 +158,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
       <button class="hub-go" id="h-go" type="button">들어가기</button>
       <div class="hub-err" id="h-err" role="alert"></div>
       <a class="hub-guide" href="guide/" target="_blank" rel="noopener">처음이라면 <b>사용 방법</b>을 먼저 읽어 주세요 ›</a>
-      <a class="hub-getno" href="https://open.kakao.com/o/sFh5or9h" target="_blank" rel="noopener"><b>번호가 아직 없나요?</b><span>현채원T 카카오톡으로 「○○반 ○○○인데 cw-sogolab 코드 받을 수 있을까요?」라고 보내 주세요 ›</span></a>
+      <a class="hub-getno" href="https://open.kakao.com/o/sFh5or9h" target="_blank" rel="noopener"><b>번호가 아직 없나요?</b><span>현채원T 카카오톡으로 「○○반 ○○○인데 cw-sogolab 코드 받을 수 있을까요?」라고 보내 주세요 ›</span><span class="hub-guestno"><b>원외생</b>이라면 「원외생 임시 코드 받을 수 있을까요?」라고 보내 주세요. 하루 동안 쓸 수 있는 임시 코드로 퇴근 미션 연습 · 전체 커리큘럼 · 질문하기를 이용할 수 있어요 ›</span></a>
     </div>
     <div class="hub-foot">made by cw-sogolab</div>
   </section>
@@ -203,7 +205,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261201r';
+  var V = '20261201u';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
@@ -220,6 +222,13 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     { id: 'curriculum', label: '수업', icon: 'class', pane: 'p-c', mount: mountCurriculum },
     { id: 'qna', label: '질문', icon: 'ask', pane: 'p-d', mount: mountQna }
   ];
+  // 원외생 임시 코드로 들어왔을 때 (2026-12-01 선생님): 퇴근 미션 연습(일부 범위) · 전체 커리큘럼 · 질문만
+  var GUEST = [
+    { id: 'quiz', label: '퇴근 미션', icon: 'mission', pane: 'p-b', mount: mountQuiz },
+    { id: 'course', label: '커리큘럼', icon: 'class', pane: 'p-course', mount: function (el) { return loadOnce('course/course.js?v=' + V).then(function () { HubCourse.mount(el, {}); }); } },   // 원외생: 돌아갈 「수업」 탭이 없어 뒤로 막대 없음
+    { id: 'qna', label: '질문', icon: 'ask', pane: 'p-d', mount: mountQna }
+  ];
+  var guestMode = false;
   var TEACHER = [
     { id: 'grades', label: '성적', icon: 'note', pane: 'p-a', mount: mountGradesAdmin },
     { id: 'quiz', label: '퇴근 미션', icon: 'mission', pane: 'p-b', mount: mountQuiz },
@@ -251,7 +260,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   function mountGrades(el) { return loadScript('grades-native/gr.js?v=' + V).then(function () { HubGrades.mount(el, { code: sid, name: myName, apiUrl: API, env: ENV, onAuthError: function () { leave(); } }); }); }
   function mountQuiz() {
     window.HUB = 1; window.HUB_ENV = ENV;
-    if (!teacher) { try { localStorage.setItem((ENV === 'dev' ? 'kitaku-dev.' : 'kitaku.') + 'me', JSON.stringify({ id: sid, nm: myName })); } catch (e) {} }
+    if (!teacher) { try { localStorage.setItem((ENV === 'dev' ? 'kitaku-dev.' : 'kitaku.') + 'me', JSON.stringify(guestMode ? { guest: true, nm: myName } : { id: sid, nm: myName })); } catch (e) {} }   // 원외생 = 퇴근 미션의 원외생(연습만·일부 범위·10문항)
     return (teacher ? loadOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').catch(function () {}) : Promise.resolve())   // QR 은 강사 화면(학생용 링크)에서만 씀
       .then(function () { return loadOnce('qz/data.js?v=' + V); }).then(function () { return loadScript('qz/quiz.js?v=' + V); });
   }
@@ -296,7 +305,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     if (id !== cur) show(id, true);
   });
   function show(id, fromPop) {
-    var sub = !teacher && SUB[id], tab = sub ? null : (TABS.filter(function (x) { return x.id === id; })[0] || TABS[0]);
+    var sub = !teacher && !guestMode && SUB[id], tab = sub ? null : (TABS.filter(function (x) { return x.id === id; })[0] || TABS[0]);
     var pane = sub ? sub.pane : tab.pane; id = sub ? id : tab.id;
     if (cur === 'quiz' && id !== 'quiz' && !teacher && window.HubQuiz && HubQuiz.reset) { try { HubQuiz.reset(); } catch (e) {} }   // 퇴근 미션을 나가면 시작 화면으로 되돌려 둠
     cur = id;
@@ -328,19 +337,21 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   }
   function initialOf(nm) { return window.HubHome && HubHome._initial ? HubHome._initial(nm) : String(nm || '?').charAt(0); }
   function meBtn() {
-    var b = $('#h-me'); if (teacher || !sid) return;
+    var b = $('#h-me'); if (teacher || !sid || guestMode) return;
     HubSession.char().then(function (r) {
       var c = r.data || {};
       void c; b.innerHTML = window.HubIcons ? HubIcons.ic('gear') : '⚙';   // 설정 버튼은 톱니 (2026-11-30)
     });
   }
   window.addEventListener('hub:char', meBtn);
-  function enter(s, nm) {
-    sid = s; myName = nm || ''; loaded = {};
+  function enter(s, nm, guest) {
+    sid = s; myName = nm || ''; loaded = {}; guestMode = !!guest;
+    if (guestMode) { TABS = GUEST; document.body.classList.add('hub-guest'); }
     HubSession.init({ code: s, name: nm, env: ENV, apiUrl: API });
-    $('#h-login').hidden = true; $('#h-top').hidden = false; $('#h-who').textContent = nm ? nm + ' 학생' : '';
-    $('#h-me').hidden = false; $('#h-me').onclick = function () { show('settings'); };
+    $('#h-login').hidden = true; $('#h-top').hidden = false; $('#h-who').textContent = nm ? nm + (guestMode ? ' (원외생)' : ' 학생') : '';
+    $('#h-me').hidden = guestMode; $('#h-me').onclick = function () { show('settings'); };
     tabsHtml(); var h = (location.hash || '').slice(1);
+    if (guestMode) { show(GUEST.some(function (x) { return x.id === h; }) ? h : 'quiz'); return; }   // 원외생: 홈·성적·꾸미기 없음
     show(STUDENT.some(function (x) { return x.id === h; }) || SUB[h] ? h : 'home');
     loadOnce('home/home.js?v=' + V).then(meBtn, meBtn);
   }
@@ -360,7 +371,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     $('#h-go').disabled = true; err.textContent = '';
     fetch(API + '?mode=who&id=' + encodeURIComponent(code)).then(function (r) { return r.json(); }).then(function (d) {
       $('#h-go').disabled = false;
-      if (d && d.ok && d.member) { fails = 0; wipeInner(); if (remember) store(KEY, code); enter(code, d.nm); }
+      if (d && d.ok && d.member) { fails = 0; wipeInner(); if (remember) store(KEY, code); enter(code, d.nm, !!d.guest); }
+      else if (d && d.ok && d.expired) { err.textContent = '임시 코드 기한(24시간)이 지났어요. 현채원T 카카오톡으로 새 임시 코드를 받아 주세요.'; store(KEY, null); }
       else if (d && d.error === 'busy') err.textContent = '잠시 후 다시 시도해 주세요.';
       else { if (!quiet) err.textContent = '등록되지 않은 번호예요. 선생님께 확인해 주세요.'; if (++fails >= 5) { lockUntil = Date.now() + 60000; fails = 0; } store(KEY, null); }
     }).catch(function () { $('#h-go').disabled = false; if (!quiet) err.textContent = '인터넷 연결을 확인하고 다시 눌러 주세요.'; });

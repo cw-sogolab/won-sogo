@@ -28,12 +28,19 @@ async function chars(q, ids) {
   return out;
 }
 
-async function roster(q, hide) {   // hide = 본판 서버에서 숨길 번호(개발 전용 계정)
+// 원외생 임시 코드 (logic.js 의 GUEST_ST·GUEST_HOURS 와 같음): 발급일 'YYYY-MM-DD HH:MM' + 24시간까지
+const GUEST_ST = '원외생', GUEST_HOURS = 24;
+function guestGone(issued, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(String(issued || '').trim());
+  return !m || now.getTime() >= new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0) + GUEST_HOURS, +(m[5] || 0)).getTime();
+}
+async function roster(q, hide, now = new Date()) {   // hide = 본판 서버에서 숨길 번호(개발 전용 계정)
   const R = { ids: {}, base: {}, full: {} };
-  for (const r of await q('select "일련번호" a, "이름" b, "상태" c from public."원생"')) {
-    const id = sidNorm(r.a), name = String(r.b || '').trim();
+  for (const r of await q('select "일련번호" a, "이름" b, "상태" c, "발급일" d from public."원생"')) {
+    const id = sidNorm(r.a), name = String(r.b || '').trim(), st = String(r.c || '').trim();
     if (!SID_RE.test(id) || !name || (hide && hide.has(id))) continue;
-    R.ids[id] = { name, out: String(r.c || '').trim() === '차단' };
+    if (st === GUEST_ST) { { const gone = guestGone(r.d, now); R.ids[id] = { name, out: gone, guest: true, expired: gone }; } continue; }   // 원외생 임시 코드: 이름으로는 잇지 않음
+    R.ids[id] = { name, out: st === '차단' };
     (R.base[base(name)] = R.base[base(name)] || []).push(id);
     R.full[name.replace(/\s+/g, '')] = id;
   }
@@ -67,9 +74,10 @@ export async function who(q, idRaw, now = new Date(), hide = null) {
   const c = await q(`insert into public.kv_cache(k,v,exp) values($1,'1',now()+interval '2 minutes')
                      on conflict(k) do update set v=(public.kv_cache.v::int+1)::text returning v`, [mk]);
   if (+c[0].v > 120) return { ok: false, error: 'busy' };
-  const R = await roster(q, hide), r = R.ids[id];
+  const R = await roster(q, hide, now), r = R.ids[id];
+  if (r && r.guest && r.expired) return { ok: true, member: false, expired: true };   // 원외생 임시 코드 기한 지남
   if (!r || r.out) return { ok: true, member: false };
-  return { ok: true, member: true, nm: mask(r.name) };
+  return r.guest ? { ok: true, member: true, guest: true, nm: mask(r.name) } : { ok: true, member: true, nm: mask(r.name) };
 }
 
 export async function rank(q, now = new Date(), hide = null) {

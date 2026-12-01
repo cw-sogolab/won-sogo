@@ -236,6 +236,31 @@ t('수업 기준 이번 달: 달력 11월이 12/1 에 끝나면 12/1 까지는 1
   e._tables['달력'] = [];
   assert.deepStrictEqual(see(), ['2026-12', false], '달력이 없으면 달력상 이번 달');
 });
+t('원외생 임시 코드: 강사가 만들고 24시간만 · 반·성적·꾸미기 없이 커리큘럼·질문만 · 명단 붙여넣기에서 이름으로 안 이음', () => {
+  let now = new Date('2026-12-01T10:00:00+09:00');
+  const e = Mock.seed(Mock.createEnv({ now: () => now })), X = (a, p) => Logic.handle(e, a, p);
+  const tk = X('adminLogin', { password: 'demo', dev: 'g' }).data.token;
+  assert.strictEqual(X('guestCode', { name: 'x' }).needLogin, true, '강사만');
+  assert.strictEqual(X('guestCode', { token: tk, name: '  ' }).ok, false, '이름 필요');
+  const g = X('guestCode', { token: tk, name: '김손님' }); assert.ok(g.ok, g.error);
+  assert.ok(Core.isValidCode(g.data.code)); assert.strictEqual(g.data.until, '2026-12-02 10:00');
+  const row = e._tables['원생'].find(r => r['일련번호'] === g.data.code); assert.strictEqual(row['상태'], '원외생');
+  let L = X('login', { code: g.data.code, dev: 'gd' }); assert.ok(L.ok, L.error);
+  assert.strictEqual(L.data.guest, true); assert.strictEqual(L.data.classes.length, 0); assert.strictEqual(L.data.until, '2026-12-02 10:00');
+  const tok = L.data.tok;
+  assert.ok(X('curriculum', { tok }).ok !== undefined); assert.ok(X('qnaList', { tok }).ok, '질문 목록은 됨');
+  for (const a of ['charGet', 'charSet', 'charBuy', 'starRank', 'hwFinish', 'practiceList']) { const r = X(a, { tok }); assert.strictEqual(r.ok, false, a); assert.ok(/원외생/.test(r.error), a + ' 막힘'); }
+  const st = X('setClasses', { token: tk, code: g.data.code, classes: ['GN-HM'] });
+  L = X('login', { code: g.data.code, dev: 'gd' }); assert.strictEqual(L.data.classes.length, 0, '강사가 반을 넣어도 원외생은 반 없음');
+  const before = e._tables['원생'].length;
+  const im = X('importRoster', { token: tk, text: '김손님\t개념반 화목 20:20' }); assert.ok(im.ok, im.error);
+  assert.strictEqual(im.data.added.length, 1, '같은 이름의 원외생 코드에 잇지 않고 새 번호'); assert.notStrictEqual(im.data.added[0].code, g.data.code);
+  assert.strictEqual(e._tables['원생'].length, before + 1);
+  now = new Date('2026-12-02T09:59:00+09:00'); assert.ok(X('login', { code: g.data.code, dev: 'gd' }).ok, '24시간 안');
+  now = new Date('2026-12-02T10:00:00+09:00'); L = X('login', { code: g.data.code, dev: 'gd' });
+  assert.strictEqual(L.ok, false); assert.ok(/기한/.test(L.error), '24시간 지나면 막힘: ' + L.error);
+  assert.strictEqual(X('qnaList', { tok }).needLogin, true, '기한 지난 열쇠도 다시 로그인 요청');
+});
 let hw;
 t('숙제 등록·사진 제출·마무리·확인', () => {
   hw = H('addHomework', { token, cls: 'GN-HM', label: '1주차 숙제', book: '문제집', p0: 20, p1: 29, total: 51, month: '2026-11' }).data;

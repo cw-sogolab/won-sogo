@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'f6cc6942c6';
+  var VERSION = '803b7418ae';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -395,6 +395,25 @@ var Logic = (function () {
   }
   function normDate(v) { var m = /(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/.exec(S(v)); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
   /** 원생명단 + 수강 → [{code, name, classes, active, status, issued}]  (active = 상태가 「차단」이 아님) */
+  /* ---------- 원외생 임시 코드 (2026-12-01 선생님) ----------
+   * 강사 화면에서 이름을 넣어 만듦 → 원생 표에 상태 「원외생」·발급일(시각)로 한 줄. 발급하고 GUEST_HOURS 시간 지나면 로그인 안 됨.
+   * 원외생이 쓸 수 있는 것: 퇴근 미션 연습(일부 범위·10문항, 화면 qz) · 전체 커리큘럼 · 질문하기. 반·성적·숙제·꾸미기·별은 없음 */
+  var GUEST_ST = '원외생', GUEST_HOURS = 24;
+  var GUEST_OK = { login: 1, curriculum: 1, qnaList: 1, qnaAsk: 1, qnaPhoto: 1, qnaDelete: 1 };
+  function guestUntil(issued) {   // 'YYYY-MM-DD HH:MM' → 기한 Date (발급 + GUEST_HOURS). 모양이 이상하면 null
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(S(issued).trim());
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0) + GUEST_HOURS, +(m[5] || 0)) : null;
+  }
+  function guestExpired(env, issued) { var u = guestUntil(issued); return !u || env.now().getTime() >= u.getTime(); }
+  /** 강사: 원외생 임시 코드 만들기 {name} → {code, name, until} */
+  function guestCode(env, p) {
+    var name = S(p.name).replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (!name) return fail('이름을 넣어 주세요.');
+    var used = {}; env.store.all('원생').forEach(function (r) { used[C.normCode(r['일련번호'])] = 1; });
+    var code = C.genCode(env.rand32, function (c) { return !!used[c]; }), at = stamp(env);
+    env.store.append('원생', { '일련번호': code, '이름': name, '상태': GUEST_ST, '발급일': at, '메모': '원외생 임시 코드 (' + GUEST_HOURS + '시간)' });
+    return ok({ code: code, name: name, until: stampOf(guestUntil(at)) });
+  }
   function students(env) { return memo('students', function () { return students_(env); }); }
   function students_(env) {
     var cls = {};
@@ -404,8 +423,8 @@ var Logic = (function () {
     });
     var seen = {};
     return env.store.all('원생').map(function (r) {
-      var code = C.normCode(r['일련번호']), st = S(r['상태']).trim();
-      return { code: code, name: S(r['이름']).trim(), classes: cls[code] || [], active: st !== '차단', status: st, issued: S(r['발급일']) };
+      var code = C.normCode(r['일련번호']), st = S(r['상태']).trim(), guest = st === GUEST_ST, gone = guest && guestExpired(env, S(r['발급일']));
+      return { code: code, name: S(r['이름']).trim(), classes: guest ? [] : cls[code] || [], active: st !== '차단' && !gone, status: st, issued: S(r['발급일']), guest: guest, expired: gone };
     }).filter(function (s) {
       if (!s.code || !s.name || seen[s.code]) return false;
       seen[s.code] = 1; return true;
@@ -865,6 +884,7 @@ var Logic = (function () {
     if (prob === 'short' || prob === 'format') return fail('영문 2자 + 숫자 6자리를 모두 넣어 주세요. (예: AB123456, I와 O는 쓰지 않아요)');
     if (prob === 'check') { var l2 = lockFail(env, 's:' + dev); return fail(l2 ? '번호를 다시 확인해 주세요. (남은 기회 ' + l2 + '번)' : '5번 틀렸어요. 1분 뒤에 다시 해 주세요.'); }
     var stu = findStudent(env, code);
+    if (stu && stu.guest && stu.expired) return fail('임시 코드 기한(' + GUEST_HOURS + '시간)이 지났어요. 현채원T 카카오톡으로 새 임시 코드를 받아 주세요.');
     if (!stu || !stu.active) {
       var left = lockFail(env, 's:' + dev);
       return fail(left ? '없는 번호예요. 선생님께 받은 번호를 다시 확인해 주세요. (남은 기회 ' + left + '번)' : '5번 틀렸어요. 1분 뒤에 다시 해 주세요.');
@@ -877,6 +897,7 @@ var Logic = (function () {
     var tok = p.poll && S(p.tok) && S(env.cache.get('stu:' + S(p.tok))) === stu.code ? S(p.tok) : '';
     if (!tok) { tok = env.uuid(); env.cache.put('stu:' + tok, stu.code, STU_TTL); }
     var v = studentView(env, stu); v.tok = tok;
+    if (stu.guest) { v.guest = true; v.until = stampOf(guestUntil(stu.issued)); }   // 원외생: 화면이 일부만 보여 줌
     v.classToday = hasClassToday(env, stu);   // 홈 「오늘 할 일」에 퇴근 미션을 넣을지 (2026-11-30)
     return ok(v);
   }
@@ -1252,8 +1273,8 @@ var Logic = (function () {
 
   /** 월초 명단 붙여넣기: 원생명단에서 이름을 찾아 번호를 쓰고, 없는 이름만 새 번호로 원생명단에 추가. 반은 수강 탭에 */
   function importRoster(env, p) {
-    var cls = classes(env), parsed = C.parseRoster(p.text, cls), all = students(env);
-    var used = {}; all.forEach(function (s) { used[s.code] = 1; });
+    var cls = classes(env), parsed = C.parseRoster(p.text, cls), every = students(env), all = every.filter(function (s) { return !s.guest; });   // 원외생 임시 코드는 이름으로 잇지 않음
+    var used = {}; every.forEach(function (s) { used[s.code] = 1; });
     var byName = {}, byBase = {};
     all.forEach(function (s) { byName[s.name] = s; var b = C.baseName(s.name); (byBase[b] = byBase[b] || []).push(s); });
     var added = [], updated = [], cleared = [], seen = {}, ambiguous = [];
@@ -1851,8 +1872,9 @@ var Logic = (function () {
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
     hwPhotos: hwPhotos, ocrRoster: ocrRoster, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,
-    qnaAdminList: qnaAdminList, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto };
+    qnaAdminList: qnaAdminList, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto, guestCode: guestCode };
 
+  function isGuestTok(env, p) { var c = S(p.tok) ? S(env.cache.get('stu:' + S(p.tok))) : ''; var st = c ? findStudent(env, c) : null; return !!(st && st.guest); }
   function handle(env, action, p) {
     p = p || {};
     loadCore();
@@ -1867,7 +1889,7 @@ var Logic = (function () {
     try {
       if (action === 'ping') res = ok({ time: stamp(env2) });
       else if (action === 'adminLogin') res = adminLogin(env2, p);
-      else if (own(STUDENT, action)) res = STUDENT[action](env2, p);
+      else if (own(STUDENT, action)) res = !GUEST_OK[action] && isGuestTok(env2, p) ? fail('원외생은 쓸 수 없는 기능이에요. 수업 문의는 현채원T 카카오톡으로 해 주세요.') : STUDENT[action](env2, p);
       else if (own(ADMIN, action)) res = isAdmin(env2, p.token) ? ADMIN[action](env2, p) : { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true };
       else res = fail('알 수 없는 요청이에요: ' + action);
     } catch (e) {
@@ -1881,7 +1903,7 @@ var Logic = (function () {
 
   /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용). adminLogin 은 틀린 횟수를 세므로 한 번에 하나씩(동시에 여러 번 넣어 보기 방지, 2026-11-30) */
   var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
-    'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy'];
+    'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
   return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats };
 })();
