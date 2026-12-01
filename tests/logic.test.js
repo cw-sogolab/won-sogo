@@ -219,7 +219,9 @@ t('지난 달은 본 시험만, 이번 달은 듣는 반 시험 전부 보임', 
   v = H('login', { code: 'TR520615', dev: 's3' }).data; ids = v.classes.filter(c => c.code === 'GN-HM')[0].tests.map(x => x.id);
   assert.ok(ids.includes(old.id), '지난 달이라도 본 시험은 보임');
   const tOld = v.classes.filter(c => c.code === 'GN-HM')[0].tests.filter(x => x.id === old.id)[0];
-  assert.strictEqual(tOld.at, '2026-11-03', '화면 날짜 = 성적 입력일(시험일 10/30 아님)'); assert.strictEqual(tOld.date, '2026-10-30');
+  assert.strictEqual(tOld.at, '2026-11-03', '화면 날짜 = 성적 입력일(10월 수업 종강 + 7일 안)'); assert.strictEqual(tOld.date, '2026-10-30');
+  env._tables['시험결과'].filter(r => r['시험ID'] === old.id).forEach(r => { r['입력일'] = '2026-12-20 10:00'; });
+  assert.strictEqual(H('login', { code: 'TR520615', dev: 's3' }).data.classes.filter(c => c.code === 'GN-HM')[0].tests.filter(x => x.id === old.id)[0].at, '', '수업 기간 밖에 넣은 날짜(옮겨 온 성적)는 안 보임');
   H('deleteResult', { token, exam: old.id, code: 'TR520615' }); H('deleteExam', { token, exam: old.id }); H('deleteExam', { token, exam: now.id });
 });
 t('수업 기준 이번 달: 달력 11월이 12/1 에 끝나면 12/1 까지는 11월 숙제(안 낸 것)가 보이고, 12/2 부터는 안 보임', () => {

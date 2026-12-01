@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '803b7418ae';
+  var VERSION = '0b9b803909';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -114,6 +114,13 @@ var Logic = (function () {
     var now = env.now(), today = C.dateOf(now), cal = calendar(env), hit = '';
     Object.keys(cal).forEach(function (m) { if (m.charAt(0) !== '_' && cal[m].start <= today && today <= cal[m].end && (!hit || m < hit)) hit = m; });
     return hit || C.monthOf(now);
+  }
+  /** 화면에 보일 시험 날짜 = 점수를 입력한 날. 단 그 달 수업 기간(달력 개강 ~ 종강 + 7일) 안일 때만 — 옛 성적을 한꺼번에 옮겨 넣은 날(예: 8월 시험에 10/18)은
+   *  시험 본 날이 아니므로 비움 (2026-12-01). 달력에 없으면 그 달 1일 ~ 다음 달 7일 */
+  function takenDay(env, month, at) {
+    var d = normDate(at), m = /^(\d{4})-(\d{2})/.exec(S(month)); if (!d || !m) return '';
+    var c = calendar(env)[m[1] + '-' + m[2]], from = c ? c.start : m[1] + '-' + m[2] + '-01', end = c ? new Date(+c.end.slice(0, 4), +c.end.slice(5, 7) - 1, +c.end.slice(8, 10) + 7) : new Date(+m[1], +m[2], 7);
+    return d >= from && d <= C.dateOf(end) ? d : '';
   }
   function normDate(v) { var m = /(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/.exec(S(v)); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
   /** 원생명단 + 수강 → [{code, name, classes, active, status, issued}]  (active = 상태가 「차단」이 아님) */
@@ -555,7 +562,7 @@ var Logic = (function () {
           // 등수: 같은 시험(그 반·그 달)에서 나보다 점수가 높은 사람 수 + 1 (같은 점수는 같은 등수). 다른 학생 이름·점수는 안 보냄
           var rank = me && !(e.total && me.score > e.total) ? 1 + all.filter(function (x) { return x > me.score; }).length : null;
           // at = 내 성적을 입력한 날 (2026-12-01 선생님: 화면 날짜는 시험 등록일이 아니라 성적 입력일). 옮겨 온 옛 성적처럼 입력일이 없으면 빈 값
-          var t = { id: e.id, month: e.month, kind: e.kind, label: e.label, date: e.date, at: me ? normDate(me.at) : '', total: e.total,
+          var t = { id: e.id, month: e.month, kind: e.kind, label: e.label, date: e.date, at: me ? takenDay(env, e.month, me.at) : '', total: e.total,
             score: me ? me.score : null, avg: C.mean(all), n: all.length, rank: rank,
             conv: me ? convOf(env, me) : null, convAvg: C.mean(convs), wrong: me ? me.wrong : [],
             fixed: me ? retryFixed(e.key, me.wrong, me.retry) : [] };   // fixed: 오답 채점에서 다시 맞힌 번호 (정답은 안 보냄)

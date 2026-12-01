@@ -1248,43 +1248,28 @@ function mixLine(){
   const cnt={}; S.plans.forEach(pl=>{ const g=setById(pl.sid).group; cnt[g]=(cnt[g]||0)+1; });
   return Object.entries(cnt).map(([g,c])=>`${g} ${c}`).join(" · ") + ` · 총 ${S.n}문항`;
 }
-function renderTicket(){   // 퇴근증 = 보상 순간(J). 선생님이 문 앞에서 보는 정보(반·이름·도전 횟수·첫 시도·푼 문제·시간·현재 시각·오늘 암호)는 흰 카드와 기록 줄에 전부
+function renderTicket(){   // 퇴근증 = 시안 A 「클레이 카드」(2026-12-01 선생님). 몽글이는 그 학생이 꾸민 모습. 선생님이 문 앞에서 보는 정보(반·이름·오늘 암호·현재 시각·도전 횟수·첫 시도·푼 문제·시간)는 카드 한 장에
   const date=today(), code=dailyCode(date, S.set.id);
   let growth = "첫 기록이에요";
   if(S.prev){ const d=S.firstOk.size-S.prev.first; growth = d>0? `지난번 ${S.prev.first}/${S.prev.n} → <span class="up">+${d}</span>` : d===0? `지난번과 같아요 (${S.prev.first}/${S.prev.n})` : `지난번 ${S.prev.first}/${S.prev.n}`; }
-  const no = String(hashStr(S.name+S.startAt)%100000).padStart(5,"0");
   const setTxt = S.set.custom? S.set.name : S.set.composite? "통합본 테스트" : S.set.group+" · "+S.set.name;
   const solved = Object.values(S.tries).reduce((a,b)=>a+b,0);
-  const bd = S.round>1? [S.round+"번째","도전"] : ["한 번에","통과"];
-  return `<div class="jw">
-    <div class="jtb"><span class="pill">${esc(S.cls)}</span><span class="tab">퇴근 완료</span><span class="pill">No. ${no}</span></div>
-    <div class="poster ko play">
-      <svg viewBox="0 0 340 290" role="img" aria-label="퇴근 OK!">
-        <g transform="translate(-14 -8) scale(.3125 .3154)"><path class="st-k" d="M20 14L142 40L26 74L138 104L32 134L130 166L42 192L120 222L66 246" fill="none" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g>
-        <rect class="cf fill-l" x="146" y="32" width="26" height="10" rx="5" transform="rotate(-24 159 37)"/>
-        <rect class="cf fill-p" x="62" y="12" width="20" height="9" rx="4.5" transform="rotate(32 72 16)"/>
-        <g class="cf">${J_AST(112,0,20)}</g><g class="cf">${J_AST(160,76,16,"l")}</g>
-        <path class="st-k" d="M14 280C80 270 150 288 220 276S290 274 326 280" fill="none" stroke-width="7" stroke-linecap="round"/>
-        <text class="han lt lt3 fill-w" x="184" y="94" font-size="42">퇴근</text>
-        <text class="an lt lt1 fill-w" x="184" y="262" font-size="186" textLength="87.8" lengthAdjust="spacingAndGlyphs">K</text>
-        <text class="an lt lt2 fill-w" x="277" y="262" font-size="186" textLength="42.6" lengthAdjust="spacingAndGlyphs">!</text>
-        ${J_GEAR(305,40,12,64,`<text class="han fill-k" text-anchor="middle" y="-1" font-size="14">${bd[0]}</text><text class="han fill-k" text-anchor="middle" y="16" font-size="14">${bd[1]}</text>`)}
-      </svg>
-      <div class="ch drop">${myMg(210,"happy","")}</div>
-    </div>
-    <p class="say">${S.n}문제 전부 정답. <b>집에 가도 됩니다.</b></p>
-    <section class="pass" aria-label="퇴근증">
-      <div class="pass-h"><span class="kind">퇴근증</span><span>${esc(korDate(new Date(S.endAt)))}</span></div>
-      <div class="pass-who"><b>${esc(S.name)}</b><span class="cls">${esc(S.cls)}</span></div>
-      <div class="pass-set">${esc(setTxt)}<small>${esc(mixLine())}</small></div>
-      <div class="pass-big"><div><span>오늘 암호</span><b class="code">${code}</b></div><div><span>현재 시각</span><b class="clock" id="clock">${fmtTime(new Date())}</b></div></div>
+  const pass = S.round>1? S.round+"번째 도전에 통과" : "한 번에 통과";
+  const d=new Date(S.endAt), when = (d.getMonth()+1)+"월 "+d.getDate()+"일 ("+"일월화수목금토"[d.getDay()]+")";
+  return `<div class="tk">
+    <div class="tk-stage"><div class="tk-ped" aria-hidden="true"></div><div class="tk-ch">${myMg(168,"happy","")}</div></div>
+    <h1 class="tk-h">퇴근 완료!</h1>
+    <p class="tk-say">${S.n}문제 전부 정답. <b>집에 가도 돼요.</b></p>
+    <section class="tk-card" aria-label="퇴근증">
+      <div class="tk-who"><b>${esc(S.name)}</b><span>${esc(S.cls)}</span><time>${esc(when)}</time></div>
+      <div class="tk-set">${esc(setTxt)} · ${pass}<small>${esc(mixLine())}</small></div>
+      <div class="tk-big"><div><span>오늘 암호</span><b class="code">${code}</b></div><div><span>현재 시각</span><b class="clock" id="clock">${fmtTime(new Date())}</b></div></div>
+      <div class="tk-rec"><div><b>${S.round}회</b><span>도전 횟수</span></div><div><b>${S.firstOk.size}/${S.n}</b><span>첫 시도 정답</span></div><div><b>${solved}문제</b><span>푼 문제</span></div><div><b>${fmtDur(S.endAt-S.startAt)}</b><span>걸린 시간</span></div></div>
     </section>
-    <div class="rec"><div><b>${S.round}회</b><span>도전 횟수</span></div><div><b>${S.firstOk.size} / ${S.n}</b><span>첫 시도 정답</span></div><div><b>${solved}문제</b><span>푼 문제 수</span></div><div><b>${fmtDur(S.endAt-S.startAt)}</b><span>걸린 시간</span></div></div>
-    <p class="growth">${growth} · ${S.round>1? S.round+"번째 도전에 전부 통과":"첫 도전에 전부 통과"}</p>
-    <p class="sent">${S.sent?"결과가 선생님 시트로 전송됐어요.":"결과는 이 기기에 저장됐어요."}<br><b>문 앞에서 이 화면을 선생님께 보여주세요.</b></p>
-    <button class="jbtn lime" id="to-rank">퇴근 미션 랭킹 보기</button>
-    <button class="jbtn line" id="to-mine">내 기록 보기</button>
-    <div class="linkrow"><button class="linkbtn" id="again">처음 화면으로</button></div>
+    <p class="tk-show">문 앞에서 이 화면을 선생님께 보여 주세요</p>
+    <p class="tk-growth">${growth} · ${S.sent?"결과가 저장됐어요":"이 기기에만 저장됐어요"}</p>
+    <button class="tk-btn" id="to-rank">퇴근 미션 랭킹 보기</button>
+    <div class="tk-links"><button class="linkbtn" id="to-mine">내 기록 보기</button><button class="linkbtn" id="again">처음 화면으로</button></div>
   </div>`;
 }
 function renderResult(){
@@ -1794,7 +1779,7 @@ function render(){
   $("#nav-student").setAttribute("aria-pressed", view!=="teacher");
   $("#nav-teacher").setAttribute("aria-pressed", view==="teacher");
   const app=$("#app");
-  { const pane=app.closest(".qz"); if(pane) pane.classList.toggle("qz-j", view==="ticket" && !!S); }   // 보상 순간(J): 판 전체를 인디고로
+  { const pane=app.closest(".qz"); if(pane) pane.classList.toggle("qz-tk", view==="ticket" && !!S); }   // 퇴근증: 판 전체를 연보라 그라데이션으로
   $("#nav-teacher").hidden = !(tUnlocked() || view==="teacher");
   $(".nav").hidden = $("#nav-teacher").hidden;
   if(view==="pin"){ app.innerHTML=renderPin(); bindPin(); }
