@@ -46,6 +46,24 @@ const run = async (action: string, payload: unknown, opt?: Record<string, unknow
 const KO = /^[가-힣「]/;   // 우리 코드가 낸 안내 문구만 그대로 보냄. 그 밖의 오류(SQL 등)는 속 내용을 내보내지 않음
 const errText = (e: unknown) => { const m = String((e as Error)?.message || e); return KO.test(m) ? m : "서버에서 문제가 생겼어요. 잠시 뒤에 다시 해 주세요."; };
 const WRITES = new Set(Logic.WRITES);
+/* 매일 DB 백업 (2026-12-01 선생님): 모든 표를 JSON 하나로 → gzip → 사진 창고(선생님 드라이브)의 「DB백업」 폴더. 사진 창고가 없으면 Supabase Storage.
+ * 파일 이름 won-sogo-YYYYMMDD.json.gz (한국 날짜), BACKUP_KEEP_DAYS 지난 같은 이름 파일은 지움. 학생 정보가 들어 있으니 공개 장소(저장소·Actions 결과물)에 두지 않음 */
+const BACKUP_TABLES = [...new Set([...Object.keys(Logic.TABLES), ...Object.keys(Logic.READONLY || {}), "접속기록", "질문", "캐릭터", "별구매"])];
+const BACKUP_KEEP_DAYS = 30;
+const kstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
+async function backupDb() {
+  const out: Record<string, unknown> = { at: new Date().toISOString(), ver: Logic.VERSION };
+  for (const t of BACKUP_TABLES) {
+    try { const r = await q(`select coalesce(json_agg(x order by x.id), '[]'::json) as d from public."${t.replace(/"/g, '""')}" x`); out[t] = typeof r[0].d === "string" ? JSON.parse(r[0].d as string) : r[0].d; }
+    catch (_e) { out[t] = null; }   // 표가 없으면(마이그레이션 전) 빈 칸
+  }
+  const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(out)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  const name = "won-sogo-" + kstDay(Date.now()) + ".json.gz";
+  await storage.upload("DB백업/" + name, "application/gzip", bytesToB64(gz));
+  let removed = "";
+  try { const old = "won-sogo-" + kstDay(Date.now() - BACKUP_KEEP_DAYS * 86400e3) + ".json.gz"; await storage.remove("DB백업/" + old); removed = old; } catch (_e) { /* 없으면 그만 */ }
+  return { file: name, bytes: gz.length, tables: BACKUP_TABLES.length, removed };
+}
 let rankMemo: { at: number; v: unknown } | null = null;
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey", "access-control-allow-methods": "POST, OPTIONS" };
@@ -79,6 +97,7 @@ Deno.serve(async (req) => {
     const rows = await q("select v from public.kv_props where k='CRON_KEY'");
     if (!rows.length || String(payload.key || "") !== String(rows[0].v)) return json({ ok: false, error: "key" });
     try {
+      if (payload.job === "backup") return json({ ok: true, data: await backupDb() });   // 매일 DB 통째 백업 → 선생님 드라이브 DB백업 폴더 (2026-12-01)
       if (payload.job === "cleanupPhotos") return json({ ok: true, data: await run("cleanupPhotos", {}, { write: true, fn: (env: unknown, h: { trash: (id: string) => void }) => Logic.cleanupPhotos(env, h.trash, 200) }) });
       await q("delete from public.kv_cache where exp < now()");   // 기한 지난 캐시 줄 치우기(지우는 곳이 없어 계속 쌓였음)
       return json({ ok: true, data: { job: "keepalive", time: new Date().toISOString() } });
