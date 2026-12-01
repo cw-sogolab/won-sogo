@@ -7,7 +7,10 @@ cd "$(dirname "$0")/.." || exit 1
 mkdir -p "$OUT" || exit 1
 for T in 반 원생 수강 시험 시험결과 숙제 숙제제출 숙제사진 평가 시험지 달력 계획서 계획서머리 접속기록 퀴즈기록 질문 캐릭터 별구매; do
   npx --yes supabase db query --remote="$REF" --read-only -o json "select * from public.\"$T\" order by id" 2>/dev/null \
-    | python3 -c 'import sys,json; t=sys.stdin.read(); json.dump(json.loads(t[t.index("{"):])["rows"], open(sys.argv[1],"w"), ensure_ascii=False)' "$OUT/$T.json" \
+    | python3 -c 'import sys,json
+# 결과 모양이 두 가지: {"rows":[...]} (클코에서 실행) / [...] (선생님 터미널, 2026-12-01 전환 때 여기서 실패했음)
+t=sys.stdin.read(); i=min(x for x in (t.find("["),t.find("{")) if x>=0); d=json.JSONDecoder().raw_decode(t[i:])[0]
+json.dump(d["rows"] if isinstance(d,dict) else d, open(sys.argv[1],"w"), ensure_ascii=False)' "$OUT/$T.json" \
     && echo "$T ok" || echo "$T 실패"
 done
 echo "저장: $OUT"
