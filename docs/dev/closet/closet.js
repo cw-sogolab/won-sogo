@@ -125,10 +125,10 @@
           '<div><i class="gd-chip shop">상점</i><p><b>별로 사기</b> — 모은 별로 사요. 그라데이션 색은 상점에서만 살 수 있어요.</p></div></div></section>' +
         '<section><h3><span class="gd-n">4</span>얻는 방법 한눈에</h3><div class="gd-kinds">' + guideKinds() + '</div></section>' +
         (star ? '<section><h3><span class="gd-n">5</span>별</h3>' +
-          '<p class="gd-sub">이렇게 모아요</p><ul class="gd-earn">' + [[10, '조건을 채워<br><b>힙·희귀 아이템</b> 얻기'], ['1~', '<b>퇴근 미션</b> 첫 시도에<br>10문제 맞힐 때마다'], [20, '한 달 수업<br><b>완강</b>']].map(function (w) {
+          '<p class="gd-sub">이렇게 모아요</p><ul class="gd-earn">' + [[10, '조건을 채워<br><b>힙·희귀 아이템</b> 얻기'], ['1~', '<b>퇴근 미션·혼자 연습</b><br>첫 시도 10문제마다'], [20, '한 달 수업<br><b>완강</b>']].map(function (w) {
             return '<li><span class="pl"><i class="ic">' + ic('coin') + '</i><b class="num">+' + w[0] + '</b></span><span>' + w[1] + '</span></li>';
           }).join('') + '</ul>' +
-          '<p class="gd-note">퇴근 미션 별 = 첫 시도에 맞힌 문제 10개마다 1개 (15개면 1개, 20개면 2개, 30개면 3개) (같은 날 같은 범위는 처음 한 번만)</p>' +
+          '<p class="gd-note">퇴근 미션·혼자 연습 = 첫 시도에 맞힌 문제 10개마다 1개 (15개면 1개, 20개면 2개, 30개면 3개) · 같은 날 같은 범위는 처음 한 번만 · 혼자 연습 별은 하루 5개까지</p>' +
           '<p class="gd-note">완강 = 단풀·실전반은 그 달 퇴근 미션을 한 날에 모두 낸 것 · 개념반은 그 달 숙제·주차 소테스트·월말테스트를 모두 낸 것</p>' +
           '<p class="gd-sub">이렇게 써요</p><div class="gd-use">' +
             '<div><h4>별 상점</h4><ul><li>「상점」 칸의 아이템을 별로 사요</li><li>색 · 그라데이션 색 · 동물 귀 · 리본 · 키링 · 배경 · 소지품</li><li>사면 바로 입혀지고, 별은 <b>돌려받지 않아요</b></li></ul></div>' +

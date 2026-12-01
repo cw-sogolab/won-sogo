@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'fb61c414fa';
+  var VERSION = '76de4cbebf';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1471,12 +1471,20 @@ var Logic = (function () {
   /** 한 학생의 꾸미기 조건 계산값. cut('YYYY-MM-DD')를 주면 그날 전(cut 미만)까지의 기록만 셈 — 이번 달 별(달 첫날 전과 비교)용 */
   function charStats(env, stu, cut) {
     var before = function (v) { if (!cut) return true; var d = normDate(v); return !!d && d < cut; };
-    var code = stu.code, days = {}, seen1 = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, passStar: 0, pracQ: 0, hwOnTime: 0, qna: 0, rareWin: 0 };
+    var code = stu.code, days = {}, seen1 = {}, pracDay = {}, o = { streak: 0, days: 0, quizN: 0, passN: 0, passStar: 0, pracQ: 0, hwOnTime: 0, qna: 0, rareWin: 0 };
     quizRowsOf(env, code).forEach(function (r) {
       if (!before(r['시각'])) return;
       var cls = S(r['반']).trim(); if (cls === '원외생') return;
       var m = /(\d+)\s*\/\s*(\d+)/.exec(S(r['첫시도정답'])); if (!m || !+m[2]) return;
-      if (cls === '연습' || /^연습 · /.test(S(r['범위']))) { o.pracQ += +m[2]; return; }
+      if (cls === '연습' || /^연습 · /.test(S(r['범위']))) {
+        o.pracQ += +m[2];
+        // 혼자 연습도 같은 규칙으로 별 (2026-12-01 선생님). 범위가 많아 끝없이 쌓이지 않게 하루 PRAC_STAR_DAY 개까지. 출석·참가 횟수에는 안 넣음
+        var pd = normDate(r['시각']), pk = 'p|' + pd + '|' + S(r['범위']).trim(); if (!pd || seen1[pk]) return; seen1[pk] = 1;
+        var pn = Math.min(quizStar(+m[1]), PRAC_STAR_DAY - (pracDay[pd] || 0)); if (pn <= 0) return;
+        pracDay[pd] = (pracDay[pd] || 0) + pn; o.passStar += pn;
+        (o.starRows || (o.starRows = [])).push({ d: pd, t: '혼자 연습', s: S(r['범위']).trim().replace(/^연습 · /, ''), n: pn });
+        return;
+      }
       var d = normDate(r['시각']); if (d) days[d] = 1;
       // 같은 날 같은 범위는 첫 기록만 셈 — 다시 풀어서(또는 기록을 여러 번 보내서) 별·횟수를 불리지 못하게 (2026-11-30 보안 점검)
       var k1 = (d || '') + '|' + S(r['범위']).trim(); if (seen1[k1]) return; seen1[k1] = 1;
@@ -1557,6 +1565,7 @@ var Logic = (function () {
   /** 모은 별(쓴 것 빼기 전) */
   /** 퇴근 미션 한 번의 별 (2026-11-30 선생님): 첫 시도에 맞힌 문제 10개마다 1개 — 10~19개 = 1, 20~29개 = 2, 30~39개 = 3 … (10개 미만은 0). 같은 날 같은 범위는 첫 기록만 */
   function quizStar(first) { return first >= 10 ? Math.floor(first / 10) : 0; }
+  var PRAC_STAR_DAY = 5;   // 혼자 연습으로 하루에 받는 별의 상한
   function starOf(env, stu, st, cut) { return charItemsFor(env, stu, st).earned * 10 + st.passStar + fullMonths(env, stu, cut) * CHAR_FULL_STAR; }
   function monthFirst(env) { return C.dateOf(env.now()).slice(0, 8) + '01'; }
   function charRow(env, code) {
@@ -1583,7 +1592,7 @@ var Logic = (function () {
   function starLog(env, p) {
     var stu = studentFor(env, p), st = charStats(env, stu), it = charItemsFor(env, stu, st), done = completions(env, stu), rows = [], spent = 0;
     var name = {}; classes(env).forEach(function (c) { name[c.code] = c.kind ? c.kind + '반' : c.name; });
-    (st.starRows || []).forEach(function (r) { rows.push({ d: r.d, t: '퇴근 미션', s: r.s, n: r.n }); });
+    (st.starRows || []).forEach(function (r) { rows.push({ d: r.d, t: r.t || '퇴근 미션', s: r.s, n: r.n }); });
     done.forEach(function (x) { rows.push({ d: x.date, t: '완강', s: (+x.month.slice(5)) + '월 ' + (name[x.cls] || ''), n: CHAR_FULL_STAR }); });
     it.won.forEach(function (n) { rows.push({ d: '', t: '아이템 달성', s: n, n: 10 }); });
     var bought; try { bought = env.store.all('별구매'); } catch (e) { bought = []; }

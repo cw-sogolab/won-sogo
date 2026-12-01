@@ -990,6 +990,22 @@ t('출석·완강(단풀·실전): 미션 날(같은 반 3명 이상)만 결석 
   assert.strictEqual(L.data.rows.reduce((s, x) => s + x.n, 0), L.data.total - L.data.spent, '내역 합 = 모은 별 − 쓴 별');
   T['퀴즈기록'] = []; assert.strictEqual(R('charGet', { tok }).data.fullMonths, 0, '내 기록이 없으면 완강 아님(미션 없는 달이어도)');
 });
+t('혼자 연습 별: 첫 시도 10문제마다 1개 · 같은 날 같은 범위는 첫 기록만 · 하루 5개까지 · 원외생 기록은 0', () => {
+  const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  T['퀴즈기록'] = [];
+  const base = R('charGet', { tok }).data;
+  const rec = (d, range, first, cls) => ({ '시각': d + ' 21:00', '번호': 'KM482919', '이름': '', '반': cls || '연습', '범위': '연습 · ' + range, '첫시도정답': first, '시도횟수': '1' });
+  T['퀴즈기록'] = [rec('2026-10-06', '지리 1', '20/20'), rec('2026-10-06', '지리 1', '20/20'), rec('2026-10-06', '지리 2', '9/10'), rec('2026-10-06', '지리 3', '30/30'), rec('2026-10-06', '지리 4', '30/30'), rec('2026-10-07', '지리 1', '15/20'), rec('2026-10-07', '지리 5', '30/30', '원외생')];
+  const L = R('starLog', { tok }); assert.ok(L.ok, L.error);
+  const mine = L.data.rows.filter(x => x.t === '혼자 연습');
+  assert.strictEqual(mine.filter(x => x.d === '2026-10-06').reduce((a, x) => a + x.n, 0), 5, '2 + 3 = 5 (중복·9점 제외, 상한)');
+  assert.strictEqual(mine.filter(x => x.d === '2026-10-07').reduce((a, x) => a + x.n, 0), 1);
+  assert.ok(mine.every(x => !/^연습 · /.test(x.s)));
+  const now = R('charGet', { tok }).data;
+  assert.strictEqual(L.data.total, now.starTotal);
+  assert.strictEqual(L.data.rows.reduce((a, x) => a + x.n, 0), L.data.total - L.data.spent, '내역 합 = 모은 별 − 쓴 별');
+  assert.ok(now.starTotal >= 6 && base.starTotal !== undefined);
+});
 t('완강(개념반): 그 달 숙제·주차 소테스트·월말테스트를 전부 내면 별 20 (EJU 기출은 조건 아님)', () => {
   const { T, R, tokOf, adm } = qEnv(), tok = tokOf('KM482919'), me = 'KM482919';
   T['시험'] = []; T['시험결과'] = []; T['숙제'] = []; T['숙제제출'] = []; T['퀴즈기록'] = [];
