@@ -14,6 +14,7 @@ npx supabase functions deploy api-dev --project-ref "$REF" --no-verify-jwt
 npx supabase functions deploy api-prod --project-ref "$REF" --no-verify-jwt
 echo "── 2/4 실제 기록장 데이터 · 설정 넣기"
 for f in "$@"; do echo "  $(basename "$f")"; npx supabase db query --remote="$REF" -f "$f"; done
+echo "  link-quiz-names.sql (옛 퇴근 미션 기록에 번호 채우기)"; npx supabase db query --remote="$REF" -f supabase/link-quiz-names.sql
 echo "── 3/4 본판 화면 올리기"
 sh tools/promote.sh front
 git add -A docs supabase/functions/api-prod
