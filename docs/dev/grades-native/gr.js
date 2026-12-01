@@ -123,6 +123,7 @@
     return call('login', { code: code, auto: quiet ? 1 : 0 }).then(function (r) {
       if (g !== gen) return r;   // 그 사이에 unmount·다시 mount 됨
       btn.textContent = '새로고침';
+      if (r.ok && r.ver) dver = r.ver;
       if (!r.ok) {
         if (quiet && !/번호|없는/.test(r.error)) return r;   // 인터넷이 잠깐 끊긴 것: 그려 둔 화면을 그대로 둠
         view = null;
@@ -135,7 +136,12 @@
       return r;
     });
   }
-  function firstLoad() { showLoading(); return login(false); }
+  function firstLoad() {
+    // 허브가 방금 받은 내 로그인 응답이 있으면 그것으로 바로 그림 (같은 번호일 때만) — 탭을 열 때마다 로그인이 한 번 더 나가던 것 (2026-12-01)
+    var hv = window.HubSession && typeof HubSession.fresh === 'function' ? HubSession.fresh(60000) : null;
+    if (hv && hv.tok && String(hv.code || '').toUpperCase() === String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')) { tok = hv.tok; show(hv); return Promise.resolve({ ok: true, data: hv }); }
+    showLoading(); return login(false);
+  }
 
   /** 이번 달 (한국 시간). 선생님이 다음 달 시험·숙제를 미리 등록해 둬도 학생에게는 그 달이 시작되기 전까지 안 보이게 */
   /* 이번 달 = 서버가 준 수업 기준 달(달력 개강~종강, 2026-12-01). 없으면 달력상 이번 달 (한국 시간) */
@@ -882,15 +888,17 @@
   /* ---------- 자동 갱신: 60초마다 (2026-10-30 사용자: 시험 보는 동안 본인 성적·등수를 띄워 두기 · 2026-11-30 10초 → 60초) ----------
    * 접속기록에는 안 남김(poll). 화면이 보일 때만, 사진·기출 입력 중이거나 글자 칸에 커서가 있으면 건너뜀,
    * 30분 동안 아무것도 안 만지면 멈췄다가 만지면 다시 시작. 허브의 다른 탭이 가려져 있으면(offsetParent 없음) 건너뜀 */
-  var POLL_MS = 60000, IDLE_MS = 30 * 60 * 1000, polling = false, lastTouch = Date.now(), lastJson = '';
+  var POLL_MS = 60000, IDLE_MS = 30 * 60 * 1000, polling = false, lastTouch = Date.now(), lastJson = '', dver = '';   // dver = 서버 자료 판 번호(지난 응답)
   function poll() {
     if (!root || !code || !view || polling || busy || document.hidden || $('#gr-app').hidden || !root.getClientRects().length) return;
     if (Date.now() - lastTouch > IDLE_MS || $('#gr-panel .up')) return;
     var a = document.activeElement; if (a && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     var g = gen; polling = true;
-    call('login', { code: code, auto: 1, poll: 1, tok: tok }).then(function (r) {   // 내 열쇠를 같이 보내면 서버가 새 열쇠를 만들지 않음
+    call('login', { code: code, auto: 1, poll: 1, tok: tok, ver: dver }).then(function (r) {   // 내 열쇠를 같이 보내면 서버가 새 열쇠를 만들지 않음 · ver 가 같으면 서버가 「같음」만 답함
       polling = false;
       if (g !== gen || !r || !r.ok || !view || $('#gr-panel .up')) return;
+      if (r.ver) dver = r.ver;
+      if (r.same) return;   // 바뀐 게 없음 (서버가 표를 읽지 않음)
       tok = r.data.tok || tok;
       var keep = Object.assign({}, r.data); delete keep.tok;
       var js = JSON.stringify(keep);

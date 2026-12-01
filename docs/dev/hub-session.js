@@ -53,7 +53,7 @@
     return p;
   }
   function loginNow() {
-    return post('login', { code: S.code, dev: deviceId() }).then(function (r) { if (r.ok && r.data && r.data.tok) { S.tok = r.data.tok; S.view = r.data; if (r.data.name) S.name = r.data.name; return { ok: true }; } return r.ok ? { ok: false, error: '로그인 열쇠를 받지 못했어요.' } : r; });
+    return post('login', { code: S.code, dev: deviceId() }).then(function (r) { if (r.ok && r.data && r.data.tok) { S.tok = r.data.tok; S.view = r.data; S.viewAt = Date.now(); if (r.data.name) S.name = r.data.name; return { ok: true }; } return r.ok ? { ok: false, error: '로그인 열쇠를 받지 못했어요.' } : r; });
   }
   function call(action, payload, again) {
     return ensureTok().then(function (t) {
@@ -75,6 +75,8 @@
       if (!S.tokP) S.tok = '';   // 로그인이 이미 오가는 중이면 그 응답(새 자료)을 같이 씀
       return ensureTok().then(function (t) { return t.ok ? { ok: true, data: S.view } : t; });
     },
+    /** 방금(ms 안에) 받은 로그인 응답이 있으면 그 사본 — 성적 탭이 열릴 때 로그인을 또 하지 않게 (2026-12-01). 없으면 null */
+    fresh: function (ms) { return S.view && S.tok && S.viewAt && Date.now() - S.viewAt < (ms || 60000) ? JSON.parse(JSON.stringify(Object.assign({}, S.view, { tok: S.tok }))) : null; },
     isAdmin: function () { return !!S.admin; },
     /** 내 몽글이 — 서버 charGet 한 번 받아 둠. 서버에 아직 없으면 기본값(이 기기 기억) */
     char: function (refresh) {

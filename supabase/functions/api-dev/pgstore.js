@@ -19,18 +19,21 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
   const imgs = new Map();   // 사진 경로 → {mime,b64}
   let logRows = null, propsAll = false;
   const logBy = new Map();  // 학생 번호 → 그 학생 접속기록 (readLog(code))
+  // 퀴즈기록은 학생별로만 읽음 (2026-12-01): 꾸미기·별은 그 학생(별 랭킹은 명단 학생들) 줄만, 출석·완강은 (번호, 날짜) 쌍만 — 표 전체를 읽던 것
+  const quizBy = new Map(), quizWant = new Set(); let quizDayRows = null;
   const logWant = new Set();   // 이번 판에 접속기록을 읽어야 할 번호들 — 한 번의 쿼리로 모아 읽음(2026-12-01: 별 랭킹이 학생마다 한 번씩 읽어 200번 쿼리하던 것)
   const stats = { passes: 0 };
   const RO = Logic.READONLY || {};   // 규칙이 읽기만 하는 표 (퀴즈기록) — 쓰면 오류
   const cols = t => Logic.TABLES[t] || RO[t] || (t === '접속기록' ? Logic.ACCESS_HEAD : null);
   const roCheck = t => { if (RO[t]) throw new Error('표 「' + t + '」는 읽기만 해요.'); };
   // 읽기 전용 표 읽기: 퀴즈기록 「시각」은 timestamptz 라서 한국 시각 'YYYY-MM-DD HH:MM' 글자로 (성적노트 다른 표의 시각 모양과 같게)
-  const roSql = t => 'select id, ' + RO[t].map(h => h === '시각' ? `to_char(${Q(h)} at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') as ${Q(h)}` : Q(h)).join(', ') + ' from public.' + Q(t) + ' order by id';
+  const roSql = (t, where) => 'select id, ' + RO[t].map(h => h === '시각' ? `to_char(${Q(h)} at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI') as ${Q(h)}` : Q(h)).join(', ') + ' from public.' + Q(t) + (where ? ' where ' + where : '') + ' order by id';
+  const roObj = (t, r) => { const o = {}; RO[t].forEach(h => { o[h] = S(r[h]); }); return o; };
   const logObj = r => { const o = {}; Logic.ACCESS_HEAD.forEach(h => { o[h] = S(r[h]); }); return o; };
 
   async function run(action, payload, { write, fn } = {}) {
     // 요청마다 처음부터 읽음(다른 Edge 인스턴스가 쓴 것을 놓치지 않게). 쓰기 요청은 읽기 전에 잠금부터 잡아 읽고-고치고-쓰는 사이에 끼어들지 못하게 함
-    Object.keys(base).forEach(k => delete base[k]); kv.clear(); props.clear(); imgs.clear(); logRows = null; logBy.clear(); logWant.clear(); propsAll = false; stats.passes = 0;
+    Object.keys(base).forEach(k => delete base[k]); kv.clear(); props.clear(); imgs.clear(); logRows = null; logBy.clear(); logWant.clear(); quizBy.clear(); quizWant.clear(); quizDayRows = null; propsAll = false; stats.passes = 0;
     if (write) return tx(async qq => { await qq('select pg_advisory_xact_lock(7101)'); return go(qq, true, action, payload, fn); });
     return go(q, false, action, payload, fn);
   }
@@ -92,6 +95,30 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
         logAccess: row => { accessNew.push(row); },
         // 접속기록 줄은 {시각,번호,이름,구분,기기} 객체 (Code.gs·mock 과 같은 모양 — 예전에는 배열이라 강사 「접속」 요약이 비었음).
         // code 를 주면 그 학생 줄만 (꾸미기 출석 계산 — 전체 최근 20000줄 제한에 옛 기록이 잘리지 않게)
+        quizOf: code => {   // 한 학생의 퀴즈기록 (Logic quizRowsOf). 이번 판에 부른 번호들을 한 쿼리로 모아 읽음
+          if (!RO['퀴즈기록']) return null;
+          const c = S(code);
+          if (!quizBy.has(c)) {
+            quizWant.add(c);
+            missing.set('q:codes', async () => {
+              const cs = [...quizWant].filter(x => !quizBy.has(x)); cs.forEach(x => quizBy.set(x, []));
+              for (const r of vis(await qr(roSql('퀴즈기록', '"번호" = any($1::text[])'), [cs]))) { const k = codeOf(r); if (quizBy.has(k)) quizBy.get(k).push(roObj('퀴즈기록', r)); }
+            });
+            return [];
+          }
+          return quizBy.get(c);
+        },
+        quizDays: () => {   // 출석·완강용 (번호, 한국 날짜) 쌍 — 연습·원외생·0문항 기록은 뺌 (Logic missionDays 와 같은 거르기)
+          if (!RO['퀴즈기록']) return null;
+          if (!quizDayRows) {
+            missing.set('q:days', async () => {
+              quizDayRows = vis(await qr(`select distinct "번호", to_char("시각" at time zone 'Asia/Seoul', 'YYYY-MM-DD') as d from public."퀴즈기록"
+                where "번호" <> '' and "반" not in ('원외생', '연습') and "범위" not like '연습 · %' and "첫시도정답" ~ '[0-9]+\\s*/\\s*[1-9]'`));
+            });
+            return [];
+          }
+          return quizDayRows.map(r => ({ code: codeOf(r), d: S(r.d) }));
+        },
         readLog: code => {
           if (code) {
             const c = S(code);
@@ -125,10 +152,12 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
       if (missing.size) { await Promise.all([...missing.values()].map(f => f())); continue; }
       // 저장: 사진 먼저(실패하면 DB 는 그대로), 그다음 바뀐 줄·캐시·접속기록을 한 트랜잭션으로
       await Promise.all(uploads.map(u => storage.upload(u.path, u.mime, u.b64)));   // 한꺼번에 (드라이브는 장당 2~4초 — 쓰기 잠금을 오래 잡지 않게)
-      const changed = Object.keys(work).some(t => diff(t, work[t]).any) || cacheW.size || accessNew.length;
+      const dataChanged = Object.keys(work).some(t => diff(t, work[t]).any), changed = dataChanged || cacheW.size || accessNew.length;
       if (changed) {
         const commit = async qq => {
           for (const t of Object.keys(work)) await save(qq, t, work[t]);
+          // 자료 판 번호(DATA_VER): 표 내용이 바뀔 때만 1 올림 — 성적 탭 60초 갱신이 「바뀐 게 없음」을 표를 안 읽고 알 수 있게 (2026-12-01). 로그인 열쇠·접속기록만 쓴 요청은 안 올림
+          if (dataChanged) await qq("insert into public.kv_props(k,v) values('DATA_VER','1') on conflict(k) do update set v=(coalesce(nullif(public.kv_props.v,''),'0')::bigint+1)::text");
           for (const [k, o] of cacheW) {
             if (o.v === null) await qq('delete from public.kv_cache where k=$1', [k]);
             else await qq('insert into public.kv_cache(k,v,exp) values($1,$2,now()+make_interval(secs=>$3)) on conflict(k) do update set v=excluded.v, exp=excluded.exp', [k, o.v, o.sec]);
@@ -137,7 +166,7 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
         };
         if (inTx) await commit(qr); else await tx(commit);
         // 다음 요청이 새 내용을 보게 함 (이 러너가 오래 살아 있을 때 대비)
-        Object.keys(work).forEach(t => { delete base[t]; }); kv.clear(); logRows = null; logBy.clear();
+        Object.keys(work).forEach(t => { delete base[t]; }); kv.clear(); logRows = null; logBy.clear(); quizBy.clear(); quizDayRows = null;
       }
       for (const id of removes) { try { await storage.remove(id); } catch (e) { /* 파일이 이미 없으면 그냥 둠 */ } }
       return result;
@@ -162,3 +191,13 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
   }
   return { run, stats };
 }
+
+/** 성적 탭 자동 갱신 빠른 길 (2026-12-01): 자료 판 번호(DATA_VER) + 10분 칸이 화면이 가진 ver 와 같고 열쇠가 그 학생 것이면 same=true.
+ *  ver 는 표를 읽기 「전에」 정함 — 읽는 사이에 저장이 끼면 다음 갱신에서 다시 받게 */
+export async function pollCheck(q, payload, nowMs = Date.now()) {
+  const tok = S(payload.tok), code = S(payload.code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const [r] = await q("select (select v from public.kv_props where k='DATA_VER') as dv, (select v from public.kv_cache where k=$1 and exp>now()) as who", ['stu:' + tok]);
+  const ver = S((r && r.dv) || '0') + '|' + Math.floor(nowMs / 600000);
+  return { ver, same: S(payload.poll) === '1' && !!tok && S(payload.ver) === ver && !!r && S(r.who) === code };
+}
+

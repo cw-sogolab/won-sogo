@@ -3,7 +3,7 @@
 import postgres from "npm:postgres@3.4.4";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Logic } from "./engine.js";
-import { makeRunner } from "./pgstore.js";
+import { makeRunner, pollCheck } from "./pgstore.js";
 import * as quiz from "./quiz.js";
 import { makeStorage } from "./photostore.js";
 
@@ -83,6 +83,13 @@ Deno.serve(async (req) => {
       await q("delete from public.kv_cache where exp < now()");   // 기한 지난 캐시 줄 치우기(지우는 곳이 없어 계속 쌓였음)
       return json({ ok: true, data: { job: "keepalive", time: new Date().toISOString() } });
     } catch (e) { console.error(e); return json({ ok: false, error: errText(e) }); }
+  }
+  // 성적 탭 자동 갱신(login + poll): 자료 판 번호와 10분 칸(마감 지남·이번 달처럼 시간으로 바뀌는 것)이 지난번과 같고 열쇠가 맞으면 표를 안 읽고 「같음」만 (2026-12-01)
+  if (action === "login") {
+    let ver = "";
+    try { const pc = await pollCheck(q, payload); ver = pc.ver; if (pc.same) return json({ ok: true, same: true, ver }); } catch (e) { console.error("pollCheck", e); }
+    try { const res = await run(action, payload, { write: WRITES.has(action) }) as Record<string, unknown>; if (res && res.ok && ver) res.ver = ver; return json(res); }
+    catch (e) { console.error(action, e); return json({ ok: false, error: errText(e) }); }
   }
   if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString() }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   try {
