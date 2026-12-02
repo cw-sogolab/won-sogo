@@ -1257,7 +1257,7 @@
         window.SeisekiMock = Object.assign({}, before || {}, { api: function (action) { return Promise.resolve(action === 'login' ? { ok: true, data: JSON.parse(JSON.stringify(data)) } : { ok: false, error: '미리보기에서는 쓸 수 없어요.' }); } });
         prevRestore = function () { if (before === undefined) delete window.SeisekiMock; else window.SeisekiMock = before; };
         host.innerHTML = '<div class="ga-prev"></div>';
-        window.HubGrades.mount($('.ga-prev', host), { code: data.code, name: data.name, apiUrl: '', env: env, demo: true });
+        window.HubGrades.mount($('.ga-prev', host), { code: data.code, name: data.name, apiUrl: '', env: env, demo: true, char: data.char || null });
       }
       if (window.HubGrades) return go();
       loadScript(GRADES_JS).then(go, function () { if (seq === prevSeq) host.innerHTML = '<div class="card"><p class="msg err" role="alert">학생 화면 모듈(gr.js)을 불러오지 못했어요.</p></div>'; });
