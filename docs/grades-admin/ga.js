@@ -467,7 +467,7 @@
         return '<button type="button" class="tab" data-pick="' + esc(e.id) + '" aria-selected="' + (ex && e.id === ex.id) + '">' + esc(e.label) + (n ? ' <small>' + n + '명</small>' : '') + '</button>';
       }).join('') + '</div>' : '';
       var add = realPicker('e', entryRound, entryDecade, function (p) { return exs.filter(function (e) { return sameLabel(e.label, p.label); })[0]; }, ex ? ex.label : '', others, ex ? ex.id : '');
-      picker = monthChips + '<details class="manual"' + (entryPickOpen || !exs.length ? ' open' : '') + ' id="ga-pickMore"><summary>다른 기출 고르기 <span class="meta">(이 달에 처음 고르는 기출은 D·E에 같이 등록돼요)</span></summary>' + add + '</details>';
+      picker = monthChips + '<details class="manual"' + (entryPickOpen || !exs.length ? ' open' : '') + ' id="ga-pickMore"><summary>다른 기출 고르기 <span class="meta">(이 달에 처음 고르는 기출은 실전반에 한 번에 등록돼요)</span></summary>' + add + '</details>';
       if (!ex) {
         $('#ga-view').innerHTML = '<div class="card">' + head + picker + blank('이 달 실전반 ' + esc(entrySub) + ' 시험이 아직 없어요.<br>위에서 회차·연도를 고르면 등록되고 바로 입력할 수 있어요.', 'm-cactus') + '<p id="ga-emsg" class="msg" role="status"></p></div>';
         bindHead(); bindReal(); return;
@@ -771,7 +771,7 @@
       // 1회·2회 → 2020·2010·2000년대 → 연도(내림차순)
       var list = papers.filter(function (p) { var j = p.ban === '실전' && ejuOf(p.label); return j && j.r === examRound && decadeOf(j.y) === examDecade; })
         .sort(function (a, b) { return ejuOf(b.label).y - ejuOf(a.label).y; });
-      h += '<p class="meta" style="margin-top:12px">답지가 있는 기출 목록이에요. 「이 달 등록됨」만 이번 달에 본 시험이고, 나머지는 아직 이 달 시험이 아니에요. 「답안 입력」에서 회차·연도를 고르면 D·E에 같이 바로 등록돼서 여기서 따로 누를 필요는 없어요.</p>' +
+      h += '<p class="meta" style="margin-top:12px">답지가 있는 기출 목록이에요. 「이 달 등록됨」만 이번 달에 본 시험이고, 나머지는 아직 이 달 시험이 아니에요. 「답안 입력」에서 회차·연도를 고르면 실전반에 바로 등록돼서 여기서 따로 누를 필요는 없어요.</p>' +
         '<div class="chiprow" aria-label="회차">' + ['1', '2'].map(function (r) { return '<button type="button" class="tab" data-xr="' + r + '" aria-selected="' + (r === examRound) + '">' + r + '회</button>'; }).join('') + '</div>' +
         '<div class="chiprow decs" aria-label="연대">' + ['2020', '2010', '2000'].map(function (d) { return '<button type="button" class="tab" data-xd="' + d + '" aria-selected="' + (d === examDecade) + '">' + d + '년대</button>'; }).join('') + '</div>' +
         (list.length ? '<div class="plist">' + list.map(function (p) {
@@ -1495,7 +1495,7 @@
     return Plan.build({ ym: ym, kind: c.kind, subj: subj, ban: realSuffix(c.code), time: c.time, cal: D.cal || {}, bank: D.plans || {} });
   }
   /* ---------- 문항 분석: 시험 하나의 문항마다 이 반 정답률 vs 누적 정답률, 많이 고른 오답 (계산은 Logic.itemStats) ---------- */
-  var itemKind = '', itemExam = '', itemSort = 'n';
+  var itemKind = '', itemExam = '', itemSort = 'n', itemBan = '';   // itemBan: 실전반만 — '' = D·E 통합, 아니면 반 코드
   var CIRC = { '1': '①', '2': '②', '3': '③', '4': '④', '5': '⑤', '6': '⑥' };
   function circ(ch) { return CIRC[ch] || ch; }
   var FLAG = { low: ['이 반 낮음', 'no'], below: ['누적보다 낮음', 'late'], cumLow: ['누적도 낮음', 'wait'], trap: ['오답 쏠림', 'blue'] };
@@ -1514,20 +1514,28 @@
       '<div class="seg" role="tablist" aria-label="반 종류">' + KINDS.map(function (k) { return '<button type="button" role="tab" data-ik="' + k[0] + '" aria-selected="' + (k[0] === itemKind) + '">' + k[1] + '</button>'; }).join('') + '</div>';
     if (!exs.length) { $('#ga-view').innerHTML = h + blank('이 달 ' + esc(itemKind) + '반에 답안이 들어간 시험이 없어요.', 'm-cactus') + '</div>'; bindItem(); return; }
     h += '<div class="fields" style="margin-top:14px"><div><label for="ga-iE">시험</label><select id="ga-iE">' + exs.map(function (e) {
-      return '<option value="' + esc(e.id) + '"' + (e.id === itemExam ? ' selected' : '') + '>' + esc((itemKind === '실전' ? '실전반(D·E)' : (subjOf(e.label) && cls(e.cls) && cls(e.cls).time ? '[' + cls(e.cls).time + '] ' + subjOf(e.label) : clsName(e.cls))) + ' · ' + e.label) + ' (' + withRes[e.id] + '명)</option>';
+      return '<option value="' + esc(e.id) + '"' + (e.id === itemExam ? ' selected' : '') + '>' + esc((itemKind === '실전' ? '실전반' : (subjOf(e.label) && cls(e.cls) && cls(e.cls).time ? '[' + cls(e.cls).time + '] ' + subjOf(e.label) : clsName(e.cls))) + ' · ' + e.label) + ' (' + withRes[e.id] + '명)</option>';
     }).join('') + '</select></div></div>';
-    var A = Logic.itemStats(D, itemExam);
+    var banList = [];
+    if (itemKind === '실전') {   // 실전반: 통합 / D / E 로 나눠 보기 (시험 이름·달이 같은 반들 중 답안이 있는 반만)
+      var ce = D.exams.filter(function (e) { return e.id === itemExam; })[0], ck = ce ? String(ce.label).replace(/\s+/g, '') : '';
+      D.exams.forEach(function (e) { if (ce && e.month === ce.month && String(e.label).replace(/\s+/g, '') === ck && withRes[e.id] && banList.indexOf(e.cls) < 0 && cls(e.cls) && cls(e.cls).kind === '실전') banList.push(e.cls); });
+      banList.sort();
+      if (banList.indexOf(itemBan) < 0) itemBan = '';
+      if (banList.length > 1) h += '<div class="chiprow" style="margin-top:12px" aria-label="실전반 보기">' + [['', '통합']].concat(banList.map(function (c) { return [c, 'D·E'.indexOf(realSuffix(c)) >= 0 ? realSuffix(c) + '반' : realSuffix(c)]; })).map(function (o) { return '<button type="button" class="tab" data-ib="' + esc(o[0]) + '" aria-selected="' + (o[0] === itemBan) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+    }
+    var A = Logic.itemStats(D, itemExam, itemKind === '실전' ? itemBan : '');
     if (!A) { $('#ga-view').innerHTML = h + '<p class="empty">문항 수가 없는 시험이에요.</p></div>'; bindItem(); return; }
     function cnt(x) { return x.rate === null || !x.t ? '' : Math.round(x.rate * x.t / 100) + '/' + x.t + '명'; }   // 이 문항을 맞힌 사람 / 답안이 있는 사람
     function avgN(a) { return a.avg === null ? '' : (Math.round(a.avg * A.total / 10) / 10) + ' / ' + A.total + '개'; }   // 평균 맞힌 개수 / 문항 수
     var real = A.kind === '실전', noItems = !A.items.some(function (it) { return it.here.t; }), hasCum = A.cum.n > A.here.n;   // 다른 달·반 기록이 있어야 누적이 의미 있음
     h += '<div class="tiles four itiles">' +
-      '<div class="tile"><span>' + (real ? '실전반(D·E)' : '이 반') + '</span><b>' + (A.here.avg === null ? '-' : A.here.avg + '<small>%</small>') + '</b><em>' + A.here.n + '명 평균 정답률' + (A.here.avg === null ? '' : ' · 평균 ' + avgN(A.here) + ' 맞힘') + '</em></div>' +
+      '<div class="tile"><span>' + (real ? '실전반' + (itemBan ? ' ' + realSuffix(itemBan) : ' 통합') : '이 반') + '</span><b>' + (A.here.avg === null ? '-' : A.here.avg + '<small>%</small>') + '</b><em>' + A.here.n + '명 평균 정답률' + (A.here.avg === null ? '' : ' · 평균 ' + avgN(A.here) + ' 맞힘') + '</em></div>' +
       '<div class="tile"><span>누적 (같은 시험 모든 달·반)</span><b>' + (!hasCum || A.cum.avg === null ? '-' : A.cum.avg + '<small>%</small>') + '</b><em>' + (hasCum ? A.cum.n + '명 · 평균 ' + avgN(A.cum) : '이 시험은 이 반 기록뿐이에요') + '</em></div>' +
       '<div class="tile"><span>이 반 낮은 문항</span><b>' + A.items.filter(function (it) { return it.flags.indexOf('low') >= 0 || it.flags.indexOf('below') >= 0; }).length + '<small>개</small></b><em>정답률 ' + 50 + '% 미만 · 누적보다 15%p↓</em></div>' +
       '<div class="tile"><span>오답 쏠림</span><b>' + A.items.filter(function (it) { return it.flags.indexOf('trap') >= 0; }).length + '<small>개</small></b><em>같은 오답을 30% 이상</em></div></div>';
     if (noItems) h += '<p class="msg">이 시험은 답안·틀린 번호 기록이 없어서(점수만 옮겨 온 성적) 문항별로는 볼 수 없어요.</p>';
-    h += '</div>' + rankCard(itemExam);
+    h += '</div>' + rankCard(itemExam, itemKind === '실전' ? itemBan : '');
     if (!noItems) {
       // 눈여겨볼 문항은 10개까지: 이 반 정답률 낮은 순 → 같으면 표시가 많은 순 (나머지는 아래 전체 표에서)
       var flaggedAll = A.items.filter(function (it) { return it.flags.length; }).sort(function (a, b) { return ((a.here.rate === null ? 101 : a.here.rate) - (b.here.rate === null ? 101 : b.here.rate)) || (b.flags.length - a.flags.length); });
@@ -1563,23 +1571,24 @@
     bindItem();
   }
   /** 이 시험 등수 (2026-10-27 사용자): 그 반·그 시험 학생을 점수 높은 순으로, 같은 점수는 같은 등수 (학생 화면 등수와 같은 기준). 실전반은 D·E 합쳐서 */
-  function rankCard(examId) {
+  function rankCard(examId, only) {
     var e0 = D.exams.filter(function (e) { return e.id === examId; })[0]; if (!e0) return '';
     var real = cls(e0.cls).kind === '실전', key = function (x) { return String(x.label).replace(/\s+/g, ''); };
-    var ids = {}; D.exams.forEach(function (e) { if (e.id === e0.id || (real && e.month === e0.month && cls(e.cls).kind === '실전' && key(e) === key(e0) && e.total === e0.total)) ids[e.id] = e; });
+    var ids = {}; D.exams.forEach(function (e) { if (e.id === e0.id || (real && e.month === e0.month && cls(e.cls).kind === '실전' && key(e) === key(e0) && e.total === e0.total && (!only || e.cls === only))) ids[e.id] = e; });
     var rows = D.results.filter(function (r) { return ids[r.exam] && !(ids[r.exam].total && r.score > ids[r.exam].total); }).map(function (r) { var s = stu(r.code); return { name: s ? s.name : r.code, score: r.score, wrong: r.wrong ? r.wrong.length : 0, retry: r.retry ? ids[r.exam] && ids[r.exam].key ? Core.grade(ids[r.exam].key, r.answers).wrong.filter(function (w) { return r.retry.charAt(w.n - 1) === w.key; }).length : 0 : null }; });
     if (!rows.length) return '';
     rows.sort(function (a, b) { return b.score - a.score || a.name.localeCompare(b.name); });
     rows.forEach(function (r) { r.rank = 1 + rows.filter(function (x) { return x.score > r.score; }).length; });
-    return '<div class="card"><h2>등수 <span class="meta">' + (real ? '실전반(D·E) ' : '이 반 ') + rows.length + '명 · 점수 높은 순, 같은 점수는 같은 등수 · <span class="pill ok">1~5등</span> <span class="pill mid">중간</span> <span class="pill no">마지막 5명</span></span></h2>' +
+    return '<div class="card"><h2>등수 <span class="meta">' + (real ? '실전반' + (only ? ' ' + realSuffix(only) : ' 통합') + ' ' : '이 반 ') + rows.length + '명 · 점수 높은 순, 같은 점수는 같은 등수 · <span class="pill ok">1~5등</span> <span class="pill mid">중간</span> <span class="pill no">마지막 5명</span></span></h2>' +
       '<div class="tw"><table><thead><tr><th class="num">등수</th><th>이름</th><th class="num">점수</th><th class="num">틀린 문항</th><th class="num">오답 고침</th></tr></thead><tbody>' +
       rows.map(function (r, i) { var tone = r.rank <= 5 ? 'ok' : i >= rows.length - 5 ? 'no' : 'mid'; return '<tr><td class="num"><span class="pill ' + tone + '">' + r.rank + '</span></td><td>' + esc(r.name) + '</td><td class="num">' + r.score + ' / ' + e0.total + '</td><td class="num">' + r.wrong + '</td><td class="num">' + (r.retry === null ? '' : r.retry + ' / ' + r.wrong) + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>';
   }
   function bindItem() {
-    all('#ga-view [data-ik]').forEach(function (b) { b.onclick = function () { itemKind = b.getAttribute('data-ik'); itemExam = ''; vItem(); }; });
+    all('#ga-view [data-ik]').forEach(function (b) { b.onclick = function () { itemKind = b.getAttribute('data-ik'); itemExam = ''; itemBan = ''; vItem(); }; });
+    all('#ga-view [data-ib]').forEach(function (b) { b.onclick = function () { itemBan = b.getAttribute('data-ib'); vItem(); }; });
     all('#ga-view [data-is]').forEach(function (b) { b.onclick = function () { itemSort = b.getAttribute('data-is'); vItem(); }; });
-    var sel = $('#ga-iE'); if (sel) sel.onchange = function () { itemExam = sel.value; vItem(); };
+    var sel = $('#ga-iE'); if (sel) sel.onchange = function () { itemExam = sel.value; itemBan = ''; vItem(); };
   }
 
   function vPlan() { withLibs(['plan'], vPlan2); }

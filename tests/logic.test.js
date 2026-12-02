@@ -566,6 +566,8 @@ t('실전반 D·E 는 하나로: 같은 달 같은 이름 시험이면 반 평�
   assert.deepStrictEqual([t.n, t.rank], [4, 2], 'E반 만점 학생까지 4명, 박테스트는 2등');
   const B = Logic.handle(e, 'adminLogin', { password: 'demo', dev: 'g' }).data.boot;
   assert.strictEqual(Logic.itemStats(B, 'E5').here.n, 4, '문항 분석도 D·E 합쳐서');
+  assert.strictEqual(Logic.itemStats(B, 'E5', 'SJ-E').here.n, 1, '반을 지정하면 그 반만');
+  assert.strictEqual(Logic.itemStats(B, 'E5', 'SJ-D').here.n, 3, 'D반만');
 });
 t('실전반 달마다 환산점수 평균·등수 (D·E 합쳐서, 그 달 시험을 본 학생 중)', () => {
   const e = Mock.seed(Mock.createEnv()), v = Logic.handle(e, 'login', { code: 'BD774119' }).data;

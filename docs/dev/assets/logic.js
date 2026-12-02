@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '76de4cbebf';
+  var VERSION = 'd12ec5082f';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -268,7 +268,7 @@ var Logic = (function () {
    *  flags: low(그 반 정답률 50% 미만) · below(누적보다 15%p 이상 낮음) · cumLow(누적 50% 미만) · trap(한 오답에 30% 이상 몰림)
  *  — 이 반은 4명, 누적은 6명 이상 답했을 때만 */
   var ITEM_LOW = 50, ITEM_BELOW = 15, ITEM_TRAP = 30, ITEM_MIN = 4, ITEM_MIN_CUM = 6;   // 몇 명 안 되는 반에서 한 명 차이로 표시되지 않게
-  function itemStats(D, id) {
+  function itemStats(D, id, only) {
     loadCore();
     var kindOf = {}, e = null;
     (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
@@ -298,7 +298,7 @@ var Logic = (function () {
       }
     }
     // 실전반은 D·E 를 하나로: 「이 반」 = 그 달 같은 이름 실전 시험 전체 (2026-10-22 사용자)
-    function isHere(x) { return x.id === e.id || (kind === '실전' && x.month === e.month); }
+    function isHere(x) { return kind === '실전' ? (x.month === e.month && (!only || x.cls === only)) : x.id === e.id; }   // only = 실전반 한 반(D 또는 E)만 볼 때 그 반 코드
     (D.results || []).forEach(function (r) {
       var x = sameId[r.exam]; if (!x) return;
       add(cum, r, x);
