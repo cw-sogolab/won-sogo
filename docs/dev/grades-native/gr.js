@@ -101,6 +101,7 @@
       catch (e) { el.innerHTML = ''; el.hidden = true; }
     }
     if (d) return paint(d);
+    if (opts && opts.char) return paint({ state: opts.char.state, show: true });   // 강사 미리보기: 내 몽글이가 아니라 그 학생 것
     if (!window.HubMongle || !window.HubSession || typeof HubSession.char !== 'function') { el.hidden = true; return; }
     var g = gen;
     Promise.resolve(HubSession.char()).then(function (r) { if (g === gen) paint(r); }, function () { el.hidden = true; });

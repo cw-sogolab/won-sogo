@@ -467,7 +467,7 @@
         return '<button type="button" class="tab" data-pick="' + esc(e.id) + '" aria-selected="' + (ex && e.id === ex.id) + '">' + esc(e.label) + (n ? ' <small>' + n + '명</small>' : '') + '</button>';
       }).join('') + '</div>' : '';
       var add = realPicker('e', entryRound, entryDecade, function (p) { return exs.filter(function (e) { return sameLabel(e.label, p.label); })[0]; }, ex ? ex.label : '', others, ex ? ex.id : '');
-      picker = monthChips + '<details class="manual"' + (entryPickOpen || !exs.length ? ' open' : '') + ' id="ga-pickMore"><summary>다른 기출 고르기 <span class="meta">(이 달에 처음 고르는 기출은 실전반에 한 번에 등록돼요)</span></summary>' + add + '</details>';
+      picker = monthChips + '<details class="manual"' + (entryPickOpen || !exs.length ? ' open' : '') + ' id="ga-pickMore"><summary>다른 기출 고르기</summary>' + add + '</details>';
       if (!ex) {
         $('#ga-view').innerHTML = '<div class="card">' + head + picker + blank('이 달 실전반 ' + esc(entrySub) + ' 시험이 아직 없어요.<br>위에서 회차·연도를 고르면 등록되고 바로 입력할 수 있어요.', 'm-cactus') + '<p id="ga-emsg" class="msg" role="status"></p></div>';
         bindHead(); bindReal(); return;
