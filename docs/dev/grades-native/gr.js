@@ -706,8 +706,7 @@
       if (!x) { box.innerHTML = '<p class="empty">이 과목 기출은 아직 준비 중이에요.</p>'; return; }
       var ans = {}, rows = '';
       for (var n = 1; n <= x.n; n++) rows += '<div class="prow"><span class="pn">' + n + '번</span>' + [1, 2, 3, 4].map(function (v) { return '<button type="button" class="pc" data-n="' + n + '" data-v="' + v + '" aria-pressed="false">' + v + '</button>'; }).join('') + '</div>';
-      var needChk = !!w.checkTotal && (w.check === null || w.check === undefined);   // 개념반 확인 문제 점수도 필수 (2026-12-03)
-    box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(x.label) + '</b> · ' + x.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
+      box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(x.label) + '</b> · ' + x.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
         '<p class="msg" id="gr-pMsg" role="status"></p><button id="gr-pSend" class="btn block" type="button">제출하기</button></div>';
       all('.pgrid .pc', box).forEach(function (b) { b.onclick = function () {
         var k = b.getAttribute('data-n'), v = b.getAttribute('data-v'), on = ans[k] === v;
@@ -831,7 +830,8 @@
     view.classes.forEach(function (c) { c.hw.forEach(function (x) { if (x.id === hwId) w = x; }); });
     all('#gr-panel .upbox').forEach(function (b) { b.innerHTML = ''; });
     var box = $('#gr-panel [data-box="' + hwId + '"]');
-    var needCnt = !w.done || w.count === null;   // 맞은 개수는 처음 낼 때, 그리고 아직 개수가 없는 숙제(선생님 대리 입력 등)에 사진을 더할 때 필수 (2026-11-30)
+    var needCnt = !w.done || w.count === null;
+    var needChk = !!w.checkTotal && (w.check === null || w.check === undefined);   // 개념반 확인 문제 점수도 필수 (2026-12-03)   // 맞은 개수는 처음 낼 때, 그리고 아직 개수가 없는 숙제(선생님 대리 입력 등)에 사진을 더할 때 필수 (2026-11-30)
     box.innerHTML = '<div class="up"><p class="uphint">문제집을 <b>한 쪽씩 바로 찍어</b> 올려요. 문항 번호가 보이게 찍어 주세요. 앨범에 있던 사진은 올릴 수 없어요.</p>' +
       '<label class="btn sub block cam" for="gr-ph">📷 사진 찍기' + (w.done && w.photos ? '' : ' <span class="req">필수</span>') + '</label><input id="gr-ph" class="vh" type="file" accept="image/*" capture="environment">' +
       '<div id="gr-th" class="thumbs"></div><p id="gr-phMsg" class="msg" role="status"></p>' +
