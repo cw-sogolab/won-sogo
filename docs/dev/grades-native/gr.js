@@ -706,7 +706,8 @@
       if (!x) { box.innerHTML = '<p class="empty">이 과목 기출은 아직 준비 중이에요.</p>'; return; }
       var ans = {}, rows = '';
       for (var n = 1; n <= x.n; n++) rows += '<div class="prow"><span class="pn">' + n + '번</span>' + [1, 2, 3, 4].map(function (v) { return '<button type="button" class="pc" data-n="' + n + '" data-v="' + v + '" aria-pressed="false">' + v + '</button>'; }).join('') + '</div>';
-      box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(x.label) + '</b> · ' + x.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
+      var needChk = !!w.checkTotal && (w.check === null || w.check === undefined);   // 개념반 확인 문제 점수도 필수 (2026-12-03)
+    box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(x.label) + '</b> · ' + x.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
         '<p class="msg" id="gr-pMsg" role="status"></p><button id="gr-pSend" class="btn block" type="button">제출하기</button></div>';
       all('.pgrid .pc', box).forEach(function (b) { b.onclick = function () {
         var k = b.getAttribute('data-n'), v = b.getAttribute('data-v'), on = ans[k] === v;
@@ -835,7 +836,7 @@
       '<label class="btn sub block cam" for="gr-ph">📷 사진 찍기' + (w.done && w.photos ? '' : ' <span class="req">필수</span>') + '</label><input id="gr-ph" class="vh" type="file" accept="image/*" capture="environment">' +
       '<div id="gr-th" class="thumbs"></div><p id="gr-phMsg" class="msg" role="status"></p>' +
       '<label for="gr-cnt">채점해 본 맞은 개수' + (w.total ? ' (' + w.total + '문 중)' : '') + (needCnt ? ' <span class="req">필수</span>' : ' <span class="opt">(비우면 그대로)</span>') + '</label><input id="gr-cnt" type="number" inputmode="numeric" min="0"' + (w.total ? ' max="' + w.total + '"' : '') + '>' +
-      (w.checkTotal ? '<label for="gr-chk">확인 문제 맞은 개수 (' + w.checkTotal + '문 중) <span class="opt">' + (w.check !== null && w.check !== undefined ? '(비우면 그대로)' : '(풀었으면 적어 주세요)') + '</span></label><input id="gr-chk" type="number" inputmode="numeric" min="0" max="' + w.checkTotal + '">' : '') +
+      (w.checkTotal ? '<label for="gr-chk">확인 문제 맞은 개수 (' + w.checkTotal + '문 중) ' + (needChk ? ' <span class="req">필수</span>' : ' <span class="opt">(비우면 그대로)</span>') + '</label><input id="gr-chk" type="number" inputmode="numeric" min="0" max="' + w.checkTotal + '">' : '') +
       '<button id="gr-send" class="btn block" type="button">제출하기</button><div class="bar" hidden><i></i></div><p id="gr-upMsg" class="msg" role="status"></p></div>';
     var files = [];
     function drawThumbs() {
@@ -858,8 +859,9 @@
     };
     $('#gr-send').onclick = function () {
       var msg = $('#gr-upMsg'), btn = $('#gr-send'), bar = box.querySelector('.bar'), fill = bar.querySelector('i');
-      var noPh = !files.length, noCnt = $('#gr-cnt').value.trim() === '' && needCnt;   // 사진과 맞은 개수 둘 다 있어야 제출 — 어느 하나라도 없으면 사진을 올리지 않고 멈춤
-      if (noPh || noCnt) { msg.className = 'msg err'; msg.textContent = noPh && noCnt ? '사진과 맞은 개수를 모두 넣어 주세요.' : noPh ? '사진을 찍어 주세요.' : '맞은 개수를 적어 주세요.'; return; }
+      var noPh = !files.length, noCnt = $('#gr-cnt').value.trim() === '' && needCnt, noChk = needChk && $('#gr-chk').value.trim() === '';   // 사진·맞은 개수·(개념반) 확인 문제 점수가 다 있어야 제출 — 하나라도 없으면 사진을 올리지 않고 멈춤
+      var miss = [noPh ? '사진' : '', noCnt ? '맞은 개수' : '', noChk ? '확인 문제 맞은 개수' : ''].filter(Boolean);
+      if (miss.length) { msg.className = 'msg err'; msg.textContent = '아직 안 넣은 것: ' + miss.join(', ') + '. 모두 넣어 주세요.'; return; }
       setBusy(btn, true, '올리는 중…'); bar.hidden = false; msg.className = 'msg'; msg.textContent = '';
       var start = (w.photos || 0) + 1, i = 0, sent = 0, hashes = [], skipped = 0;
       function next() {

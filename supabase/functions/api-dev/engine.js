@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '9a12785952';
+  var VERSION = '6d10ccf73c';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1020,9 +1020,10 @@ var Logic = (function () {
     var prev = hwSubs(env).filter(function (x) { return x.hw === h.id && x.code === stu.code; })[0], now = stamp(env);
     if (count === '' && prev && prev.count !== null) count = prev.count;   // 사진만 더 올릴 때는 맞은 개수 그대로
     if (count === '') return fail('맞은 개수를 적어 주세요.');   // 사진과 맞은 개수 둘 다 있어야 제출 (2026-11-30 선생님)
-    // 확인 문제 점수(개념반): 비워 두면 전에 낸 값 그대로 — 일문일답만 먼저 내고 나중에 넣을 수 있음
+    // 확인 문제 점수(개념반): 처음 낼 때 필수, 낸 적이 있으면 비워 두면 그대로 (2026-12-03 선생님)
     var check = '';
     if (h.checkTotal) check = S(p.check) !== '' ? Math.max(0, Math.min(h.checkTotal, Math.round(num(p.check)))) : (prev && prev.check !== null ? prev.check : '');
+    if (h.checkTotal && check === '') return fail('확인 문제 맞은 개수를 적어 주세요.');
     upsert(env, '숙제제출', function (r) { return S(r['숙제ID']) === h.id && S(r['번호']) === stu.code; },
       { '숙제ID': h.id, '번호': stu.code, '맞은개수': count, '확인문제': check, '사진수': photos, '확인': 'N', '대리입력': 'N', '최종제출일': now,
         '처음제출일': prev && !prev.proxy && prev.first ? prev.first : now });

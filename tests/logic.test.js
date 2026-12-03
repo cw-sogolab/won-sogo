@@ -271,10 +271,11 @@ t('숙제 등록·사진 제출·마무리·확인', () => {
   assert.ok(H('hwPhoto', { code: c, hw: hw.id, order: 1, mime: 'image/jpeg', b64: '/9j/AAAA' }).ok);
   const p2 = H('hwPhoto', { code: c, hw: hw.id, order: 2, mime: 'image/jpeg', b64: '/9j/AAAA' }); assert.ok(p2.ok); assert.strictEqual(p2.data.check, null, '사진 확인 기능 없음');
   const noCnt = H('hwFinish', { code: c, hw: hw.id, count: '' }); assert.ok(!noCnt.ok && /맞은 개수/.test(noCnt.error), '맞은 개수 없이 마무리 불가(사진·개수 둘 다 필수)');
-  const fin = H('hwFinish', { code: c, hw: hw.id, count: 40 }); assert.ok(fin.ok, fin.error);
+  const noChk = H('hwFinish', { code: c, hw: hw.id, count: 40 }); assert.ok(!noChk.ok && /확인 문제/.test(noChk.error), '개념반은 확인 문제 점수 필수');
+  const fin = H('hwFinish', { code: c, hw: hw.id, count: 40, check: 8 }); assert.ok(fin.ok, fin.error);
   const mine = fin.data.classes.filter(x => x.code === 'GN-HM')[0].hw[0]; assert.ok(mine.done); assert.strictEqual(mine.photos, 2);
   // 개념반 숙제: 확인 문제 점수(10문) — 비우면 그대로, 10을 넘지 않음
-  assert.strictEqual(mine.checkTotal, 10); assert.strictEqual(mine.check, null);
+  assert.strictEqual(mine.checkTotal, 10); assert.strictEqual(mine.check, 8);
   const hwOf = r => r.data.classes.filter(x => x.code === 'GN-HM')[0].hw[0];
   assert.strictEqual(hwOf(H('hwFinish', { code: c, hw: hw.id, count: 40, check: 12 })).check, 10);
   assert.strictEqual(hwOf(H('hwFinish', { code: c, hw: hw.id, count: 40, check: 7 })).check, 7);
@@ -338,7 +339,7 @@ t('숙제 마감·늦음: 처음 낸 시각 기준, 대신 입력은 늦음 아�
   assert.strictEqual(h1.due, '2026-10-27 20:20');
   const code = 'TR520615';
   assert.ok(X('hwPhoto', { code, hw: h1.id, order: 1, b64: '/9j/AAAA' }).ok);
-  let v = X('hwFinish', { code, hw: h1.id, count: 5 }); assert.ok(v.ok, v.error);
+  let v = X('hwFinish', { code, hw: h1.id, count: 5, check: 9 }); assert.ok(v.ok, v.error);
   let w = v.data.classes.filter(c => c.code === 'GN-HM')[0].hw.filter(x => x.id === h1.id)[0];
   assert.strictEqual(w.late, false); assert.strictEqual(w.due, '2026-10-27 20:20');
   now = new Date('2026-10-28T09:00:00+09:00');   // 마감 뒤에 사진 더 올려도 처음 낸 시각 그대로 → 늦음 아님
@@ -349,7 +350,7 @@ t('숙제 마감·늦음: 처음 낸 시각 기준, 대신 입력은 늦음 아�
   let w2 = X('login', { code: c2, dev: 'l2' }).data.classes.filter(c => c.code === 'GN-HM')[0].hw.filter(x => x.id === h1.id)[0];
   assert.ok(w2.overdue && !w2.done, '마감 지났는데 안 냄');
   assert.ok(X('hwPhoto', { code: c2, hw: h1.id, order: 1, b64: '/9j/AAAC' }).ok);
-  w2 = X('hwFinish', { code: c2, hw: h1.id, count: 3 }).data.classes.filter(c => c.code === 'GN-HM')[0].hw.filter(x => x.id === h1.id)[0];
+  w2 = X('hwFinish', { code: c2, hw: h1.id, count: 3, check: 9 }).data.classes.filter(c => c.code === 'GN-HM')[0].hw.filter(x => x.id === h1.id)[0];
   assert.ok(w2.late && w2.done, '늦게 냄');
   assert.ok(X('bootstrap', { token: tk }).data.hwSubs.filter(s => s.hw === h1.id && s.code === c2)[0].late);
   assert.ok(X('proxyHw', { token: tk, hw: h1.id, code: 'BD774119', count: 2 }).data.late === false);
