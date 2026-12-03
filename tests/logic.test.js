@@ -273,6 +273,12 @@ t('숙제 등록·사진 제출·마무리·확인', () => {
   const noCnt = H('hwFinish', { code: c, hw: hw.id, count: '' }); assert.ok(!noCnt.ok && /맞은 개수/.test(noCnt.error), '맞은 개수 없이 마무리 불가(사진·개수 둘 다 필수)');
   const fin = H('hwFinish', { code: c, hw: hw.id, count: 40 }); assert.ok(fin.ok, fin.error);
   const mine = fin.data.classes.filter(x => x.code === 'GN-HM')[0].hw[0]; assert.ok(mine.done); assert.strictEqual(mine.photos, 2);
+  // 개념반 숙제: 확인 문제 점수(10문) — 비우면 그대로, 10을 넘지 않음
+  assert.strictEqual(mine.checkTotal, 10); assert.strictEqual(mine.check, null);
+  const hwOf = r => r.data.classes.filter(x => x.code === 'GN-HM')[0].hw[0];
+  assert.strictEqual(hwOf(H('hwFinish', { code: c, hw: hw.id, count: 40, check: 12 })).check, 10);
+  assert.strictEqual(hwOf(H('hwFinish', { code: c, hw: hw.id, count: 40, check: 7 })).check, 7);
+  assert.strictEqual(hwOf(H('hwFinish', { code: c, hw: hw.id, count: 41, check: '' })).check, 7, '비우면 그대로');
   assert.ok(H('setChecked', { token, hw: hw.id, code: c, checked: true }).ok);
   assert.strictEqual(H('hwPhotos', { token, hw: hw.id, code: c }).data.length, 2);
   // 다시 내며 화면이 순서를 1부터 다시 보내도 서버가 3번째로 저장 (예전엔 1·1·2·2…로 겹침)

@@ -980,14 +980,14 @@
       '<div style="align-self:end"><button type="button" class="btn sm" id="ga-dueSave">저장</button> ' + (hw.dueSet ? '<button type="button" class="btn sub sm" id="ga-dueAuto">자동으로 되돌리기</button>' : '') + '</div></div>' +
       (toCheck ? '<button type="button" class="btn block" id="ga-quick" style="margin-top:12px">빠른 검사 — 확인 안 한 ' + toCheck + '명 사진 보기</button>' : '') +
       missBox(hw, mem) +
-      '<div class="tw" style="margin-top:10px"><table><thead><tr><th>이름</th><th>번호</th><th>상태</th><th class="num">맞은 개수</th><th class="num">사진</th><th>확인</th><th></th></tr></thead><tbody>' +
+      '<div class="tw" style="margin-top:10px"><table><thead><tr><th>이름</th><th>번호</th><th>상태</th><th class="num">맞은 개수</th>' + (hw.checkTotal ? '<th class="num">확인 문제</th>' : '') + '<th class="num">사진</th><th>확인</th><th></th></tr></thead><tbody>' +
       mem.map(function (s) {
         var u = subOf(hw.id, s.code);
         var pw = (D.photoWarns || []).filter(function (x) { return x.hw === hw.id && x.code === s.code; });
         var warn = pw.length && !(u && u.checked) ? ' <span class="pill no" title="' + esc(pw.map(function (x) { return x.order + '번째: ' + x.msg; }).join('\n')) + '">⚠ 사진 확인</span><div class="meta warnline">' + pw.map(function (x) { return x.order + '번째 ' + esc(x.msg); }).join('<br>') + '</div>' : '';
         return '<tr><td>' + esc(s.name) + '</td><td class="code">' + esc(Core.fmtCode(s.code)) + '</td><td>' + (u ? (u.proxy ? '<span class="pill wait">대신 입력</span>' : '<span class="pill ok">제출</span>') + (u.late ? ' <span class="pill late" title="처음 낸 시각 ' + esc(u.first) + '">늦음</span>' : '') : '<span class="pill no">미제출</span>') + warn +
           (u && !u.proxy && u.first ? '<div class="meta">' + esc(u.first.slice(5)) + '</div>' : '') + '</td>' +
-          '<td class="num">' + (u && u.count !== null ? u.count + (hw.total ? '/' + hw.total : '') : '-') + '</td><td class="num">' + (u ? u.photos + '장' : '-') + '</td>' +
+          '<td class="num">' + (u && u.count !== null ? u.count + (hw.total ? '/' + hw.total : '') : '-') + '</td>' + (hw.checkTotal ? '<td class="num">' + (u && u.check !== null && u.check !== undefined ? u.check + '/' + hw.checkTotal : '-') + '</td>' : '') + '<td class="num">' + (u ? u.photos + '장' : '-') + '</td>' +
           '<td>' + (u ? '<label class="check" style="margin:0"><input type="checkbox" data-ck="' + esc(s.code) + '"' + (u.checked ? ' checked' : '') + '> 확인</label>' : '') + '</td>' +
           '<td>' + (u && u.photos ? '<button type="button" class="btn sub sm" data-ph="' + esc(s.code) + '">사진 보기</button>' : '') +
           (u ? '' : '<input type="number" min="0" style="width:5.5em;padding:4px 6px;font-size:13px" data-pxv="' + esc(s.code) + '" placeholder="개수" aria-label="' + esc(s.name) + ' 맞은 개수"> <button type="button" class="btn sub sm" data-px="' + esc(s.code) + '">대신 입력</button>') + '</td></tr>';
@@ -1136,7 +1136,7 @@
       }
       var x = list[i], w = warnOf(x.s.code);
       body.innerHTML = '<div class="rvhead"><div><span class="meta">' + (i + 1) + ' / ' + list.length + ' · ' + esc(clsShort(hw.cls) + ' · ' + hw.label) + '</span>' +
-        '<h2>' + esc(x.s.name) + ' <span class="meta">' + (x.u.count !== null ? '맞은 개수 ' + x.u.count + (hw.total ? '/' + hw.total : '') + ' · ' : '') + x.u.photos + '장</span>' +
+        '<h2>' + esc(x.s.name) + ' <span class="meta">' + (x.u.count !== null ? '맞은 개수 ' + x.u.count + (hw.total ? '/' + hw.total : '') + ' · ' : '') + (hw.checkTotal && x.u.check !== null && x.u.check !== undefined ? '확인 문제 ' + x.u.check + '/' + hw.checkTotal + ' · ' : '') + x.u.photos + '장</span>' +
         (x.u.late ? ' <span class="pill late" title="처음 낸 시각 ' + esc(x.u.first) + '">늦음 · ' + esc(x.u.first.slice(5)) + '</span>' : '') + (x.u.checked ? ' <span class="pill ok">확인함</span>' : '') + '</h2>' +
         (w.length ? '<div class="warnbox"><b>⚠ 사진 확인</b><ul>' + w.map(function (y) { return '<li>' + y.order + '번째: ' + esc(y.msg) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>' +
         '<button type="button" class="btn sub sm" id="ga-rvX" aria-label="닫기">닫기</button></div>' +

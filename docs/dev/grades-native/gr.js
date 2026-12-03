@@ -499,7 +499,7 @@
   function hwItem(w, s) {
     if (w.practice) return pracHwItem(w, s);
     var detail = [w.book ? esc(w.book) : '', w.p0 ? 'p.' + w.p0 + '~' + w.p1 : '', w.total ? w.total + '문' : ''].filter(Boolean).join(' · ');
-    if (w.done) detail += (detail ? ' · ' : '') + (w.photos ? '사진 ' + w.photos + '장' : '선생님 입력') + (w.count !== null ? ' · 맞은 개수 ' + w.count : '');
+    if (w.done) detail += (detail ? ' · ' : '') + (w.photos ? '사진 ' + w.photos + '장' : '선생님 입력') + (w.count !== null ? ' · 맞은 개수 ' + w.count : '') + (w.checkTotal ? ' · 확인 문제 ' + (w.check !== null && w.check !== undefined ? w.check + ' / ' + w.checkTotal : '미입력') : '');
     var due = dueLine(w);
     return '<div class="item"><div class="row"><div><b>' + esc(w.label) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
       (w.done ? '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ' + (w.checked ? 'ok">선생님 확인' : 'ok">제출 완료') + '</span></span>'
@@ -835,6 +835,7 @@
       '<label class="btn sub block cam" for="gr-ph">📷 사진 찍기' + (w.done && w.photos ? '' : ' <span class="req">필수</span>') + '</label><input id="gr-ph" class="vh" type="file" accept="image/*" capture="environment">' +
       '<div id="gr-th" class="thumbs"></div><p id="gr-phMsg" class="msg" role="status"></p>' +
       '<label for="gr-cnt">채점해 본 맞은 개수' + (w.total ? ' (' + w.total + '문 중)' : '') + (needCnt ? ' <span class="req">필수</span>' : ' <span class="opt">(비우면 그대로)</span>') + '</label><input id="gr-cnt" type="number" inputmode="numeric" min="0"' + (w.total ? ' max="' + w.total + '"' : '') + '>' +
+      (w.checkTotal ? '<label for="gr-chk">확인 문제 맞은 개수 (' + w.checkTotal + '문 중) <span class="opt">' + (w.check !== null && w.check !== undefined ? '(비우면 그대로)' : '(풀었으면 적어 주세요)') + '</span></label><input id="gr-chk" type="number" inputmode="numeric" min="0" max="' + w.checkTotal + '">' : '') +
       '<button id="gr-send" class="btn block" type="button">제출하기</button><div class="bar" hidden><i></i></div><p id="gr-upMsg" class="msg" role="status"></p></div>';
     var files = [];
     function drawThumbs() {
@@ -864,7 +865,7 @@
       function next() {
         if (i >= files.length) {
           if (!sent && !skipped && !w.done) { setBusy(btn, false, '제출하기'); msg.className = 'msg err'; msg.textContent = '이미 올린 사진이에요. 다른 쪽을 찍어 주세요.'; return; }
-          return stuCall('hwFinish', { hw: hwId, count: $('#gr-cnt').value }).then(function (r) {
+          return stuCall('hwFinish', { hw: hwId, count: $('#gr-cnt').value, check: $('#gr-chk') ? $('#gr-chk').value : '' }).then(function (r) {
             setBusy(btn, false, '제출하기');
             if (!r.ok) { msg.className = 'msg err'; msg.textContent = r.error; return; }
             files.forEach(function (f) { URL.revokeObjectURL(f.url); });
