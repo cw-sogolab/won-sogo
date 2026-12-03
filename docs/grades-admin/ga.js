@@ -452,8 +452,9 @@
       head = '<div class="seg" role="tablist" aria-label="반 종류">' + KINDS.map(function (k) {
           return '<button type="button" role="tab" data-k="' + k[0] + '" aria-selected="' + (k[0] === entryKind) + '">' + k[1] + '</button>';
         }).join('') + '</div>' +
-        '<div class="chiprow" aria-label="반">' + rsubs.map(function (x) { return '<button type="button" class="tab" data-sub="' + esc(x) + '" aria-selected="' + (x === entrySub) + '">실전반 ' + esc(x) + '</button>'; }).join('') + '</div>';
+        '<div class="chiprow" aria-label="반">' + realCls.map(function (c) { var x = realSuffix(c.code); return '<button type="button" class="tab" data-sub="' + esc(x) + '" aria-selected="' + (x === entrySub) + '">' + esc(clsName(c.code)) + '</button>'; }).join('') + '</div>';
       var code = (realCls.filter(function (c) { return realSuffix(c.code) === entrySub; })[0] || {}).code;
+      var banName = code ? clsName(code) : '실전반';
       exs = all_.filter(function (e) { return e.cls === code; }).sort(function (a, b) { return (a.date || a.created).localeCompare(b.date || b.created); });
       // 이 달 이 반 시험을 먼저 칩으로 보여 주고 (기본은 가장 최근 것), 새 기출 추가는 아래 「다른 기출 고르기」에서 (2026-10-22: 회차를 누르면 빈 화면이 되던 것 고침)
       ex = exs.filter(function (e) { return e.id === curExam; })[0] || exs[exs.length - 1] || null;
@@ -462,14 +463,14 @@
       if (!entryRound) entryRound = '1';
       if (!entryDecade) entryDecade = '2020';
       var others = exs.filter(function (e) { return !ejuOf(e.label); });
-      var monthChips = exs.length ? '<p class="meta" style="margin-top:14px">' + esc(UI.monthLabel(month)) + ' 실전반 ' + esc(entrySub) + ' 시험</p><div class="chiprow years" aria-label="이 달 시험">' + exs.map(function (e) {
+      var monthChips = exs.length ? '<p class="meta" style="margin-top:14px">' + esc(UI.monthLabel(month)) + ' ' + esc(banName) + ' 시험</p><div class="chiprow years" aria-label="이 달 시험">' + exs.map(function (e) {
         var n = D.results.filter(function (r) { return r.exam === e.id; }).length;
         return '<button type="button" class="tab" data-pick="' + esc(e.id) + '" aria-selected="' + (ex && e.id === ex.id) + '">' + esc(e.label) + (n ? ' <small>' + n + '명</small>' : '') + '</button>';
       }).join('') + '</div>' : '';
       var add = realPicker('e', entryRound, entryDecade, function (p) { return exs.filter(function (e) { return sameLabel(e.label, p.label); })[0]; }, ex ? ex.label : '', others, ex ? ex.id : '');
       picker = monthChips + '<details class="manual"' + (entryPickOpen || !exs.length ? ' open' : '') + ' id="ga-pickMore"><summary>다른 기출 고르기</summary>' + add + '</details>';
       if (!ex) {
-        $('#ga-view').innerHTML = '<div class="card">' + head + picker + blank('이 달 실전반 ' + esc(entrySub) + ' 시험이 아직 없어요.<br>위에서 회차·연도를 고르면 등록되고 바로 입력할 수 있어요.', 'm-cactus') + '<p id="ga-emsg" class="msg" role="status"></p></div>';
+        $('#ga-view').innerHTML = '<div class="card">' + head + picker + blank('이 달 ' + esc(banName) + ' 시험이 아직 없어요.<br>위에서 회차·연도를 고르면 등록되고 바로 입력할 수 있어요.', 'm-cactus') + '<p id="ga-emsg" class="msg" role="status"></p></div>';
         bindHead(); bindReal(); return;
       }
       picker += '<p class="pickedname">' + esc(ex.label) + ' <span class="meta">' + esc(ex.kind) + '</span></p>';
@@ -801,6 +802,8 @@
       h += '<h3 class="grp">' + k[1] + '</h3>';
       if (k[0] === '실전') {
         var labels = []; ofKind.forEach(function (e) { if (labels.indexOf(e.label) < 0) labels.push(e.label); });
+        var bans = []; ofKind.forEach(function (e) { if (bans.indexOf(e.cls) < 0) bans.push(e.cls); });
+        h += '<p class="sub">' + bans.sort().map(function (c) { return esc(clsName(c)); }).join(' · ') + '</p>';
         h += '<div class="tw"><table><thead><tr><th>시험</th><th>종류</th><th class="num">문항</th><th>입력</th><th>문항 과목</th><th>정답</th><th></th></tr></thead><tbody>' + labels.map(function (lb) {
           var es = ofKind.filter(function (e) { return e.label === lb; }), ids = es.map(function (e) { return e.id; });
           var cnt = es.map(function (e) { return realSuffix(e.cls) + ' ' + D.results.filter(function (r) { return r.exam === e.id; }).length + '명'; }).join(' · ');
@@ -1522,7 +1525,7 @@
       D.exams.forEach(function (e) { if (ce && e.month === ce.month && String(e.label).replace(/\s+/g, '') === ck && withRes[e.id] && banList.indexOf(e.cls) < 0 && cls(e.cls) && cls(e.cls).kind === '실전') banList.push(e.cls); });
       banList.sort();
       if (banList.indexOf(itemBan) < 0) itemBan = '';
-      if (banList.length > 1) h += '<div class="chiprow" style="margin-top:12px" aria-label="실전반 보기">' + [['', '통합']].concat(banList.map(function (c) { return [c, 'D·E'.indexOf(realSuffix(c)) >= 0 ? realSuffix(c) + '반' : realSuffix(c)]; })).map(function (o) { return '<button type="button" class="tab" data-ib="' + esc(o[0]) + '" aria-selected="' + (o[0] === itemBan) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+      if (banList.length > 1) h += '<div class="chiprow" style="margin-top:12px" aria-label="실전반 보기">' + [['', '통합']].concat(banList.map(function (c) { return [c, clsName(c)]; })).map(function (o) { return '<button type="button" class="tab" data-ib="' + esc(o[0]) + '" aria-selected="' + (o[0] === itemBan) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
     }
     var A = Logic.itemStats(D, itemExam, itemKind === '실전' ? itemBan : '');
     if (!A) { $('#ga-view').innerHTML = h + '<p class="empty">문항 수가 없는 시험이에요.</p></div>'; bindItem(); return; }
@@ -1574,7 +1577,8 @@
   function rankCard(examId, only) {
     var e0 = D.exams.filter(function (e) { return e.id === examId; })[0]; if (!e0) return '';
     var real = cls(e0.cls).kind === '실전', key = function (x) { return String(x.label).replace(/\s+/g, ''); };
-    var ids = {}; D.exams.forEach(function (e) { if (e.id === e0.id || (real && e.month === e0.month && cls(e.cls).kind === '실전' && key(e) === key(e0) && e.total === e0.total && (!only || e.cls === only))) ids[e.id] = e; });
+    // 실전반에서 한 반만 볼 때(only)는 고른 시험(e0)이 다른 반 것이어도 넣지 않음 (2026-12-03: 다른 반이 등수에 섞이던 것)
+    var ids = {}; D.exams.forEach(function (e) { if (real ? (e.month === e0.month && cls(e.cls).kind === '실전' && key(e) === key(e0) && e.total === e0.total && (!only || e.cls === only)) : e.id === e0.id) ids[e.id] = e; });
     var rows = D.results.filter(function (r) { return ids[r.exam] && !(ids[r.exam].total && r.score > ids[r.exam].total); }).map(function (r) { var s = stu(r.code); return { name: s ? s.name : r.code, score: r.score, wrong: r.wrong ? r.wrong.length : 0, retry: r.retry ? ids[r.exam] && ids[r.exam].key ? Core.grade(ids[r.exam].key, r.answers).wrong.filter(function (w) { return r.retry.charAt(w.n - 1) === w.key; }).length : 0 : null }; });
     if (!rows.length) return '';
     rows.sort(function (a, b) { return b.score - a.score || a.name.localeCompare(b.name); });
