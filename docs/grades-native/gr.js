@@ -180,6 +180,7 @@
     return k === '단풀' ? 'color-mix(in srgb, ' + base + ' 50%, #fff)' : base;   // 단풀반은 같은 과목색을 연하게 (다크 모드에서도 밝게)
   }
   function kindOf(c) { return c.kind || ({ GN: '개념', DP: '단풀', SJ: '실전' })[String(c.code).split('-')[0]] || ''; }
+  function hwName(l) { return String(l).replace(/일문일답$/, '숙제'); }   // 학생 화면: 「경제 1주차 일문일답」→「경제 1주차 숙제」(2026-12-03 선생님). 저장된 이름은 그대로(답지 연결용)
   function subjOfT(c, t) { return kindOf(c) === '실전' ? '실전 (EJU)' : (SUBJS[String(t.label).split(' ')[0]] || '기타'); }
   /** 반 평균 정답률 — 누적 평균처럼 소수 첫째 자리까지 (%) */
   function pct1(a, t) { return t ? Math.round(a / t * 1000) / 10 : 0; }
@@ -499,9 +500,9 @@
   function hwItem(w, s) {
     if (w.practice) return pracHwItem(w, s);
     var detail = [w.book ? esc(w.book) : '', w.p0 ? 'p.' + w.p0 + '~' + w.p1 : '', w.total ? w.total + '문' : ''].filter(Boolean).join(' · ');
-    if (w.done) detail += (detail ? ' · ' : '') + (w.photos ? '사진 ' + w.photos + '장' : '선생님 입력') + (w.count !== null ? ' · 맞은 개수 ' + w.count : '');
+    if (w.done) detail += (detail ? ' · ' : '') + (w.photos ? '사진 ' + w.photos + '장' : '선생님 입력') + (w.count !== null ? ' · 맞은 개수 ' + w.count : '') + (w.checkTotal ? ' · 확인 문제 ' + (w.check !== null && w.check !== undefined ? w.check + ' / ' + w.checkTotal : '미입력') : '');
     var due = dueLine(w);
-    return '<div class="item"><div class="row"><div><b>' + esc(w.label) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
+    return '<div class="item"><div class="row"><div><b>' + esc(hwName(w.label)) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
       (w.done ? '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ' + (w.checked ? 'ok">선생님 확인' : 'ok">제출 완료') + '</span></span>'
         : (w.overdue ? '<span class="pills"><span class="pill no">미제출</span><button class="btn sm" type="button" data-hw="' + esc(w.id) + '">늦게 내기</button></span>' : '<button class="btn sm" type="button" data-hw="' + esc(w.id) + '">제출하기</button>')) + '</div>' +
       (w.done ? '<button class="linkbtn" type="button" data-hw="' + esc(w.id) + '">사진 더 올리기</button>' : '') +
@@ -512,7 +513,7 @@
     var due = dueLine(w), detail = [w.total ? w.total + '문' : '', w.done ? '맞은 개수 ' + w.count + (w.total ? ' / ' + w.total : '') : '답안을 입력해서 내요'].filter(Boolean).join(' · ');
     var t = null; view.classes.forEach(function (c) { (c.prac || []).forEach(function (x) { if (x.month === w.month && x.label === w.label && x.score !== null) t = x; }); });
     var go = !w.done && w.month === thisMonth() && canPractice(s);
-    return '<div class="item"><div class="row"><div><b>' + esc(w.label) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
+    return '<div class="item"><div class="row"><div><b>' + esc(hwName(w.label)) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
       (w.done ? '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ok">채점 완료</span></span>'
         : '<span class="pills">' + (w.overdue ? '<span class="pill no">미제출</span>' : '') + (go ? '<button class="btn sm" type="button" data-prac="' + esc(s) + '|단풀">' + (w.overdue ? '늦게 내기' : '입력하기') + '</button>' : '') + '</span>') + '</div>' +
       (w.done && t ? wrongBlock(t) : '') + (go ? '<div class="upbox"></div>' : '') + '</div>';
@@ -580,7 +581,7 @@
     h += tile('누적 평균과 비교', gap === null ? null : (gap > 0 ? '+' : '') + gap, '%p', gap === null ? '' : gap >= 0 ? 'gpos' : 'gneg', gap === null ? '' : gapText(gap));
     if (!both) h += conv.length ? tile('환산점수 평균', Math.round(conv.reduce(function (a, x) { return a + +x.t.conv; }, 0) / conv.length), '', '', '모의고사 ' + conv.length + '개')
       : tile('최근 테스트', last ? pct(last.t.score, last.t.total) : null, '%', '', last ? esc(monthShort(last.t.month) + ' ' + shortLabel(last.t)) : '');
-    if (!real) h += tile('숙제 제출', hws.length ? done + ' / ' + hws.length : null, '', '', hws.length ? '일문일답·EJU 기출' : '');
+    if (!real) h += tile('숙제 제출', hws.length ? done + ' / ' + hws.length : null, '', '', hws.length ? '숙제·EJU 기출' : '');
     else {   // 실전반 네 번째 칸: 최근 시험 환산점수 + 등수 (2026-10-22 사용자)
       var lc = last && last.t.conv !== null && last.t.conv !== undefined;
       h += tile('최근 시험', last ? (lc ? last.t.conv : pct(last.t.score, last.t.total)) : null, last ? (lc ? '' : '%') + (last.t.rank ? ' · ' + last.t.rank + '등' : '') : '', '',
@@ -830,11 +831,16 @@
     view.classes.forEach(function (c) { c.hw.forEach(function (x) { if (x.id === hwId) w = x; }); });
     all('#gr-panel .upbox').forEach(function (b) { b.innerHTML = ''; });
     var box = $('#gr-panel [data-box="' + hwId + '"]');
-    var needCnt = !w.done || w.count === null;   // 맞은 개수는 처음 낼 때, 그리고 아직 개수가 없는 숙제(선생님 대리 입력 등)에 사진을 더할 때 필수 (2026-11-30)
+    var needCnt = !w.done || w.count === null;
+    var needChk = !!w.checkTotal && (w.check === null || w.check === undefined);   // 개념반 확인 문제 점수도 필수 (2026-12-03)   // 맞은 개수는 처음 낼 때, 그리고 아직 개수가 없는 숙제(선생님 대리 입력 등)에 사진을 더할 때 필수 (2026-11-30)
     box.innerHTML = '<div class="up"><p class="uphint">문제집을 <b>한 쪽씩 바로 찍어</b> 올려요. 문항 번호가 보이게 찍어 주세요. 앨범에 있던 사진은 올릴 수 없어요.</p>' +
       '<label class="btn sub block cam" for="gr-ph">📷 사진 찍기' + (w.done && w.photos ? '' : ' <span class="req">필수</span>') + '</label><input id="gr-ph" class="vh" type="file" accept="image/*" capture="environment">' +
       '<div id="gr-th" class="thumbs"></div><p id="gr-phMsg" class="msg" role="status"></p>' +
-      '<label for="gr-cnt">채점해 본 맞은 개수' + (w.total ? ' (' + w.total + '문 중)' : '') + (needCnt ? ' <span class="req">필수</span>' : ' <span class="opt">(비우면 그대로)</span>') + '</label><input id="gr-cnt" type="number" inputmode="numeric" min="0"' + (w.total ? ' max="' + w.total + '"' : '') + '>' +
+      (function () {   // 맞은 개수: 일문일답 · 확인 문제 두 칸을 한 줄에 나란히 (2026-12-03 선생님)
+        var tag = function (need) { return need ? ' <span class="req">필수</span>' : ' <span class="opt">비우면 그대로</span>'; };
+        var cell = function (id, name, tot, need) { return '<div style="flex:1;min-width:0"><label for="' + id + '">' + name + (tot ? ' <span class="meta">(' + tot + '문 중)</span>' : '') + tag(need) + '</label><input id="' + id + '" type="number" inputmode="numeric" min="0"' + (tot ? ' max="' + tot + '"' : '') + ' style="width:100%"></div>'; };
+        return '<p class="meta" style="margin:10px 0 4px">맞은 개수</p><div style="display:flex;gap:10px;align-items:flex-end">' + cell('gr-cnt', w.checkTotal ? '일문일답' : '맞은 개수', w.total, needCnt) + (w.checkTotal ? cell('gr-chk', '확인 문제', w.checkTotal, needChk) : '') + '</div>';
+      })() +
       '<button id="gr-send" class="btn block" type="button">제출하기</button><div class="bar" hidden><i></i></div><p id="gr-upMsg" class="msg" role="status"></p></div>';
     var files = [];
     function drawThumbs() {
@@ -857,14 +863,15 @@
     };
     $('#gr-send').onclick = function () {
       var msg = $('#gr-upMsg'), btn = $('#gr-send'), bar = box.querySelector('.bar'), fill = bar.querySelector('i');
-      var noPh = !files.length, noCnt = $('#gr-cnt').value.trim() === '' && needCnt;   // 사진과 맞은 개수 둘 다 있어야 제출 — 어느 하나라도 없으면 사진을 올리지 않고 멈춤
-      if (noPh || noCnt) { msg.className = 'msg err'; msg.textContent = noPh && noCnt ? '사진과 맞은 개수를 모두 넣어 주세요.' : noPh ? '사진을 찍어 주세요.' : '맞은 개수를 적어 주세요.'; return; }
+      var noPh = !files.length, noCnt = $('#gr-cnt').value.trim() === '' && needCnt, noChk = needChk && $('#gr-chk').value.trim() === '';   // 사진·맞은 개수·(개념반) 확인 문제 점수가 다 있어야 제출 — 하나라도 없으면 사진을 올리지 않고 멈춤
+      var miss = [noPh ? '사진' : '', noCnt ? (w.checkTotal ? '일문일답 맞은 개수' : '맞은 개수') : '', noChk ? '확인 문제 맞은 개수' : ''].filter(Boolean);
+      if (miss.length) { msg.className = 'msg err'; msg.textContent = '아직 안 넣은 것: ' + miss.join(', ') + '. 모두 넣어 주세요.'; return; }
       setBusy(btn, true, '올리는 중…'); bar.hidden = false; msg.className = 'msg'; msg.textContent = '';
       var start = (w.photos || 0) + 1, i = 0, sent = 0, hashes = [], skipped = 0;
       function next() {
         if (i >= files.length) {
           if (!sent && !skipped && !w.done) { setBusy(btn, false, '제출하기'); msg.className = 'msg err'; msg.textContent = '이미 올린 사진이에요. 다른 쪽을 찍어 주세요.'; return; }
-          return stuCall('hwFinish', { hw: hwId, count: $('#gr-cnt').value }).then(function (r) {
+          return stuCall('hwFinish', { hw: hwId, count: $('#gr-cnt').value, check: $('#gr-chk') ? $('#gr-chk').value : '' }).then(function (r) {
             setBusy(btn, false, '제출하기');
             if (!r.ok) { msg.className = 'msg err'; msg.textContent = r.error; return; }
             files.forEach(function (f) { URL.revokeObjectURL(f.url); });

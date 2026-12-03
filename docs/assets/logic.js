@@ -31,7 +31,7 @@ var Logic = (function () {
     // 마감: 비워 두면 자동(숙제 k = 그 달 2k+1번째 수업 시작). 「YYYY-MM-DD HH:MM」을 넣으면 그걸 씀
     '숙제': ['숙제ID', '반코드', '월', '이름', '교재', '시작쪽', '끝쪽', '문항수', '등록일', '마감'],
     // 처음제출일: 늦음 판단용 (사진을 더 올려도 바뀌지 않음). 비어 있으면 최종제출일
-    '숙제제출': ['숙제ID', '번호', '맞은개수', '사진수', '확인', '대리입력', '최종제출일', '처음제출일'],
+    '숙제제출': ['숙제ID', '번호', '맞은개수', '사진수', '확인', '대리입력', '최종제출일', '처음제출일', '확인문제'],   // 확인문제: 개념반 교재 확인 문제 맞은 개수(10문, 2026-12-04)
     // 해시: 같은 사진 찾기용 지문(16진수 64자). 검사 「확인필요」 + 검사메모 = 강사 화면 ⚠
     '숙제사진': ['숙제ID', '번호', '순서', '파일ID', '올린시각', '검사', '검사메모', '해시'],
     '평가': ['월', '번호', '코멘트', '수정일'],
@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'b756201220';
+  var VERSION = '6d10ccf73c';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -336,6 +336,7 @@ var Logic = (function () {
     return v === undefined ? r.conv : v;
   }
   /** 숙제 목록 + 마감(due). 마감 칸이 비면 숙제 k(이름의 「N주차」, 없으면 그 반·그 달 등록 순서) = 2k+1번째 수업 시작 */
+  var CHECK_TOTAL = 10;   // 교재 확인 문제 문항 수
   function homework(env) { return memo('homework', function () { return homework_(env); }); }
   function homework_(env) {
     var cal = calendar(env);
@@ -343,9 +344,10 @@ var Logic = (function () {
       return { id: S(r['숙제ID']), cls: S(r['반코드']), month: S(r['월']), label: S(r['이름']), book: S(r['교재']),
         p0: num(r['시작쪽']), p1: num(r['끝쪽']), total: num(r['문항수']), created: S(r['등록일']), dueSet: normDue(r['마감']) };
     }).filter(function (h) { return h.id; });
-    var time = {};
-    classes(env).forEach(function (c) { time[c.code] = c.time; });
+    var time = {}, kind = {};
+    classes(env).forEach(function (c) { time[c.code] = c.time; kind[c.code] = c.kind; });
     list.forEach(function (h) {
+      h.checkTotal = kind[h.cls] === '개념' ? CHECK_TOTAL : 0;   // 개념반 숙제는 일문일답과 함께 확인 문제 점수도 받음
       var k = 0, m = /(\d+)\s*주차/.exec(h.label);
       if (m) k = +m[1];
       else {
@@ -369,7 +371,7 @@ var Logic = (function () {
   function hwSubs(env) { return memo('hwSubs', function () { return hwSubs_(env); }); }
   function hwSubs_(env) {
     return env.store.all('숙제제출').map(function (r) {
-      return { hw: S(r['숙제ID']), code: S(r['번호']), count: S(r['맞은개수']) === '' ? null : num(r['맞은개수']), photos: num(r['사진수']),
+      return { hw: S(r['숙제ID']), code: S(r['번호']), count: S(r['맞은개수']) === '' ? null : num(r['맞은개수']), check: S(r['확인문제']) === '' ? null : num(r['확인문제']), photos: num(r['사진수']),
         checked: S(r['확인']) === 'Y', proxy: S(r['대리입력']) === 'Y', at: S(r['최종제출일']), first: S(r['처음제출일']) || S(r['최종제출일']) };
     }).filter(function (r) { return r.hw; });
   }
@@ -577,7 +579,7 @@ var Logic = (function () {
         var hws = (hwByCls[c.code] || []).map(function (h) {
           var x = mySub[h.id];
           return { id: h.id, month: h.month, label: h.label, book: h.book, p0: h.p0, p1: h.p1, total: h.total,
-            done: !!x, count: x ? x.count : null, photos: x ? x.photos : 0, checked: x ? x.checked : false,
+            done: !!x, count: x ? x.count : null, checkTotal: h.checkTotal, check: x ? x.check : null, photos: x ? x.photos : 0, checked: x ? x.checked : false,
             due: h.due, late: isLate(h, x), overdue: !x && !!h.due && nowStamp > h.due,
             practice: c.kind === '단풀' && /EJU 기출/.test(S(h.label)) };   // 단풀반 EJU 기출 숙제: 사진 없이 답안 입력
         }).filter(function (w) { return w.done || (w.month >= curMonth && current); });
@@ -740,8 +742,12 @@ var Logic = (function () {
     var prev = hwSubs(env).filter(function (x) { return x.hw === h.id && x.code === stu.code; })[0], now = stamp(env);
     if (count === '' && prev && prev.count !== null) count = prev.count;   // 사진만 더 올릴 때는 맞은 개수 그대로
     if (count === '') return fail('맞은 개수를 적어 주세요.');   // 사진과 맞은 개수 둘 다 있어야 제출 (2026-11-30 선생님)
+    // 확인 문제 점수(개념반): 처음 낼 때 필수, 낸 적이 있으면 비워 두면 그대로 (2026-12-03 선생님)
+    var check = '';
+    if (h.checkTotal) check = S(p.check) !== '' ? Math.max(0, Math.min(h.checkTotal, Math.round(num(p.check)))) : (prev && prev.check !== null ? prev.check : '');
+    if (h.checkTotal && check === '') return fail('확인 문제 맞은 개수를 적어 주세요.');
     upsert(env, '숙제제출', function (r) { return S(r['숙제ID']) === h.id && S(r['번호']) === stu.code; },
-      { '숙제ID': h.id, '번호': stu.code, '맞은개수': count, '사진수': photos, '확인': 'N', '대리입력': 'N', '최종제출일': now,
+      { '숙제ID': h.id, '번호': stu.code, '맞은개수': count, '확인문제': check, '사진수': photos, '확인': 'N', '대리입력': 'N', '최종제출일': now,
         '처음제출일': prev && !prev.proxy && prev.first ? prev.first : now });
     return ok(studentView(env, stu));
   }
