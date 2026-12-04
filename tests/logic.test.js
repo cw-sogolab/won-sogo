@@ -128,6 +128,24 @@ t('괄호(지역)를 빼고 넣으면 자동으로 잇지 않고 확인 요청',
   assert.strictEqual(r.data.added.length, 0); assert.strictEqual(r.data.unknown.length, 1);
   assert.strictEqual(env._tables['원생'].length, 4);
 });
+t('괄호 붙은 새 이름: 퇴원 기록·같은 명단의 괄호 없는 이름에는 잇지 않고 새 번호', () => {
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-12-04T10:00:00+09:00') }));
+  const X = (a, p) => Logic.handle(e, a, p);
+  const tk = X('adminLogin', { password: 'demo', dev: 'r1' }).data.token;
+  const put = (code, name, st) => e.store.append('원생', { '일련번호': code, '이름': name, '상태': st, '발급일': '2026-02-01', '메모': '' });
+  const c1 = Core.genCode(e.rand32, () => false), c2 = Core.genCode(e.rand32, c => c === c1);
+  put(c1, '라학생', '퇴원'); put(c2, '마학생', '재원');
+  const r = X('importRoster', { token: tk, text: '라학생(광주)\t개념 화목20:20\n마학생(분당)\t개념 화목20:20' }); assert.ok(r.ok, r.error);
+  assert.deepStrictEqual(r.data.added.map(x => x.name), ['라학생(광주)'], '퇴원 기록에는 잇지 않음');
+  assert.deepStrictEqual(r.data.updated.map(x => x.code), [c2], '재원생의 괄호 없는 이름은 그대로 이음');
+  assert.deepStrictEqual(r.data.unknown.map(x => x.line), ['라학생(광주)']); assert.ok(/퇴원/.test(r.data.unknown[0].reason));
+  assert.ok(!e._tables['수강'].some(x => x['번호'] === c1), '퇴원 기록에는 반이 안 붙음');
+  const again = X('importRoster', { token: tk, text: '라학생(광주)\t개념 화목20:20' });
+  assert.strictEqual(again.data.added.length, 0, '다시 넣으면 새로 만든 번호를 씀'); assert.strictEqual(again.data.unknown.length, 0);
+  const two = X('importRoster', { token: tk, text: '마학생\t개념 화목20:20\n마학생(동작)\t단풀 토일13:00' });
+  assert.deepStrictEqual(two.data.updated.map(x => x.code), [c2]);
+  assert.deepStrictEqual(two.data.added.map(x => x.name), ['마학생(동작)'], '같은 명단에 둘 다 있으면 다른 학생');
+});
 t('빠진 학생은 반만 비움(번호·명단은 그대로)', () => {
   const r = H('importRoster', { token, text: '가학생(동작)\t단풀 토일13:00\n나학생\t단풀 토일13:00', deactivateMissing: true });
   assert.deepStrictEqual(r.data.deactivated.map(x => x.name), ['다학생']);

@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '6d10ccf73c';
+  var VERSION = '7b1c77b5ab';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1012,12 +1012,19 @@ var Logic = (function () {
     var used = {}; every.forEach(function (s) { used[s.code] = 1; });
     var byName = {}, byBase = {};
     all.forEach(function (s) { byName[s.name] = s; var b = C.baseName(s.name); (byBase[b] = byBase[b] || []).push(s); });
-    var added = [], updated = [], cleared = [], seen = {}, ambiguous = [];
+    var added = [], updated = [], cleared = [], seen = {}, ambiguous = [], notes = [], pasted = {};
+    parsed.rows.forEach(function (r) { pasted[r.name] = true; });
     parsed.rows.forEach(function (r) {
       var same = byName[r.name];
       if (!same) {
         var cand = byBase[C.baseName(r.name)] || [];
-        if (cand.length === 1 && C.baseName(cand[0].name) === cand[0].name) same = cand[0];  // 명단에 괄호 없이 한 명뿐일 때만
+        if (cand.length === 1 && C.baseName(cand[0].name) === cand[0].name) {  // 명단에 괄호 없이 한 명뿐일 때만
+          var old = cand[0], paren = /\(.*?\)/.test(r.name);
+          // 괄호 붙은 새 이름은 퇴원 기록, 같은 명단에 따로 적힌 이름에는 잇지 않고 새 번호 (2026-12-04)
+          if (paren && old.status === '퇴원') notes.push({ line: r.name, reason: '이름이 비슷한 퇴원 기록 「' + old.name + '」에는 잇지 않고 새 번호를 만들었어요. 다시 온 같은 학생이면 기록을 합쳐야 하니 알려 주세요' });
+          else if (paren && pasted[old.name]) notes.push({ line: r.name, reason: '같은 명단에 「' + old.name + '」도 있어 다른 학생으로 보고 새 번호를 만들었어요' });
+          else same = old;
+        }
         else if (cand.length) { ambiguous.push({ line: r.name, reason: '원생명단에 비슷한 이름이 있어요: ' + cand.map(function (x) { return x.name; }).join(', ') + ' — 명단과 같은 표기로 다시 넣어 주세요' }); return; }
       }
       var code;
@@ -1039,7 +1046,7 @@ var Logic = (function () {
         }
       });
     }
-    return ok({ added: added, updated: updated, deactivated: cleared, unknown: parsed.unknown.concat(ambiguous), students: students(env) });
+    return ok({ added: added, updated: updated, deactivated: cleared, unknown: parsed.unknown.concat(ambiguous, notes), students: students(env) });
   }
 
   /** 한 학생의 반 바꾸기 (빈 배열이면 이번 달 수강 없음) */
