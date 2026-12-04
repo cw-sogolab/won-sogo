@@ -40,7 +40,7 @@
 <link rel="stylesheet" href="course/course.css?v=20261201h">
 <link rel="stylesheet" href="curriculum/cur.css?v=20261201h">
 <link rel="stylesheet" href="qna/qna.css?v=20261201h">
-<script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261205a">');   // 강사 화면 CSS 는 강사만 받음</script>
+<script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261205b">');   // 강사 화면 CSS 는 강사만 받음</script>
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
 :root[data-theme]{
@@ -227,7 +227,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261205a';
+  var V = '20261205b';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';

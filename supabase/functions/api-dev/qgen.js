@@ -1488,8 +1488,57 @@ function studentURL(){
   const base = onPages ? location.origin+location.pathname : CONFIG.plannedBase;
   return base+"?set="+encodeURIComponent(tstate.set)+"&n="+tstate.n+"&c="+encodeURIComponent(tstate.cls);
 }
-function teacherTabs(){ return `<div class="seg ttabs" role="tablist" aria-label="강사 화면">${[["set","오늘 세트"],["an","학생 분석"]].map(([k,t])=>`<button data-ttab="${k}" role="tab" aria-pressed="${(tstate.tab||"set")===k}">${t}</button>`).join("")}</div>`; }
+/* ── 강사 화면 「랭킹」 (2026-12-05): 학생 화면과 같은 순위를 실명·전체로. 허브에서 관리자 로그인했을 때만 ── */
+const TR = { kind:"cls", per:"week", board:"acc", quiz:null, star:null, loading:false, err:null };
+const trKey = () => TR.kind==="star"? "star" : "quiz";
+function trLoad(){
+  const k=trKey(); TR.loading=true; TR.err=null; render();
+  const done=d=>{ TR.loading=false;
+    if(d && d.ok) TR[k] = k==="star"? d.data : d;
+    else TR.err = d && d.needLogin? "로그인이 풀렸어요. 새로고침해서 다시 로그인해 주세요." : "랭킹을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.";
+    if(view==="teacher" && tstate.tab==="rk") render(); };
+  HubSession.adminCall(k==="star"? "starRankAll" : "quizRank", {}).then(done, ()=>done(null));
+}
+function trTable(){
+  const d=TR[trKey()];
+  if(TR.err) return `<div class="note">${esc(TR.err)}</div>`;
+  if(TR.loading || !d) return `<div class="note">불러오는 중…</div>`;
+  const table=(head, rows)=> rows.length? `<div class="tbl"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : `<div class="note">아직 기록이 없어요.</div>`;
+  const tr=cells=>`<tr>${cells.map((c,i)=>`<td${i===1?"":' class="num"'}>${c}</td>`).join("")}</tr>`;
+  const title=(t, sub)=>`<div class="an-ttl"><h2>${t}</h2><span class="muted" style="font-size:12px">${sub}</span></div>`;
+  if(TR.kind==="star") return title(`${+d.month.slice(5,7)}월 별`, `${d.total}명`) + table(["순위","이름","반","이번 달 별"], d.rows.map(r=>`<tr><td class="num">${r.rank}</td><td>${esc(r.name)}</td><td>${esc(r.classes.join(", "))}</td><td class="num">${r.star}</td></tr>`));
+  const prac=TR.kind==="prac", qty=prac && TR.board==="qty";
+  const L=d.lists[(prac? `prac|${TR.per}` : `cls|전체|${TR.per}`) + (qty? "|qty" : "")] || {top:[], rest:[], total:0};
+  const since=TR.per==="week"? d.weekStart : d.monthStart, min=d.min||{};
+  const cond=qty? "" : prac? `${min.prac}문제 이상` : `${TR.per==="week"? min.clsWeek : min.clsMonth}회 이상`;
+  const head=qty? ["순위","이름","푼 문제","정답률"] : prac? ["순위","이름","정답률","푼 문제"] : ["순위","이름","정답률","횟수","푼 문제"];
+  const cells=(r, n)=> qty? [n, esc(r.name), r.q, r.acc+"%"] : prac? [n, esc(r.name), r.acc+"%", r.q] : [n, esc(r.name), r.acc+"%", r.c, r.q];
+  return title(`${TR.per==="week"?"이번 주":"이번 달"} ${qty?"갓생러":prac?"스나이퍼":"퇴근 미션"}`, `${+since.slice(5,7)}/${+since.slice(8,10)}~ · 참여 ${L.total}명${cond? ` · 순위는 ${cond}`:""}`)
+    + table(head, L.top.map((r,i)=>tr(cells(r, i+1))).concat((L.rest||[]).map(r=>tr(cells(r, "–")))));
+}
+function renderTRank(){
+  const seg=(attr, cur, items)=>`<div class="seg" role="group">${items.map(([k,t])=>`<button ${attr}="${k}" aria-pressed="${k===cur}">${t}</button>`).join("")}</div>`;
+  return `<div class="wrap wide">${teacherTabs()}
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="eyebrow">강사 화면 · ${korDate(new Date())}</span><h1 style="font-size:24px">랭킹</h1></div>
+    <div class="an-filters">${seg("data-trk", TR.kind, [["cls","퇴근 미션"],["prac","혼자 연습"],["star","별"]])}
+      ${TR.kind==="star"? "" : seg("data-trp", TR.per, [["week","이번 주"],["month","이번 달"]])}
+      ${TR.kind==="prac"? seg("data-trb", TR.board, [["acc","스나이퍼"],["qty","갓생러"]]) : ""}
+      <button class="btn small ghost" id="tr-reload">새로 불러오기</button></div>
+    <section class="card an-card">${trTable()}</section>
+    <div class="note">실명은 선생님 화면에서만 보여요. 순서는 학생 화면 랭킹과 같고, 학생에게는 앞순위만 이름을 가려서 보여요. 「–」은 순위 조건에 아직 못 미친 학생이에요. 랭킹에서 빼도록 설정한 이름은 여기서도 빠져요.</div>
+  </div>`;
+}
+function bindTRank(){
+  document.querySelectorAll("[data-trk]").forEach(b=>b.onclick=()=>{ TR.kind=b.dataset.trk; TR.err=null; render(); });
+  document.querySelectorAll("[data-trp]").forEach(b=>b.onclick=()=>{ TR.per=b.dataset.trp; render(); });
+  document.querySelectorAll("[data-trb]").forEach(b=>b.onclick=()=>{ TR.board=b.dataset.trb; render(); });
+  $("#tr-reload").onclick=()=>{ TR.quiz=null; TR.star=null; trLoad(); };
+  if(!TR[trKey()] && !TR.loading && !TR.err) trLoad();
+}
+function teacherTabs(){ return `<div class="seg ttabs" role="tablist" aria-label="강사 화면">${[["set","오늘 세트"],["an","학생 분석"]].concat(hubAdmin()? [["rk","랭킹"]] : []).map(([k,t])=>`<button data-ttab="${k}" role="tab" aria-pressed="${(tstate.tab||"set")===k}">${t}</button>`).join("")}</div>`; }
 function renderTeacher(){
+  if(tstate.tab==="rk" && !hubAdmin()) tstate.tab="set";
+  if(tstate.tab==="rk") return renderTRank();
   if(tstate.tab==="an") return `<div class="wrap wide">${teacherTabs()}${renderAnalysis()}</div>`;
   const MC = {"통합본":SUBJ.all[1], "일본":"var(--c-geo)", "세계":"var(--c-his)", "연표":SUBJ.his[1], "개념":SUBJ.con[1]};
   const setlist = menuList(x=>!x.soon || x.id==="w-pol").map(({menu:g, sets:ss})=>
@@ -1539,6 +1588,7 @@ function renderTeacher(){
 function bindTeacher(){
   document.querySelectorAll("[data-ttab]").forEach(b=>b.onclick=()=>{ tstate.tab=b.dataset.ttab; try{ sessionStorage.setItem(SK+"ttab", tstate.tab); }catch(e){} render(); });
   if(tstate.tab==="an"){ bindAnalysis(); return; }
+  if(tstate.tab==="rk"){ bindTRank(); return; }
   document.querySelectorAll("[data-tcls]").forEach(b=>b.onclick=()=>{ tstate.cls=b.dataset.tcls; render(); });
   document.querySelectorAll("[data-tn]").forEach(b=>b.onclick=()=>{ tstate.n=+b.dataset.tn; render(); });
   document.querySelectorAll('input[name="set"]').forEach(x=>x.onchange=()=>{

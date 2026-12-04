@@ -80,7 +80,7 @@ export async function who(q, idRaw, now = new Date(), hide = null) {
   return r.guest ? { ok: true, member: true, guest: true, nm: mask(r.name) } : { ok: true, member: true, nm: mask(r.name) };
 }
 
-export async function rank(q, now = new Date(), hide = null) {
+export async function rank(q, now = new Date(), hide = null, full = false) {   // full = 강사용(adminRank): 실명·전체. 학생용 GET ?mode=rank 는 항상 false
   const R = await roster(q, hide), skip = new Set(String(await prop(q, 'RANK_EXCLUDE')).split(',').map(s => s.replace(/\s+/g, '')).filter(Boolean));
   const dow = kst(now).getUTCDay() || 7;                                   // 1=월 … 7=일
   const weekStart = day(new Date(now.getTime() - (dow - 1) * 864e5)), monthStart = day(now).slice(0, 7) + '-01';
@@ -115,6 +115,12 @@ export async function rank(q, now = new Date(), hide = null) {
     const need = prac ? RANK_MIN.prac : /\|week$/.test(k) ? RANK_MIN.clsWeek : RANK_MIN.clsMonth;
     const ok = all.filter(x => (prac ? x.q : x.c) >= need);
     ok.sort((a, b) => b.f / b.q - a.f / a.q || b.q - a.q || a.t / a.q - b.t / b.q);   // 정답률 → 푼 문항 수 → 문항당 시간
+    if (full) {
+      const frow = x => ({ name: x.sid && R.ids[x.sid] ? R.ids[x.sid].name : x.name, acc: Math.round(x.f / x.q * 1000) / 10, q: x.q, c: x.c });
+      out.lists[k] = { n: ok.length, total: all.length, top: ok.map(frow), rest: all.filter(x => ok.indexOf(x) < 0).sort((a, b) => b.q - a.q).map(frow) };
+      if (prac) out.lists[k + '|qty'] = { n: all.length, total: all.length, top: all.slice().sort((a, b) => b.q - a.q || b.f / b.q - a.f / a.q).map(frow), rest: [] };
+      return;
+    }
     // char·ini 는 아래에서 한 번에 채움 (char = 캐릭터 상태 또는 null(끈 학생·명단 밖), ini = 이름 첫 글자)
     // 이름은 「홍○동」 꼴로 가려 보냄 (2026-11-30 선생님: 랭킹에 이름이 그대로 안 나오게)
     const row = x => { const o = { name: mask(x.name), acc: Math.round(x.f / x.q * 1000) / 10, q: x.q, c: x.c, char: null, ini: ini(x.name) }; tops.push([o, x.sid]); return o; };
@@ -135,6 +141,12 @@ export async function isAdmin(q, token) {
   if (!c.length) return false;
   const g = await prop(q, 'ADMIN_GEN');
   return String(c[0].v) === (g === null || g === undefined || g === '' ? '1' : String(g));
+}
+
+// 강사 화면 「랭킹」: 학생 랭킹과 같은 순위를 실명·전체로. 관리자 토큰만
+export async function adminRank(q, token, now = new Date(), hide = null) {
+  if (!(await isAdmin(q, token))) return { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true };
+  return rank(q, now, hide, true);
 }
 
 // 강사 화면 「학생 분석」: 예전 구글 시트와 같은 열 모양으로 돌려줌.

@@ -992,6 +992,19 @@ t('별 랭킹: 반 구분 없이 전체 한 줄 · 이번 달 별 순서 (지난
   e._props.RANK_EXCLUDE = T['원생'].filter(y => y['일련번호'] !== 'KM482919').map(y => y['이름']).join(',');
   const after = R('starRank', { tok }).data; assert.ok(after.total < before && after.total === 1, 'RANK_EXCLUDE 는 빠짐'); assert.ok(full);
 });
+t('강사 별 랭킹(starRankAll): 관리자만 · 실명·반 · 학생 별 랭킹과 같은 별·순위 · RANK_EXCLUDE 빼기', () => {
+  const { e, T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
+  assert.strictEqual(R('starRankAll', { tok }).needLogin, true, '학생 열쇠로는 안 됨');
+  const tk = R('adminLogin', { password: 'demo', dev: 'sr' }).data.token;
+  const stu = R('starRank', { tok }).data, all = R('starRankAll', { token: tk }); assert.ok(all.ok, all.error);
+  assert.strictEqual(all.data.total, stu.total); assert.strictEqual(all.data.rows.length, all.data.total);
+  const meName = T['원생'].find(y => y['일련번호'] === 'KM482919')['이름'], mine = all.data.rows.find(x => x.name === meName), me = stu.lists[0].rows.find(x => x.me);
+  assert.deepStrictEqual([mine.star, mine.rank], [me.star, me.rank]);
+  assert.ok(all.data.rows.every(x => !/○/.test(x.name) && x.classes.length && !('code' in x)));
+  assert.ok(!Logic.WRITES.includes('starRankAll'));
+  e._props.RANK_EXCLUDE = meName;
+  assert.ok(!R('starRankAll', { token: tk }).data.rows.some(x => x.name === meName));
+});
 t('출석·완강(단풀·실전): 미션 날(같은 반 3명 이상)만 결석 · 미션 날 전부 출석하면 별 20', () => {
   const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');
   T['반'].find(r => r['반코드'] === 'GN-HM')['종류'] = '단풀';

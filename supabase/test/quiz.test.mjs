@@ -89,6 +89,16 @@ assert.strictEqual(top[3].char, null, '명단 밖(이름만) 기록은 null'); a
 assert.deepStrictEqual([top[0].acc, top[0].q, top[0].c], [90, 20, 2]);   // 위 1)의 8/10 기록 + 10/10
 assert.ok(Object.values(rk.lists).every(l => l.top.every(x => 'char' in x && 'ini' in x)), '모든 랭킹 목록에');
 ok('rank: top 에 char·ini');
+const no = await quiz.adminRank(q, 'tok-nope', NOW);
+assert.deepStrictEqual([no.ok, no.needLogin, 'lists' in no], [false, true, false], '토큰이 틀리면 실명 랭킹을 안 줌');
+const adm = await quiz.adminRank(q, l3.data.token, NOW), al = adm.lists['cls|전체|week'];
+assert.deepStrictEqual(al.top.map(x => x.name), ['테스트학생', '둘째학생', '셋째학생(동작)', '이름만'], '강사용은 실명(명단 표기)·같은 순서');
+assert.deepStrictEqual(Object.keys(al.top[0]), ['name', 'acc', 'q', 'c']);
+assert.deepStrictEqual(al.rest, []);
+const am = adm.lists['cls|전체|month'];
+assert.strictEqual(am.top.length + am.rest.length, am.total, '조건 미달도 rest 에 모두');
+assert.ok((await quiz.rank(q, NOW)).lists['cls|전체|week'].top.every(x => /○/.test(x.name) && !('rest' in x)), '학생용 랭킹은 그대로 가림');
+ok('adminRank: 관리자만 실명·전체');
 await db.exec('drop table public."캐릭터"');
 const rk2 = await quiz.rank(q, NOW);
 assert.deepStrictEqual(rk2.lists['cls|전체|week'].top[1].char, { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' }, '캐릭터 표가 없어도(003 실행 전) 랭킹은 됨');
