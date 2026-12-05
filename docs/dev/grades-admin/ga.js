@@ -977,7 +977,7 @@
     var people = mem.filter(counted), done = people.filter(function (s) { return subOf(hw.id, s.code); });   // 인원·미제출·안내 문자에는 QA 계정을 뺌 (표에는 남김)
     var toCheck = mem.filter(function (s) { var u = subOf(hw.id, s.code); return u && u.photos && !u.checked; }).length;
     var past = hw.due && nowStamp() > hw.due;
-    $('#ga-view').innerHTML =
+    $('#ga-view').innerHTML = add +   // 등록 칸은 맨 위 (2026-12-05 선생님: 표 아래에 있어서 못 찾음)
       '<div class="card"><label for="ga-hSel">숙제</label><select id="ga-hSel">' + hws.map(function (h, i) { return { h: h, i: i }; }).sort(function (a, b) {   // 반별로 묶고, 그 안에서 마감 빠른 순 (등록한 순서가 아니라). 마감이 없으면 등록 순서
         var ca = cls(a.h.cls), cb = cls(b.h.cls), ka = (ca.time || '') + ca.code, kb = (cb.time || '') + cb.code;
         return ka < kb ? -1 : ka > kb ? 1 : ((a.h.due || '9') < (b.h.due || '9') ? -1 : (a.h.due || '9') > (b.h.due || '9') ? 1 : a.i - b.i);
@@ -1004,7 +1004,7 @@
           (u ? '' : '<input type="number" min="0" style="width:5.5em;padding:4px 6px;font-size:13px" data-pxv="' + esc(s.code) + '" placeholder="개수" aria-label="' + esc(s.name) + ' 맞은 개수"> <button type="button" class="btn sub sm" data-px="' + esc(s.code) + '">대신 입력</button>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       (D.hwSubs.some(function (s) { return s.hw === hw.id; }) ? '' : '<button type="button" class="btn sub sm danger" id="ga-hDel" style="margin-top:10px">이 숙제 삭제</button>') +
-      '<p id="ga-hwMsg" class="msg" role="status"></p></div>' + add;
+      '<p id="ga-hwMsg" class="msg" role="status"></p></div>';
     $('#ga-hSel').onchange = function () { curHw = this.value; vHw(); };
     bindMiss(hw, people);
     $('#ga-dueEd').onclick = function () { $('#ga-dueForm').hidden = !$('#ga-dueForm').hidden; };

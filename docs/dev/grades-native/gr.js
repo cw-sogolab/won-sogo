@@ -231,8 +231,9 @@
     if (!p) { p = document.createElement('div'); p.className = 'tpop'; p.setAttribute('role', 'tooltip'); root.appendChild(p); }
     p.innerHTML = topHtml(d); p.hidden = false;
     var rb = root.getBoundingClientRect(), hb = host.getBoundingClientRect();
-    p.style.left = Math.max(8, Math.min(hb.left - rb.left, root.clientWidth - p.offsetWidth - 8)) + 'px';
-    p.style.top = (hb.bottom - rb.top + 6) + 'px';
+    // 허브에서는 root 자체가 스크롤 칸(.hub-pane)이라 스크롤한 만큼 더해야 함 (2026-12-05: 화면 밖 위쪽에 떠서 안 보였음)
+    p.style.left = Math.max(8, Math.min(hb.left - rb.left + root.scrollLeft, root.clientWidth - p.offsetWidth - 8)) + 'px';
+    p.style.top = (hb.bottom - rb.top + root.scrollTop + 6) + 'px';
   }
   function bindTop() {
     function host(e) { return e.target && e.target.closest ? e.target.closest('[data-top]') : null; }
