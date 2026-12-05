@@ -960,7 +960,29 @@
   }
 
   /* ---------- 숙제 ---------- */
-  var newCls = '';
+  var newCls = '', hwCls = '';
+  /** 처음 보여 줄 숙제: 마감이 아직 안 지난 것 중 가장 가까운 것, 없으면 마지막에 등록한 것 */
+  function firstHw(list) {
+    var now = nowStamp(), next = list.filter(function (h) { return h.due && h.due > now; }).sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; })[0];
+    return (next || list[list.length - 1]).id;
+  }
+  /** 숙제 고르기 (2026-12-05 선생님: 한 칸 목록은 보기 어려움): ① 반 버튼 ② 그 반의 숙제 버튼(마감 빠른 순 · 제출 인원) */
+  function hwPicker(hws, hw) {
+    var order = { '개념': 1, '단풀': 2, '실전': 3 };
+    var codes = []; hws.forEach(function (h) { if (codes.indexOf(h.cls) < 0) codes.push(h.cls); });
+    codes.sort(function (a, b) { var x = cls(a), y = cls(b); return (order[x.kind] || 9) - (order[y.kind] || 9) || (a < b ? -1 : a > b ? 1 : 0); });
+    var mine = hws.map(function (h, i) { return { h: h, i: i }; }).filter(function (x) { return x.h.cls === hw.cls; })
+      .sort(function (a, b) { return (a.h.due || '9') < (b.h.due || '9') ? -1 : (a.h.due || '9') > (b.h.due || '9') ? 1 : a.i - b.i; });
+    var people = rosterFor(hw.cls, hw.month).filter(counted);
+    return '<p class="meta">반</p><div class="chiprow" style="margin-top:4px" aria-label="반">' + codes.map(function (c) {
+      var k = cls(c), name = k.kind === '실전' ? '실전' + realSuffix(c) : k.kind ? k.kind + '반' : k.name;
+      return '<button type="button" class="tab" data-hc="' + esc(c) + '" aria-selected="' + (c === hw.cls) + '">' + esc(name) + (k.time ? '<small>' + esc(k.time) + '</small>' : '') + '</button>';
+    }).join('') + '</div><p class="meta" style="margin-top:14px">숙제</p><div class="chiprow years" style="margin-top:4px" aria-label="숙제">' + mine.map(function (x) {
+      var h = x.h, n = people.filter(function (s) { return subOf(h.id, s.code); }).length;
+      var day = h.due ? (+h.due.slice(5, 7)) + '/' + (+h.due.slice(8, 10)) + ' 마감 · ' : '';
+      return '<button type="button" class="tab" data-hh="' + esc(h.id) + '" aria-selected="' + (h.id === hw.id) + '">' + esc(h.label) + '<small>' + day + n + '/' + people.length + '</small></button>';
+    }).join('') + '</div>';
+  }
   function vHw() {
     var hws = hwOfMonth();
     var add = '<div class="card"><details' + (hws.length ? '' : ' open') + '><summary>' + esc(UI.monthLabel(month)) + ' 숙제 등록</summary><div class="fields">' +
@@ -972,16 +994,14 @@
       '<div><label for="ga-hT">문항 수 <span class="opt">(선택)</span></label><input id="ga-hT" type="number" min="1"></div></div>' +
       '<button type="button" class="btn" id="ga-hAdd">숙제 등록</button><p id="ga-hMsg" class="msg" role="status"></p></details></div>';
     if (!hws.length) { $('#ga-view').innerHTML = add + '<div class="card">' + blank('이 달에 등록된 숙제가 없어요.', 'm-book') + '</div>'; bindAdd(); return; }
-    if (!hws.some(function (h) { return h.id === curHw; })) curHw = hws[hws.length - 1].id;
+    if (!hws.some(function (h) { return h.id === curHw; })) { var same = hws.filter(function (h) { return h.cls === hwCls; }); curHw = firstHw(same.length ? same : hws); }
     var hw = hws.filter(function (h) { return h.id === curHw; })[0], mem = rosterFor(hw.cls, hw.month);
+    hwCls = hw.cls;
     var people = mem.filter(counted), done = people.filter(function (s) { return subOf(hw.id, s.code); });   // 인원·미제출·안내 문자에는 QA 계정을 뺌 (표에는 남김)
     var toCheck = mem.filter(function (s) { var u = subOf(hw.id, s.code); return u && u.photos && !u.checked; }).length;
     var past = hw.due && nowStamp() > hw.due;
     $('#ga-view').innerHTML = add +   // 등록 칸은 맨 위 (2026-12-05 선생님: 표 아래에 있어서 못 찾음)
-      '<div class="card"><label for="ga-hSel">숙제</label><select id="ga-hSel">' + hws.map(function (h, i) { return { h: h, i: i }; }).sort(function (a, b) {   // 반별로 묶고, 그 안에서 마감 빠른 순 (등록한 순서가 아니라). 마감이 없으면 등록 순서
-        var ca = cls(a.h.cls), cb = cls(b.h.cls), ka = (ca.time || '') + ca.code, kb = (cb.time || '') + cb.code;
-        return ka < kb ? -1 : ka > kb ? 1 : ((a.h.due || '9') < (b.h.due || '9') ? -1 : (a.h.due || '9') > (b.h.due || '9') ? 1 : a.i - b.i);
-      }).map(function (x) { var h = x.h; return '<option value="' + esc(h.id) + '"' + (h.id === curHw ? ' selected' : '') + '>' + esc(cls(h.cls).time ? '[' + cls(h.cls).time + ']' : clsShort(h.cls)) + ' ' + esc(h.label) + (h.due ? ' · 마감 ' + Core.fmtDue(h.due) : '') + '</option>'; }).join('') + '</select>' +
+      '<div class="card">' + hwPicker(hws, hw) +
       '<p class="meta" style="margin-top:8px">' + pages(hw) + (hw.total ? ' · ' + hw.total + '문' : '') + ' · 제출 ' + done.length + ' / ' + people.length + '명 · 확인 ' + done.filter(function (s) { return subOf(hw.id, s.code).checked; }).length + '명' +
       ' · 늦음 ' + done.filter(function (s) { return subOf(hw.id, s.code).late; }).length + '명' + (hw.auto ? ' · <span class="pill blue">답안 입력 · 자동 채점</span>' : '') + '</p>' +
       '<div class="duebox"><span>마감 <b>' + (hw.due ? esc(Core.fmtDue(hw.due)) : '없음') + '</b> ' + (hw.dueSet ? '<span class="pill blue">직접 정함</span>' : '<span class="meta">(자동: ' + (hw.week ? hw.week + '번째 숙제 → ' + (2 * hw.week + 1) + '번째 수업 시작' : '수업 요일을 몰라요') + ')</span>') + (past ? ' <span class="pill wait">마감 지남</span>' : '') + '</span>' +
@@ -1005,7 +1025,8 @@
       }).join('') + '</tbody></table></div>' +
       (D.hwSubs.some(function (s) { return s.hw === hw.id; }) ? '' : '<button type="button" class="btn sub sm danger" id="ga-hDel" style="margin-top:10px">이 숙제 삭제</button>') +
       '<p id="ga-hwMsg" class="msg" role="status"></p></div>';
-    $('#ga-hSel').onchange = function () { curHw = this.value; vHw(); };
+    all('#ga-view [data-hc]').forEach(function (b) { b.onclick = function () { hwCls = b.getAttribute('data-hc'); curHw = firstHw(hws.filter(function (h) { return h.cls === hwCls; })); vHw(); }; });
+    all('#ga-view [data-hh]').forEach(function (b) { b.onclick = function () { curHw = b.getAttribute('data-hh'); vHw(); }; });
     bindMiss(hw, people);
     $('#ga-dueEd').onclick = function () { $('#ga-dueForm').hidden = !$('#ga-dueForm').hidden; };
     function saveDue(v) {
