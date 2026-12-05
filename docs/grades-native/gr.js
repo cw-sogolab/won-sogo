@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var root = null, gen = 0, opts = null, demo = false, apiUrl = '', env = 'dev';
-  var view = null, code = '', tok = '', kindSel = '', subjSel = '', wkSel = '', tmSel = '', tmKey = '', busy = false, pracList = null, TIPS = [], GID = 0;
+  var view = null, code = '', tok = '', kindSel = '', subjSel = '', wkSel = '', tmSel = '', tmKey = '', busy = false, pracList = null, TIPS = [], TOPS = [], GID = 0;
   var timers = [], listeners = [];
 
   /* ---------- 작은 도우미 (api.js 의 UI 와 같은 동작, 전역을 안 씀) ---------- */
@@ -210,16 +210,45 @@
     return Math.round(xs.reduce(function (s, x) { return s + (x.t.score / x.t.total * 100 - x.t.cum.pct); }, 0) / xs.length);
   }
   function cumAvg(list) { var xs = list.filter(function (x) { return x.t.cum; }); return xs.length ? Math.round(xs.reduce(function (s, x) { return s + x.t.cum.pct; }, 0) / xs.length) : null; }
-  function tile(label, val, unit, cls, note, color) {
-    return '<div class="tile' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b' + (color ? ' style="color:' + color + '"' : '') + '>' + (val === null || val === undefined ? '-' : val + (unit ? '<small>' + unit + '</small>' : '')) + '</b>' + (note ? '<em>' + note + '</em>' : '') + '</div>';
+  function tile(label, val, unit, cls, note, color, attr) {
+    return '<div class="tile' + (cls ? ' ' + cls : '') + '"' + (attr || '') + '><span>' + label + '</span><b' + (color ? ' style="color:' + color + '"' : '') + '>' + (val === null || val === undefined ? '-' : val + (unit ? '<small>' + unit + '</small>' : '')) + '</b>' + (note ? '<em>' + note + '</em>' : '') + '</div>';
   }
   function gapText(g) { return g === null ? '' : (g > 0 ? '누적 평균보다 ' + g + '%p 높아요' : g < 0 ? '누적 평균보다 ' + (-g) + '%p 낮아요' : '누적 평균과 같아요'); }
+
+  /* ---------- 등수에 마우스를 올리면(휴대폰은 누르면) 1~5등 (2026-12-05 선생님): 가린 이름 · 맞은 개수 · 환산점수. 서버가 가려서 보냄 ---------- */
+  function topAttr(list, head, total) { if (!list || !list.length) return ''; TOPS.push({ list: list, head: head, total: total }); return ' data-top="' + (TOPS.length - 1) + '" tabindex="0"'; }
+  function topHtml(d) {
+    return '<b>' + esc(d.head) + '</b><table>' + d.list.map(function (x) {
+      var conv = x.conv !== null && x.conv !== undefined ? Math.round(x.conv) + '점' : '';
+      return '<tr' + (x.me ? ' class="me"' : '') + '><td>' + x.rank + '등</td><td>' + (x.me ? '나' : esc(x.name)) + '</td>' +
+        (d.total ? '<td>' + x.score + ' / ' + d.total + '개</td><td>' + conv + '</td>' : '<td>평균 ' + conv + '</td><td>시험 ' + x.tests + '개</td>') + '</tr>';
+    }).join('') + '</table>';
+  }
+  function hideTop() { var p = root && root.querySelector('.tpop'); if (p) p.hidden = true; }
+  function showTop(host) {
+    var d = TOPS[+host.getAttribute('data-top')]; if (!d) return;
+    var p = root.querySelector('.tpop');
+    if (!p) { p = document.createElement('div'); p.className = 'tpop'; p.setAttribute('role', 'tooltip'); root.appendChild(p); }
+    p.innerHTML = topHtml(d); p.hidden = false;
+    var rb = root.getBoundingClientRect(), hb = host.getBoundingClientRect();
+    // 허브에서는 root 자체가 스크롤 칸(.hub-pane)이라 스크롤한 만큼 더해야 함 (2026-12-05: 화면 밖 위쪽에 떠서 안 보였음)
+    p.style.left = Math.max(8, Math.min(hb.left - rb.left + root.scrollLeft, root.clientWidth - p.offsetWidth - 8)) + 'px';
+    p.style.top = (hb.bottom - rb.top + root.scrollTop + 6) + 'px';
+  }
+  function bindTop() {
+    function host(e) { return e.target && e.target.closest ? e.target.closest('[data-top]') : null; }
+    on(root, 'mouseover', function (e) { var h = host(e); if (h) showTop(h); });
+    on(root, 'mouseout', function (e) { var h = host(e); if (h && !h.contains(e.relatedTarget)) hideTop(); });
+    on(root, 'focusin', function (e) { var h = host(e); if (h) showTop(h); });
+    on(root, 'focusout', hideTop);
+    on(document, 'click', function (e) { var h = host(e); if (h && root && root.contains(h)) showTop(h); else hideTop(); }, true);
+  }
 
   /* ---------- 그래프 + 마우스를 올리면(휴대폰은 누르면) 점수 말풍선 ---------- */
   function tipHtml(it) {
     return '<b>' + esc(it.title) + '</b>' + (it.m ? '<span class="tm">' + esc(monthLabel(it.m)) + '</span>' : '') +
       '<div><i style="background:' + it.col + '"></i>내 점수 <b>' + (it.sc !== undefined ? it.sc + '/' + it.tot + ' · ' : '') + it.p + '%</b></div>' +
-      (it.av !== null && it.av !== undefined && it.tot ? '<div><i class="av"></i>우리반 평균 ' + pct1(it.av, it.tot) + '%</div>' : '') +
+      (it.av !== null && it.av !== undefined && it.tot ? '<div><i class="av"></i>' + (it.real ? '실전반' : '우리반') + ' 평균 ' + pct1(it.av, it.tot) + '%</div>' : '') +
       (it.cum ? '<div><i class="cu"></i>누적 평균 ' + it.cum.pct + '%' + (it.cum.n ? ' <small>(' + it.cum.n + '명)</small>' : '') + '</div>' : '');
   }
   function hit(x, w, H, it) { TIPS.push(it); return '<rect class="hit" x="' + x + '" y="0" width="' + w + '" height="' + H + '" fill="transparent" data-tip="' + (TIPS.length - 1) + '"/>'; }
@@ -339,7 +368,7 @@
     return list.map(function (x) {
       var sj = x.subj || subjOfT(x.c, x.t), ser = seriesFn ? seriesFn(x) : sj;
       return { p: pct(x.t.score, x.t.total), s: ser, col: x.kind ? toneOf(x.kind, sj) : subjColor(sj),
-        lab: labFn ? labFn(x) : shortLabel(x.t), m: x.t.month, title: (x.kind ? x.kind + '반 ' : '') + x.t.label, sc: x.t.score, tot: x.t.total, av: x.t.avg, cum: x.t.cum };
+        lab: labFn ? labFn(x) : shortLabel(x.t), m: x.t.month, title: (x.kind ? x.kind + '반 ' : '') + x.t.label, sc: x.t.score, tot: x.t.total, av: x.t.avg, cum: x.t.cum, real: x.kind === '실전' };
     });
   }
 
@@ -468,7 +497,8 @@
     var sub = [];
     var dd = t.at || (t.score !== null && t.at === undefined ? t.date : '');   // 성적 입력일 (옛 서버면 시험일)
     if (!noDate && dd) sub.push('<span>' + esc(dateLabel(dd)) + '</span>');
-    if (t.rank) sub.push('<span class="rk">' + t.rank + '등<em>/ ' + t.n + '명</em></span>');
+    var ban = view && view.classes.some(function (c) { return c.kind === '실전' && c.tests.indexOf(t) >= 0; }) ? '실전반' : '우리반';
+    if (t.rank) sub.push('<span class="rk"' + topAttr(t.top, '1~5등', t.total) + '>' + t.rank + '등<em>/ ' + t.n + '명</em></span>');
     var h = '<div class="item"><div class="row"><div class="tt"><b>' + esc(t.label) + (extra ? ' <span class="meta">' + esc(extra) + '</span>' : '') + '</b>' +
       (sub.length ? '<p class="meta">' + sub.join('') + '</p>' : '') + '</div>' +
       (t.score === null ? '<span class="pills"><span class="pill wait">아직 입력 전</span>' + (prac ? '<button class="btn sm" type="button" data-prac="' + esc(prac) + '">입력하기</button>' : '') + '</span>'
@@ -478,9 +508,9 @@
     function st(lbl, val, sub, cls) { return '<div class="st' + (cls ? ' ' + cls : '') + '"><span>' + lbl + '</span><b>' + val + '</b>' + (sub ? '<em>' + sub + '</em>' : '') + '</div>'; }
     var cells = [];
     if (my !== null) cells.push(st('정답률', my + '%', '', av !== null ? (my >= av ? 'sgood' : 'sbad') : ''));
-    if (av !== null && my !== null) cells.push(st('우리반 평균', av + '%', my !== null ? (my - av >= 0 ? '+' : '') + Math.round((my - av) * 10) / 10 + '%p' : ''));
+    if (av !== null && my !== null) cells.push(st(ban + ' 평균', av + '%', my !== null ? (my - av >= 0 ? '+' : '') + Math.round((my - av) * 10) / 10 + '%p' : ''));
     if (t.cum && my !== null) cells.push(st('누적 평균', t.cum.pct + '%', t.cum.n + '명'));   // 내가 아직 안 본 시험에는 안 붙임 (2026-10-26 사용자)
-    if (t.conv !== null) cells.push(st('환산점수', t.conv, t.convAvg !== null ? '우리반 평균 ' + Math.round(t.convAvg) : ''));
+    if (t.conv !== null) cells.push(st('환산점수', t.conv, t.convAvg !== null ? ban + ' 평균 ' + Math.round(t.convAvg) : ''));
     if (cells.length) h += '<div class="stats">' + cells.join('') + '</div>';
     if (!noWrong) h += wrongBlock(t);
     if (prac && t.score === null) h += '<div class="upbox"></div>';
@@ -497,8 +527,27 @@
     return t + (d === 0 ? ' · <b>오늘 마감</b>' : d === 1 ? ' · 내일 마감' : d > 1 ? ' · ' + d + '일 남음' : '');
   }
 
+  /** 교재 숙제 (WON STEP Final, 2026-12-05): 사진 없이 답을 넣으면 바로 채점. 틀린 번호만 알려 주고 한 번만 */
+  function autoHwItem(w) {
+    var detail = [w.book ? esc(w.book) : '', w.p0 ? 'p.' + w.p0 + '~' + w.p1 : '', w.total ? w.total + '문' : '', w.done ? '맞은 개수 ' + w.count + (w.total ? ' / ' + w.total : '') : '답안을 입력해서 내요'].filter(Boolean).join(' · ');
+    var due = dueLine(w), go = !w.done || w.count === null;
+    return '<div class="item"><div class="row"><div><b>' + esc(hwName(w.label)) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
+      (go ? '<span class="pills">' + (w.overdue ? '<span class="pill no">미제출</span>' : '') + '<button class="btn sm" type="button" data-ans="' + esc(w.id) + '">' + (w.overdue ? '늦게 내기' : '입력하기') + '</button></span>'
+        : '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ok">채점 완료</span></span>') + '</div>' +
+      (!go && (w.wrong.length || w.count === w.total) ? wrongBlock({ score: w.count, total: w.total, wrong: w.wrong }) : '') +
+      (go ? '<div class="upbox" data-box="' + esc(w.id) + '"></div>' : '') + '</div>';
+  }
+  function openAnswers(hwId) {
+    var w = null;
+    view.classes.forEach(function (c) { c.hw.forEach(function (x) { if (x.id === hwId) w = x; }); });
+    var box = $('#gr-panel [data-box="' + hwId + '"]'); if (!w || !box) return;
+    all('#gr-panel .upbox').forEach(function (b) { b.innerHTML = ''; });
+    answerForm(box, { label: w.label, n: w.total, choices: w.choices, send: function (str) { return stuCall('hwAnswers', { hw: w.id, answers: str }); } });
+  }
+
   function hwItem(w, s) {
     if (w.practice) return pracHwItem(w, s);
+    if (w.auto) return autoHwItem(w);
     var detail = [w.book ? esc(w.book) : '', w.p0 ? 'p.' + w.p0 + '~' + w.p1 : '', w.total ? w.total + '문' : ''].filter(Boolean).join(' · ');
     if (w.done) detail += (detail ? ' · ' : '') + (w.photos ? '사진 ' + w.photos + '장' : '선생님 입력') + (w.count !== null ? ' · 맞은 개수 ' + w.count : '') + (w.checkTotal ? ' · 확인 문제 ' + (w.check !== null && w.check !== undefined ? w.check + ' / ' + w.checkTotal : '미입력') : '');
     var due = dueLine(w);
@@ -559,7 +608,7 @@
 
   /* 과목 하나: 모든 달의 테스트·숙제. 「과목」 보기는 개념반·단풀반을 한 화면에 (위에 합친 그래프, 아래에 반마다) */
   function renderSubject(mode, s) {
-    TIPS = [];
+    TIPS = []; hideTop();
     var kinds = kindsOfMode(mode), tests = [], hws = [], hwBy = { '개념': [], '단풀': [], '실전': [] }, timeBy = {};
     view.classes.forEach(function (c) {
       var k = kindOf(c); if (kinds.indexOf(k) < 0) return;
@@ -585,7 +634,7 @@
     else {   // 실전반 네 번째 칸: 최근 시험 환산점수 + 등수 (2026-10-22 사용자)
       var lc = last && last.t.conv !== null && last.t.conv !== undefined;
       h += tile('최근 시험', last ? (lc ? last.t.conv : pct(last.t.score, last.t.total)) : null, last ? (lc ? '' : '%') + (last.t.rank ? ' · ' + last.t.rank + '등' : '') : '', '',
-        last ? esc(shortLabel(last.t)) + (lc ? ' 환산점수' : ' 정답률') + (last.t.rank ? ' · ' + last.t.n + '명 중' : '') : '');
+        last ? esc(shortLabel(last.t)) + (lc ? ' 환산점수' : ' 정답률') + (last.t.rank ? ' · ' + last.t.n + '명 중' : '') : '', '', last ? topAttr(last.t.top, '1~5등', last.t.total) : '');
     }
     h += '</div>';
     // 그래프 두 개: ① 개념반 소테스트·월말 꺾은선  ② 월말 비교 — 개념반 월말과 단풀반 월말을 달마다 나란히 (단풀반을 들었을 때)
@@ -639,10 +688,10 @@
         pracItems = testItem({ id: '', month: pm, kind: '소테스트', label: s + ' EJU 기출', date: '', total: 0, score: null, avg: null, n: 0, rank: null, conv: null, convAvg: null, wrong: [], cum: null }, null, true, false, s + '|' + k);
       var c = '<div class="card"><h2>' + (real ? '' : '<i class="kdot" style="background:' + toneOf(k, s) + '"></i>') + esc(ttl) + ' <span class="meta">' + esc(tmSel ? monthLabel(tmSel) : '') + '</span></h2>';
       var rm = real && view.realMonth && view.realMonth[tmSel];   // 실전반: 이 달 환산점수 평균·등수 (D·E 합쳐서)
-      if (rm) c += '<p class="mlbl">이 달 종합 · 환산점수 (D·E 합쳐서)</p><div class="stats mstats">' +
+      if (rm) c += '<p class="mlbl">이 달 종합 · 환산점수</p><div class="stats mstats">' +
         '<div class="st' + (rm.avg >= rm.classAvg ? ' sgood' : ' sbad') + '"><span>내 평균</span><b>' + rm.avg + '</b><em>시험 ' + rm.tests + '개</em></div>' +
-        '<div class="st"><span>등수</span><b>' + rm.rank + '등</b><em>' + rm.n + '명 중</em></div>' +
-        '<div class="st"><span>우리반 평균</span><b>' + rm.classAvg + '</b><em>' + (rm.avg - rm.classAvg >= 0 ? '+' : '') + Math.round((rm.avg - rm.classAvg) * 10) / 10 + '</em></div></div>';
+        '<div class="st"' + topAttr(rm.top, '이 달 1~5등 · 환산점수 평균', 0) + '><span>등수</span><b>' + rm.rank + '등</b><em>' + rm.n + '명 중</em></div>' +
+        '<div class="st"><span>실전반 평균</span><b>' + rm.classAvg + '</b><em>' + (rm.avg - rm.classAvg >= 0 ? '+' : '') + Math.round((rm.avg - rm.classAvg) * 10) / 10 + '</em></div></div>';
       c += list.length || pracItems ? list.map(function (x) {
         return testItem(x.t, null, real, !real && k !== '단풀' && (x.t.kind === '월말테스트' || /월말/.test(x.t.label)), canP && /EJU 기출/.test(x.t.label) && x.t.month === pm ? s + '|' + k : '');
       }).join('') + pracItems : '<p class="empty">이 달에는 ' + esc(ttl) + ' 기록이 없어요.</p>';
@@ -685,6 +734,7 @@
     if ($('#gr-wk')) drawWeak();
     all('#gr-panel [data-tm]').forEach(function (b) { b.onclick = function () { tmSel = b.getAttribute('data-tm'); var y = b.getBoundingClientRect().top; renderSubject(mode, s); var nb = $('#gr-panel [data-tm="' + tmSel + '"]'); if (nb) setY(getY() + nb.getBoundingClientRect().top - y); }; });
     all('#gr-panel [data-hw]').forEach(function (b) { b.onclick = function () { openUpload(b.getAttribute('data-hw')); }; });
+    all('#gr-panel [data-ans]').forEach(function (b) { b.onclick = function () { openAnswers(b.getAttribute('data-ans')); }; });
     all('#gr-panel [data-prac]').forEach(function (b) { b.onclick = function () { var it = b.closest('.item'); var pk = b.getAttribute('data-prac').split('|'); openPractice(pk[0], it && it.querySelector('.upbox'), pk[1]); }; });
   }
 
@@ -705,29 +755,35 @@
       pracList = r.data;
       var x = pracList.filter(function (y) { return pracKey(y.subj) === s && (!kind || y.ban === kind); })[0];
       if (!x) { box.innerHTML = '<p class="empty">이 과목 기출은 아직 준비 중이에요.</p>'; return; }
-      var ans = {}, rows = '';
-      for (var n = 1; n <= x.n; n++) rows += '<div class="prow"><span class="pn">' + n + '번</span>' + [1, 2, 3, 4].map(function (v) { return '<button type="button" class="pc" data-n="' + n + '" data-v="' + v + '" aria-pressed="false">' + v + '</button>'; }).join('') + '</div>';
-      box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(x.label) + '</b> · ' + x.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
-        '<p class="msg" id="gr-pMsg" role="status"></p><button id="gr-pSend" class="btn block" type="button">제출하기</button></div>';
-      all('.pgrid .pc', box).forEach(function (b) { b.onclick = function () {
-        var k = b.getAttribute('data-n'), v = b.getAttribute('data-v'), on = ans[k] === v;
-        if (on) delete ans[k]; else ans[k] = v;
-        all('.pgrid .pc[data-n="' + k + '"]', box).forEach(function (o) { o.setAttribute('aria-pressed', String(!on && o === b)); });
-        armed = false; $('#gr-pSend').textContent = '제출하기'; $('#gr-pMsg').textContent = '';
-      }; });
-      var armed = false;
-      $('#gr-pSend').onclick = function () {
-        var msg = $('#gr-pMsg'), btn = $('#gr-pSend'), str = '', cnt = 0;
-        for (var k = 1; k <= x.n; k++) { str += ans[k] || '0'; if (ans[k]) cnt++; }
-        if (!cnt) { msg.className = 'msg err'; msg.textContent = '답을 하나 이상 골라 주세요.'; return; }
-        if (!armed) { armed = true; btn.textContent = '정말 제출할게요 (고칠 수 없어요)'; msg.className = 'msg'; msg.textContent = x.n + '문항 중 ' + cnt + '개에 답했어요. 한 번 내면 다시 낼 수 없으니 한 번 더 확인해 주세요.'; return; }
-        setBusy(btn, true, '채점하는 중…'); msg.textContent = '';
-        stuCall('practiceSubmit', { paper: x.id, answers: str }).then(function (r2) {
-          if (!r2.ok) { setBusy(btn, false, '제출하기'); armed = false; msg.className = 'msg err'; msg.textContent = r2.error; return; }
-          show(r2.data);
-        });
-      };
+      answerForm(box, { label: x.label, n: x.n, send: function (str) { return stuCall('practiceSubmit', { paper: x.id, answers: str }); } });
     });
+  }
+  /** 답안 칸 (단풀 기출·교재 숙제 같이 씀): 번호마다 선지 버튼, 두 번 눌러 제출. o = { label, n, choices: { 문항: 선지 수 }(기본 4), send(답 문자열) } */
+  function answerForm(box, o) {
+    var ans = {}, rows = '', armed = false;
+    for (var n = 1; n <= o.n; n++) {
+      var opts = ''; for (var v = 1; v <= ((o.choices && o.choices[n]) || 4); v++) opts += '<button type="button" class="pc" data-n="' + n + '" data-v="' + v + '" aria-pressed="false">' + v + '</button>';
+      rows += '<div class="prow"><span class="pn">' + n + '번</span>' + opts + '</div>';
+    }
+    box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(o.label) + '</b> · ' + o.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
+      '<p class="msg" id="gr-pMsg" role="status"></p><button id="gr-pSend" class="btn block" type="button">제출하기</button></div>';
+    all('.pgrid .pc', box).forEach(function (b) { b.onclick = function () {
+      var k = b.getAttribute('data-n'), v = b.getAttribute('data-v'), on = ans[k] === v;
+      if (on) delete ans[k]; else ans[k] = v;
+      all('.pgrid .pc[data-n="' + k + '"]', box).forEach(function (x) { x.setAttribute('aria-pressed', String(!on && x === b)); });
+      armed = false; $('#gr-pSend').textContent = '제출하기'; $('#gr-pMsg').textContent = '';
+    }; });
+    $('#gr-pSend').onclick = function () {
+      var msg = $('#gr-pMsg'), btn = $('#gr-pSend'), str = '', cnt = 0;
+      for (var k = 1; k <= o.n; k++) { str += ans[k] || '0'; if (ans[k]) cnt++; }
+      if (!cnt) { msg.className = 'msg err'; msg.textContent = '답을 하나 이상 골라 주세요.'; return; }
+      if (!armed) { armed = true; btn.textContent = '정말 제출할게요 (고칠 수 없어요)'; msg.className = 'msg'; msg.textContent = o.n + '문항 중 ' + cnt + '개에 답했어요. 한 번 내면 다시 낼 수 없으니 한 번 더 확인해 주세요.'; return; }
+      setBusy(btn, true, '채점하는 중…'); msg.textContent = '';
+      o.send(str).then(function (r2) {
+        if (!r2.ok) { setBusy(btn, false, '제출하기'); armed = false; msg.className = 'msg err'; msg.textContent = r2.error; return; }
+        show(r2.data);
+      });
+    };
   }
 
   /* 실전반 과목별 정답률 · 취약 과목 (서버 view.subj: 시험지 「문항과목」으로 문항을 과목별로 나눔). 종합 | 달마다 */
@@ -761,7 +817,7 @@
 
   /* 요약: 반 종류 × 과목 표 하나 */
   function renderSum() {
-    TIPS = [];
+    TIPS = []; hideTop();
     var tk = allTaken(), hwAll = [];
     view.classes.forEach(function (c) { hwAll = hwAll.concat(c.hw); });
     var g = gapPct(tk), hd = hwAll.filter(function (w) { return w.done; }).length;
@@ -947,6 +1003,7 @@
     view = null; tok = ''; pracList = null; kindSel = ''; subjSel = ''; wkSel = ''; tmSel = ''; tmKey = ''; busy = false; polling = false; lastJson = ''; lastTouch = Date.now();
     root.classList.add('gr');
     root.innerHTML = SKELETON;
+    bindTop();
     if (demo) $('#gr-demo').hidden = false;
     if (opts.name) $('#gr-nm').textContent = opts.name;
     $('#gr-refresh').onclick = function () { if (code) login(true); };

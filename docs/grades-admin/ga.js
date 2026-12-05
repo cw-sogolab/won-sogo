@@ -286,15 +286,22 @@
   function pages(h) { return (h.book ? esc(h.book) + ' ' : '') + (h.p0 ? 'p.' + h.p0 + '~' + h.p1 : ''); }
   function examsOfMonth() { return D.exams.filter(function (e) { return e.month === month; }).sort(function (a, b) { return (a.cls + a.date).localeCompare(b.cls + b.date); }); }
   function hwOfMonth() { return D.homework.filter(function (h) { return h.month === month; }); }
+  function counted(r) { return !D.qa || D.qa.indexOf(r.code) < 0; }   // QA 계정은 인원·등수 집계에서 뺌 (2026-12-05)
   function resultOf(exam, code) { return D.results.filter(function (r) { return r.exam === exam && r.code === code; })[0]; }
   function subOf(hw, code) { return D.hwSubs.filter(function (s) { return s.hw === hw && s.code === code; })[0]; }
   function replace(list, pred, item) { var i = list.findIndex(pred); if (i >= 0) list[i] = item; else list.push(item); }
   function classOptions(sel) { return clsOptions(D.classes.filter(function (c) { return c.active; }), sel); }
   /** 시험지(수업 폴더 답지에서 뽑은 것) 고르기 칸. kinds: 보여 줄 종류, 반 종류(개념·단풀·실전)가 같은 것을 위에 */
   var KIND_ORDER = { '소테스트': 1, '일문일답': 1, '월말테스트': 2, '모의고사': 3 };
-  function paperPick(id, clsCode, kinds, used, only) {
+  /** WON STEP 「06 Final」(과목별 STEP 3): 실전반 숙제 등록에서 고름. 쪽·문항 수는 통합본 2026-11-29판 (정답은 넣지 않음) */
+  var STEP_FINAL = [['정치', 161, 170], ['경제', 171, 180], ['현대사회', 181, 191], ['역사', 193, 204], ['지리', 205, 221]].map(function (x, i) {
+    return { id: 'wsf' + (i + 1), label: 'WON STEP Final ' + x[0], book: 'WON STEP', p0: x[1], p1: x[2], total: 40 };
+  });
+  function stepFinal(id) { return STEP_FINAL.filter(function (p) { return p.id === id; })[0]; }
+  /** extra = 답지 목록 위에 먼저 보일 묶음 { g: 이름, items: [{ id, label, total }] } */
+  function paperPick(id, clsCode, kinds, used, only, extra) {
     var ps = (D.papers || []).filter(function (p) { return kinds.indexOf(p.kind) >= 0 && (!only || only(p)); });
-    if (!ps.length) return '';
+    if (!ps.length && !extra) return '';
     var kind = cls(clsCode).kind;
     ps.sort(function (a, b) { return ((a.ban === kind ? '0' : '1') + a.ban + a.subj).localeCompare((b.ban === kind ? '0' : '1') + b.ban + b.subj, 'ko') || (KIND_ORDER[a.kind] || 9) - (KIND_ORDER[b.kind] || 9) || a.round - b.round; });
     var groups = [], last = '';
@@ -303,6 +310,7 @@
       if (g !== last) { groups.push({ g: g, items: [] }); last = g; }
       groups[groups.length - 1].items.push(p);
     });
+    if (extra) groups.unshift(extra);
     return '<div class="pick"><label for="' + id + '">수업 폴더 답지에서 고르기</label><select id="' + id + '"><option value="">직접 입력</option>' +
       groups.map(function (x) {
         return '<optgroup label="' + esc(x.g) + '">' + x.items.map(function (p) {
@@ -464,7 +472,7 @@
       if (!entryDecade) entryDecade = '2020';
       var others = exs.filter(function (e) { return !ejuOf(e.label); });
       var monthChips = exs.length ? '<p class="meta" style="margin-top:14px">' + esc(UI.monthLabel(month)) + ' ' + esc(banName) + ' 시험</p><div class="chiprow years" aria-label="이 달 시험">' + exs.map(function (e) {
-        var n = D.results.filter(function (r) { return r.exam === e.id; }).length;
+        var n = D.results.filter(function (r) { return r.exam === e.id && counted(r); }).length;
         return '<button type="button" class="tab" data-pick="' + esc(e.id) + '" aria-selected="' + (ex && e.id === ex.id) + '">' + esc(e.label) + (n ? ' <small>' + n + '명</small>' : '') + '</button>';
       }).join('') + '</div>' : '';
       var add = realPicker('e', entryRound, entryDecade, function (p) { return exs.filter(function (e) { return sameLabel(e.label, p.label); })[0]; }, ex ? ex.label : '', others, ex ? ex.id : '');
@@ -578,7 +586,7 @@
     if ($('#ga-exSel')) $('#ga-exSel').onchange = function () { curExam = this.value; vEntry(); };
     all('#ga-view [data-pick]').forEach(function (b) { b.onclick = function () { curExam = b.getAttribute('data-pick'); entryPickOpen = false; vEntry(); }; });
     bindHead(); bindReal(); bindPaper();
-    function meta() { $('#ga-exMeta').textContent = ex.total + '문항 · 입력 ' + mem.filter(function (s) { return resultOf(ex.id, s.code); }).length + ' / ' + mem.length + '명'; }
+    function meta() { var m2 = mem.filter(counted); $('#ga-exMeta').textContent = ex.total + '문항 · 입력 ' + m2.filter(function (s) { return resultOf(ex.id, s.code); }).length + ' / ' + m2.length + '명'; }
     meta();
     $('#ga-stList').innerHTML = mem.map(function (s) { return '<option value="' + esc(s.name) + '" label="' + esc(Core.fmtCode(s.code)) + '"></option>'; }).join('');
     $('#ga-ansIn').maxLength = ex.total;
@@ -806,7 +814,7 @@
         h += '<p class="sub">' + bans.sort().map(function (c) { return esc(clsName(c)); }).join(' · ') + '</p>';
         h += '<div class="tw"><table><thead><tr><th>시험</th><th>종류</th><th class="num">문항</th><th>입력</th><th>문항 과목</th><th>정답</th><th></th></tr></thead><tbody>' + labels.map(function (lb) {
           var es = ofKind.filter(function (e) { return e.label === lb; }), ids = es.map(function (e) { return e.id; });
-          var cnt = es.map(function (e) { return realSuffix(e.cls) + ' ' + D.results.filter(function (r) { return r.exam === e.id; }).length + '명'; }).join(' · ');
+          var cnt = es.map(function (e) { return realSuffix(e.cls) + ' ' + D.results.filter(function (r) { return r.exam === e.id && counted(r); }).length + '명'; }).join(' · ');
           var any = es.some(function (e) { return D.results.some(function (r) { return r.exam === e.id; }); });
           var sj = subjsOf(es[0]);
           return '<tr><td><b>' + esc(lb) + '</b></td><td>' + esc(es[0].kind) + '</td><td class="num">' + es[0].total + '</td><td>' + cnt + '</td>' +
@@ -822,9 +830,9 @@
       cl.forEach(function (code) {
         h += '<p class="sub">' + esc(clsName(code)) + '</p><div class="tw"><table><thead><tr><th>시험</th><th>종류</th><th class="num">문항</th><th class="num">입력</th><th>정답</th><th></th></tr></thead><tbody>' +
           ofKind.filter(function (e) { return e.cls === code; }).map(function (e) {
-            var n = D.results.filter(function (r) { return r.exam === e.id; }).length;
+            var n = D.results.filter(function (r) { return r.exam === e.id && counted(r); }).length, any = D.results.some(function (r) { return r.exam === e.id; });
             return '<tr><td><b>' + esc(e.label) + '</b></td><td>' + esc(e.kind) + '</td><td class="num">' + e.total + '</td><td class="num">' + n + '명</td>' + keyCell([e.id], e) +
-              '<td>' + (n ? '' : '<button class="btn sm danger" type="button" data-del="' + esc(e.id) + '">삭제</button>') + '</td></tr>';
+              '<td>' + (any ? '' : '<button class="btn sm danger" type="button" data-del="' + esc(e.id) + '">삭제</button>') + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       });
     });
@@ -966,23 +974,23 @@
     if (!hws.length) { $('#ga-view').innerHTML = add + '<div class="card">' + blank('이 달에 등록된 숙제가 없어요.', 'm-book') + '</div>'; bindAdd(); return; }
     if (!hws.some(function (h) { return h.id === curHw; })) curHw = hws[hws.length - 1].id;
     var hw = hws.filter(function (h) { return h.id === curHw; })[0], mem = rosterFor(hw.cls, hw.month);
-    var done = mem.filter(function (s) { return subOf(hw.id, s.code); });
-    var toCheck = done.filter(function (s) { var u = subOf(hw.id, s.code); return u.photos && !u.checked; }).length;
+    var people = mem.filter(counted), done = people.filter(function (s) { return subOf(hw.id, s.code); });   // 인원·미제출·안내 문자에는 QA 계정을 뺌 (표에는 남김)
+    var toCheck = mem.filter(function (s) { var u = subOf(hw.id, s.code); return u && u.photos && !u.checked; }).length;
     var past = hw.due && nowStamp() > hw.due;
-    $('#ga-view').innerHTML =
+    $('#ga-view').innerHTML = add +   // 등록 칸은 맨 위 (2026-12-05 선생님: 표 아래에 있어서 못 찾음)
       '<div class="card"><label for="ga-hSel">숙제</label><select id="ga-hSel">' + hws.map(function (h, i) { return { h: h, i: i }; }).sort(function (a, b) {   // 반별로 묶고, 그 안에서 마감 빠른 순 (등록한 순서가 아니라). 마감이 없으면 등록 순서
         var ca = cls(a.h.cls), cb = cls(b.h.cls), ka = (ca.time || '') + ca.code, kb = (cb.time || '') + cb.code;
         return ka < kb ? -1 : ka > kb ? 1 : ((a.h.due || '9') < (b.h.due || '9') ? -1 : (a.h.due || '9') > (b.h.due || '9') ? 1 : a.i - b.i);
       }).map(function (x) { var h = x.h; return '<option value="' + esc(h.id) + '"' + (h.id === curHw ? ' selected' : '') + '>' + esc(cls(h.cls).time ? '[' + cls(h.cls).time + ']' : clsShort(h.cls)) + ' ' + esc(h.label) + (h.due ? ' · 마감 ' + Core.fmtDue(h.due) : '') + '</option>'; }).join('') + '</select>' +
-      '<p class="meta" style="margin-top:8px">' + pages(hw) + (hw.total ? ' · ' + hw.total + '문' : '') + ' · 제출 ' + done.length + ' / ' + mem.length + '명 · 확인 ' + done.filter(function (s) { return subOf(hw.id, s.code).checked; }).length + '명' +
-      ' · 늦음 ' + done.filter(function (s) { return subOf(hw.id, s.code).late; }).length + '명</p>' +
+      '<p class="meta" style="margin-top:8px">' + pages(hw) + (hw.total ? ' · ' + hw.total + '문' : '') + ' · 제출 ' + done.length + ' / ' + people.length + '명 · 확인 ' + done.filter(function (s) { return subOf(hw.id, s.code).checked; }).length + '명' +
+      ' · 늦음 ' + done.filter(function (s) { return subOf(hw.id, s.code).late; }).length + '명' + (hw.auto ? ' · <span class="pill blue">답안 입력 · 자동 채점</span>' : '') + '</p>' +
       '<div class="duebox"><span>마감 <b>' + (hw.due ? esc(Core.fmtDue(hw.due)) : '없음') + '</b> ' + (hw.dueSet ? '<span class="pill blue">직접 정함</span>' : '<span class="meta">(자동: ' + (hw.week ? hw.week + '번째 숙제 → ' + (2 * hw.week + 1) + '번째 수업 시작' : '수업 요일을 몰라요') + ')</span>') + (past ? ' <span class="pill wait">마감 지남</span>' : '') + '</span>' +
       '<button type="button" class="linkbtn" id="ga-dueEd">마감 바꾸기</button></div>' +
       '<div id="ga-dueForm" hidden class="fields"><div><label for="ga-dueD">날짜</label><input id="ga-dueD" type="date" value="' + esc((hw.due || '').slice(0, 10)) + '"></div>' +
       '<div><label for="ga-dueT">시각</label><input id="ga-dueT" type="time" value="' + esc((hw.due || '').slice(11, 16) || '00:00') + '"></div>' +
       '<div style="align-self:end"><button type="button" class="btn sm" id="ga-dueSave">저장</button> ' + (hw.dueSet ? '<button type="button" class="btn sub sm" id="ga-dueAuto">자동으로 되돌리기</button>' : '') + '</div></div>' +
       (toCheck ? '<button type="button" class="btn block" id="ga-quick" style="margin-top:12px">빠른 검사 — 확인 안 한 ' + toCheck + '명 사진 보기</button>' : '') +
-      missBox(hw, mem) +
+      missBox(hw, people) +
       '<div class="tw" style="margin-top:10px"><table><thead><tr><th>이름</th><th>번호</th><th>상태</th><th class="num">맞은 개수</th>' + (hw.checkTotal ? '<th class="num">확인 문제</th>' : '') + '<th class="num">사진</th><th>확인</th><th></th></tr></thead><tbody>' +
       mem.map(function (s) {
         var u = subOf(hw.id, s.code);
@@ -990,15 +998,15 @@
         var warn = pw.length && !(u && u.checked) ? ' <span class="pill no" title="' + esc(pw.map(function (x) { return x.order + '번째: ' + x.msg; }).join('\n')) + '">⚠ 사진 확인</span><div class="meta warnline">' + pw.map(function (x) { return x.order + '번째 ' + esc(x.msg); }).join('<br>') + '</div>' : '';
         return '<tr><td>' + esc(s.name) + '</td><td class="code">' + esc(Core.fmtCode(s.code)) + '</td><td>' + (u ? (u.proxy ? '<span class="pill wait">대신 입력</span>' : '<span class="pill ok">제출</span>') + (u.late ? ' <span class="pill late" title="처음 낸 시각 ' + esc(u.first) + '">늦음</span>' : '') : '<span class="pill no">미제출</span>') + warn +
           (u && !u.proxy && u.first ? '<div class="meta">' + esc(u.first.slice(5)) + '</div>' : '') + '</td>' +
-          '<td class="num">' + (u && u.count !== null ? u.count + (hw.total ? '/' + hw.total : '') : '-') + '</td>' + (hw.checkTotal ? '<td class="num">' + (u && u.check !== null && u.check !== undefined ? u.check + '/' + hw.checkTotal : '-') + '</td>' : '') + '<td class="num">' + (u ? u.photos + '장' : '-') + '</td>' +
+          '<td class="num">' + (u && u.count !== null ? u.count + (hw.total ? '/' + hw.total : '') : '-') + (hw.auto && u && u.wrong && u.wrong.length ? '<div class="meta wrongn">틀림 ' + u.wrong.join(', ') + '</div>' : '') + '</td>' + (hw.checkTotal ? '<td class="num">' + (u && u.check !== null && u.check !== undefined ? u.check + '/' + hw.checkTotal : '-') + '</td>' : '') + '<td class="num">' + (u ? u.photos + '장' : '-') + '</td>' +
           '<td>' + (u ? '<label class="check" style="margin:0"><input type="checkbox" data-ck="' + esc(s.code) + '"' + (u.checked ? ' checked' : '') + '> 확인</label>' : '') + '</td>' +
           '<td>' + (u && u.photos ? '<button type="button" class="btn sub sm" data-ph="' + esc(s.code) + '">사진 보기</button>' : '') +
           (u ? '' : '<input type="number" min="0" style="width:5.5em;padding:4px 6px;font-size:13px" data-pxv="' + esc(s.code) + '" placeholder="개수" aria-label="' + esc(s.name) + ' 맞은 개수"> <button type="button" class="btn sub sm" data-px="' + esc(s.code) + '">대신 입력</button>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       (D.hwSubs.some(function (s) { return s.hw === hw.id; }) ? '' : '<button type="button" class="btn sub sm danger" id="ga-hDel" style="margin-top:10px">이 숙제 삭제</button>') +
-      '<p id="ga-hwMsg" class="msg" role="status"></p></div>' + add;
+      '<p id="ga-hwMsg" class="msg" role="status"></p></div>';
     $('#ga-hSel').onchange = function () { curHw = this.value; vHw(); };
-    bindMiss(hw, mem);
+    bindMiss(hw, people);
     $('#ga-dueEd').onclick = function () { $('#ga-dueForm').hidden = !$('#ga-dueForm').hidden; };
     function saveDue(v) {
       req('setHwDue', { hw: hw.id, due: v }).then(function (r) {
@@ -1028,11 +1036,17 @@
     });
     bindAdd();
     function bindAdd() {
+      var fromBook = false;   // 교재·쪽을 목록에서 채웠으면 다른 것을 고를 때 지움 (직접 적은 것은 그대로)
       function pick() {
         var c = $('#ga-hC').value;
-        $('#ga-hPick').innerHTML = paperPick('ga-hP', c, ['일문일답', '소테스트'], function (p) { return hws.some(function (h) { return h.cls === c && sameLabel(h.label, p.label); }); }, function (p) { return p.kind === '일문일답' || (p.ban === '단풀' && /EJU 기출/.test(p.label)); });   // 단풀반 「EJU 기출」도 숙제 (2026-10-25)
+        $('#ga-hPick').innerHTML = paperPick('ga-hP', c, ['일문일답', '소테스트'], function (p) { return hws.some(function (h) { return h.cls === c && sameLabel(h.label, p.label); }); }, function (p) { return p.kind === '일문일답' || (p.ban === '단풀' && /EJU 기출/.test(p.label)); },   // 단풀반 「EJU 기출」도 숙제 (2026-10-25)
+          cls(c).kind === '실전' ? { g: '실전반 · WON STEP Final (교재·쪽까지 채워요' + ((D.papers || []).some(function (p) { return p.ban === '교재'; }) ? ' · 학생이 답을 넣으면 자동 채점' : '') + ')', items: STEP_FINAL } : null);
         if (!$('#ga-hP')) return;
-        $('#ga-hP').onchange = function () { var p = paper(this.value); if (!p) return; $('#ga-hL').value = p.label; $('#ga-hT').value = p.total; };
+        $('#ga-hP').onchange = function () {
+          var p = stepFinal(this.value) || paper(this.value); if (!p) return;
+          $('#ga-hL').value = p.label; $('#ga-hT').value = p.total;
+          if (p.book || fromBook) { $('#ga-hB').value = p.book || ''; $('#ga-hP0').value = p.p0 || ''; $('#ga-hP1').value = p.p1 || ''; fromBook = !!p.book; }
+        };
       }
       $('#ga-hC').onchange = function () { newCls = this.value; pick(); };
       pick();
@@ -1053,7 +1067,8 @@
   function hwTpl() { return UI.store.get('seiseki.hwTpl') || HW_TPL; }
   function studentUrl() { return opts.studentUrl || (location.origin + location.pathname.replace(/(index|grades)\.html$/, '')); }
   function missText(hw, miss) {
-    return hwTpl().replace(/\{숙제\}/g, clsShort(hw.cls) + ' ' + hw.label).replace(/\{이름\}/g, miss.map(function (s) { return s.name; }).join(', '))
+    var tpl = hw.auto ? hwTpl().replace('문제집 쪽 사진과 맞은 개수를 성적 노트에 올려 주세요.', '문제집을 풀고 성적 노트에 답을 입력해 주세요.') : hwTpl();   // 답안 입력 숙제는 사진이 없음
+    return tpl.replace(/\{숙제\}/g, clsShort(hw.cls) + ' ' + hw.label).replace(/\{이름\}/g, miss.map(function (s) { return s.name; }).join(', '))
       .replace(/\{인원\}/g, String(miss.length)).replace(/\{주소\}/g, studentUrl()).replace(/\{마감\}/g, hw.due ? Core.fmtDue(hw.due) : '');
   }
   function missBox(hw, mem) {
@@ -1298,7 +1313,7 @@
       }).join('') : '<tr><td colspan="6" class="empty">' + (stuFilter === 'cur' ? '이번 달 수강생이 없어요. 위에 명단을 붙여넣어 주세요.' : '원생명단이 비어 있어요.') + '</td></tr>') +
       '</tbody></table></div><p class="meta" style="margin-top:8px">번호는 퇴근 미션과 같은 원생명단에서 관리합니다. 학생 이용을 막으려면 원생명단 시트의 「상태」 칸에 「차단」이라고 적으세요. 번호를 잊은 학생에게는 이 표의 번호를 다시 알려 주면 됩니다.</p><p id="ga-sMsg" class="msg" role="status"></p></div>' +
       '<div class="card"><h2>반 목록</h2><p class="meta">반 이름·시간은 기록장 구글 시트의 「반」 탭에서 고칩니다. 반코드는 바꾸지 마세요.</p><div class="tw" style="margin-top:8px"><table><thead><tr><th>반코드</th><th>반 이름</th><th>종류</th><th>요일·시간</th><th class="num">학생</th></tr></thead><tbody>' +
-      D.classes.map(function (c) { return '<tr><td class="code">' + esc(c.code) + '</td><td>' + esc(clsName(c.code)) + '</td><td>' + esc(c.kind) + '</td><td>' + esc(c.time) + '</td><td class="num">' + members(c.code).length + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      D.classes.map(function (c) { return '<tr><td class="code">' + esc(c.code) + '</td><td>' + esc(clsName(c.code)) + '</td><td>' + esc(c.kind) + '</td><td>' + esc(c.time) + '</td><td class="num">' + members(c.code).filter(counted).length + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     all('#ga-view [data-f]').forEach(function (b) { b.onclick = function () { stuFilter = b.getAttribute('data-f'); editing = ''; vStu(); }; });
     if (!acc.sum) accLoad('', function (err) {
       all('#ga-view [data-la]').forEach(function (td) { var c = td.getAttribute('data-la'); td.textContent = err ? '-' : acc.sum[c] ? accShort(acc.sum[c].last) : '없음'; });
@@ -1387,7 +1402,7 @@
     var hws = D.homework.filter(function (h) { return h.cls === cc && h.month === month; });
     var head = ['이름', '학생평가'].concat(hws.map(function (h) { return h.label + (h.total ? '(' + h.total + '문)' : ''); }),
       exs.map(function (e) { return e.label + (real ? '(개수/환산)' : '(' + e.total + '문)'); }), ['평균', '숙제 제출']);
-    var rows = rosterFor(cc, month).map(function (s) {
+    var rows = rosterFor(cc, month).filter(counted).map(function (s) {
       var hc = hws.map(function (h) { var u = subOf(h.id, s.code); return u ? (u.count !== null ? String(u.count) : '제출') : '-'; });
       var vals = [];
       var ec = exs.map(function (e) {
@@ -1452,7 +1467,7 @@
     var subj = '';
     exs.concat(hws).some(function (x) { subj = subjOf(x.label); return !!subj; });
     var full = subj === '현사' ? '현대사회' : subj;
-    var people = rosterFor(cc, month);
+    var people = rosterFor(cc, month).filter(counted);
     function evalOf(s) { var ev = D.evals.filter(function (x) { return x.month === month && x.code === s.code; })[0]; return ev ? ev.text : ''; }
     if (kind === '실전') {
       var sfx = realSuffix(cc), n = 0;
@@ -1504,7 +1519,7 @@
   var FLAG = { low: ['이 반 낮음', 'no'], below: ['누적보다 낮음', 'late'], cumLow: ['누적도 낮음', 'wait'], trap: ['오답 쏠림', 'blue'] };
   function vItem() {
     if (!itemKind) itemKind = entryKind || '개념';
-    var withRes = {}; D.results.forEach(function (r) { withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
+    var withRes = {}; D.results.forEach(function (r) { if (counted(r)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
     var exs = examsOfMonth().filter(function (e) { var c = cls(e.cls); return c && c.kind === itemKind && withRes[e.id]; });
     if (itemKind === '실전') {   // 실전반은 D·E 를 하나로: 같은 이름 시험은 한 번만 (분석도 D·E 합쳐서)
       var seen = {}, byLabel = {};   // 이름을 cnt 로 쓰면 아래 function cnt 를 덮어써서 실전반 화면이 멈췄음 (2026-11-12)
@@ -1579,7 +1594,7 @@
     var real = cls(e0.cls).kind === '실전', key = function (x) { return String(x.label).replace(/\s+/g, ''); };
     // 실전반에서 한 반만 볼 때(only)는 고른 시험(e0)이 다른 반 것이어도 넣지 않음 (2026-12-03: 다른 반이 등수에 섞이던 것)
     var ids = {}; D.exams.forEach(function (e) { if (real ? (e.month === e0.month && cls(e.cls).kind === '실전' && key(e) === key(e0) && e.total === e0.total && (!only || e.cls === only)) : e.id === e0.id) ids[e.id] = e; });
-    var rows = D.results.filter(function (r) { return ids[r.exam] && !(ids[r.exam].total && r.score > ids[r.exam].total); }).map(function (r) { var s = stu(r.code); return { name: s ? s.name : r.code, score: r.score, wrong: r.wrong ? r.wrong.length : 0, retry: r.retry ? ids[r.exam] && ids[r.exam].key ? Core.grade(ids[r.exam].key, r.answers).wrong.filter(function (w) { return r.retry.charAt(w.n - 1) === w.key; }).length : 0 : null }; });
+    var rows = D.results.filter(function (r) { return ids[r.exam] && counted(r) && !(ids[r.exam].total && r.score > ids[r.exam].total); }).map(function (r) { var s = stu(r.code); return { name: s ? s.name : r.code, score: r.score, wrong: r.wrong ? r.wrong.length : 0, retry: r.retry ? ids[r.exam] && ids[r.exam].key ? Core.grade(ids[r.exam].key, r.answers).wrong.filter(function (w) { return r.retry.charAt(w.n - 1) === w.key; }).length : 0 : null }; });
     if (!rows.length) return '';
     rows.sort(function (a, b) { return b.score - a.score || a.name.localeCompare(b.name); });
     rows.forEach(function (r) { r.rank = 1 + rows.filter(function (x) { return x.score > r.score; }).length; });
