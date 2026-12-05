@@ -22,6 +22,7 @@ await db.exec(fs.readFileSync(new URL('../migrations/004_shop.sql', import.meta.
 await db.exec(fs.readFileSync(new URL('../migrations/005_char_bg.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../migrations/006_indexes.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../migrations/007_check_score.sql', import.meta.url), 'utf8'));
+await db.exec(fs.readFileSync(new URL('../migrations/008_hw_answers.sql', import.meta.url), 'utf8'));
 const q = async (t, p) => (await db.query(t, p)).rows;
 const tx = async fn => { await db.query('begin'); try { const r = await fn(q); await db.query('commit'); return r; } catch (e) { await db.query('rollback'); throw e; } };
 const Q = s => '"' + s + '"';

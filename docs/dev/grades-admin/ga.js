@@ -292,9 +292,15 @@
   function classOptions(sel) { return clsOptions(D.classes.filter(function (c) { return c.active; }), sel); }
   /** 시험지(수업 폴더 답지에서 뽑은 것) 고르기 칸. kinds: 보여 줄 종류, 반 종류(개념·단풀·실전)가 같은 것을 위에 */
   var KIND_ORDER = { '소테스트': 1, '일문일답': 1, '월말테스트': 2, '모의고사': 3 };
-  function paperPick(id, clsCode, kinds, used, only) {
+  /** WON STEP 「06 Final」(과목별 STEP 3): 실전반 숙제 등록에서 고름. 쪽·문항 수는 통합본 2026-11-29판 (정답은 넣지 않음) */
+  var STEP_FINAL = [['정치', 161, 170], ['경제', 171, 180], ['현대사회', 181, 191], ['역사', 193, 204], ['지리', 205, 221]].map(function (x, i) {
+    return { id: 'wsf' + (i + 1), label: 'WON STEP Final ' + x[0], book: 'WON STEP', p0: x[1], p1: x[2], total: 40 };
+  });
+  function stepFinal(id) { return STEP_FINAL.filter(function (p) { return p.id === id; })[0]; }
+  /** extra = 답지 목록 위에 먼저 보일 묶음 { g: 이름, items: [{ id, label, total }] } */
+  function paperPick(id, clsCode, kinds, used, only, extra) {
     var ps = (D.papers || []).filter(function (p) { return kinds.indexOf(p.kind) >= 0 && (!only || only(p)); });
-    if (!ps.length) return '';
+    if (!ps.length && !extra) return '';
     var kind = cls(clsCode).kind;
     ps.sort(function (a, b) { return ((a.ban === kind ? '0' : '1') + a.ban + a.subj).localeCompare((b.ban === kind ? '0' : '1') + b.ban + b.subj, 'ko') || (KIND_ORDER[a.kind] || 9) - (KIND_ORDER[b.kind] || 9) || a.round - b.round; });
     var groups = [], last = '';
@@ -303,6 +309,7 @@
       if (g !== last) { groups.push({ g: g, items: [] }); last = g; }
       groups[groups.length - 1].items.push(p);
     });
+    if (extra) groups.unshift(extra);
     return '<div class="pick"><label for="' + id + '">수업 폴더 답지에서 고르기</label><select id="' + id + '"><option value="">직접 입력</option>' +
       groups.map(function (x) {
         return '<optgroup label="' + esc(x.g) + '">' + x.items.map(function (p) {
@@ -975,7 +982,7 @@
         return ka < kb ? -1 : ka > kb ? 1 : ((a.h.due || '9') < (b.h.due || '9') ? -1 : (a.h.due || '9') > (b.h.due || '9') ? 1 : a.i - b.i);
       }).map(function (x) { var h = x.h; return '<option value="' + esc(h.id) + '"' + (h.id === curHw ? ' selected' : '') + '>' + esc(cls(h.cls).time ? '[' + cls(h.cls).time + ']' : clsShort(h.cls)) + ' ' + esc(h.label) + (h.due ? ' · 마감 ' + Core.fmtDue(h.due) : '') + '</option>'; }).join('') + '</select>' +
       '<p class="meta" style="margin-top:8px">' + pages(hw) + (hw.total ? ' · ' + hw.total + '문' : '') + ' · 제출 ' + done.length + ' / ' + mem.length + '명 · 확인 ' + done.filter(function (s) { return subOf(hw.id, s.code).checked; }).length + '명' +
-      ' · 늦음 ' + done.filter(function (s) { return subOf(hw.id, s.code).late; }).length + '명</p>' +
+      ' · 늦음 ' + done.filter(function (s) { return subOf(hw.id, s.code).late; }).length + '명' + (hw.auto ? ' · <span class="pill blue">답안 입력 · 자동 채점</span>' : '') + '</p>' +
       '<div class="duebox"><span>마감 <b>' + (hw.due ? esc(Core.fmtDue(hw.due)) : '없음') + '</b> ' + (hw.dueSet ? '<span class="pill blue">직접 정함</span>' : '<span class="meta">(자동: ' + (hw.week ? hw.week + '번째 숙제 → ' + (2 * hw.week + 1) + '번째 수업 시작' : '수업 요일을 몰라요') + ')</span>') + (past ? ' <span class="pill wait">마감 지남</span>' : '') + '</span>' +
       '<button type="button" class="linkbtn" id="ga-dueEd">마감 바꾸기</button></div>' +
       '<div id="ga-dueForm" hidden class="fields"><div><label for="ga-dueD">날짜</label><input id="ga-dueD" type="date" value="' + esc((hw.due || '').slice(0, 10)) + '"></div>' +
@@ -990,7 +997,7 @@
         var warn = pw.length && !(u && u.checked) ? ' <span class="pill no" title="' + esc(pw.map(function (x) { return x.order + '번째: ' + x.msg; }).join('\n')) + '">⚠ 사진 확인</span><div class="meta warnline">' + pw.map(function (x) { return x.order + '번째 ' + esc(x.msg); }).join('<br>') + '</div>' : '';
         return '<tr><td>' + esc(s.name) + '</td><td class="code">' + esc(Core.fmtCode(s.code)) + '</td><td>' + (u ? (u.proxy ? '<span class="pill wait">대신 입력</span>' : '<span class="pill ok">제출</span>') + (u.late ? ' <span class="pill late" title="처음 낸 시각 ' + esc(u.first) + '">늦음</span>' : '') : '<span class="pill no">미제출</span>') + warn +
           (u && !u.proxy && u.first ? '<div class="meta">' + esc(u.first.slice(5)) + '</div>' : '') + '</td>' +
-          '<td class="num">' + (u && u.count !== null ? u.count + (hw.total ? '/' + hw.total : '') : '-') + '</td>' + (hw.checkTotal ? '<td class="num">' + (u && u.check !== null && u.check !== undefined ? u.check + '/' + hw.checkTotal : '-') + '</td>' : '') + '<td class="num">' + (u ? u.photos + '장' : '-') + '</td>' +
+          '<td class="num">' + (u && u.count !== null ? u.count + (hw.total ? '/' + hw.total : '') : '-') + (hw.auto && u && u.wrong && u.wrong.length ? '<div class="meta wrongn">틀림 ' + u.wrong.join(', ') + '</div>' : '') + '</td>' + (hw.checkTotal ? '<td class="num">' + (u && u.check !== null && u.check !== undefined ? u.check + '/' + hw.checkTotal : '-') + '</td>' : '') + '<td class="num">' + (u ? u.photos + '장' : '-') + '</td>' +
           '<td>' + (u ? '<label class="check" style="margin:0"><input type="checkbox" data-ck="' + esc(s.code) + '"' + (u.checked ? ' checked' : '') + '> 확인</label>' : '') + '</td>' +
           '<td>' + (u && u.photos ? '<button type="button" class="btn sub sm" data-ph="' + esc(s.code) + '">사진 보기</button>' : '') +
           (u ? '' : '<input type="number" min="0" style="width:5.5em;padding:4px 6px;font-size:13px" data-pxv="' + esc(s.code) + '" placeholder="개수" aria-label="' + esc(s.name) + ' 맞은 개수"> <button type="button" class="btn sub sm" data-px="' + esc(s.code) + '">대신 입력</button>') + '</td></tr>';
@@ -1028,11 +1035,17 @@
     });
     bindAdd();
     function bindAdd() {
+      var fromBook = false;   // 교재·쪽을 목록에서 채웠으면 다른 것을 고를 때 지움 (직접 적은 것은 그대로)
       function pick() {
         var c = $('#ga-hC').value;
-        $('#ga-hPick').innerHTML = paperPick('ga-hP', c, ['일문일답', '소테스트'], function (p) { return hws.some(function (h) { return h.cls === c && sameLabel(h.label, p.label); }); }, function (p) { return p.kind === '일문일답' || (p.ban === '단풀' && /EJU 기출/.test(p.label)); });   // 단풀반 「EJU 기출」도 숙제 (2026-10-25)
+        $('#ga-hPick').innerHTML = paperPick('ga-hP', c, ['일문일답', '소테스트'], function (p) { return hws.some(function (h) { return h.cls === c && sameLabel(h.label, p.label); }); }, function (p) { return p.kind === '일문일답' || (p.ban === '단풀' && /EJU 기출/.test(p.label)); },   // 단풀반 「EJU 기출」도 숙제 (2026-10-25)
+          cls(c).kind === '실전' ? { g: '실전반 · WON STEP Final (교재·쪽까지 채워요' + ((D.papers || []).some(function (p) { return p.ban === '교재'; }) ? ' · 학생이 답을 넣으면 자동 채점' : '') + ')', items: STEP_FINAL } : null);
         if (!$('#ga-hP')) return;
-        $('#ga-hP').onchange = function () { var p = paper(this.value); if (!p) return; $('#ga-hL').value = p.label; $('#ga-hT').value = p.total; };
+        $('#ga-hP').onchange = function () {
+          var p = stepFinal(this.value) || paper(this.value); if (!p) return;
+          $('#ga-hL').value = p.label; $('#ga-hT').value = p.total;
+          if (p.book || fromBook) { $('#ga-hB').value = p.book || ''; $('#ga-hP0').value = p.p0 || ''; $('#ga-hP1').value = p.p1 || ''; fromBook = !!p.book; }
+        };
       }
       $('#ga-hC').onchange = function () { newCls = this.value; pick(); };
       pick();
@@ -1053,7 +1066,8 @@
   function hwTpl() { return UI.store.get('seiseki.hwTpl') || HW_TPL; }
   function studentUrl() { return opts.studentUrl || (location.origin + location.pathname.replace(/(index|grades)\.html$/, '')); }
   function missText(hw, miss) {
-    return hwTpl().replace(/\{숙제\}/g, clsShort(hw.cls) + ' ' + hw.label).replace(/\{이름\}/g, miss.map(function (s) { return s.name; }).join(', '))
+    var tpl = hw.auto ? hwTpl().replace('문제집 쪽 사진과 맞은 개수를 성적 노트에 올려 주세요.', '문제집을 풀고 성적 노트에 답을 입력해 주세요.') : hwTpl();   // 답안 입력 숙제는 사진이 없음
+    return tpl.replace(/\{숙제\}/g, clsShort(hw.cls) + ' ' + hw.label).replace(/\{이름\}/g, miss.map(function (s) { return s.name; }).join(', '))
       .replace(/\{인원\}/g, String(miss.length)).replace(/\{주소\}/g, studentUrl()).replace(/\{마감\}/g, hw.due ? Core.fmtDue(hw.due) : '');
   }
   function missBox(hw, mem) {

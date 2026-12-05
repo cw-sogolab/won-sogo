@@ -1119,6 +1119,34 @@ t('한 번호 = 한 브라우저(ONE_DEVICE): 처음 브라우저에 묶이고 �
   e._props.DEV_ONLY = 'KM482919';
   assert.ok(R('login', { code: 'KM482919', dev: 'C' }).ok && R('login', { code: 'KM482919', dev: 'D' }).ok, 'QA 계정은 안 묶음');
 });
+t('교재 숙제(WON STEP Final): 답안 입력 → 자동 채점 · 한 번만 · 시험·성적에는 안 들어감 · 정답은 학생에게 안 감', () => {
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-20T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, p), T = e._tables;
+  const key = '4321'.repeat(10), label = 'WON STEP Final 현대사회';
+  T['시험지'].push({ '시험지ID': 'BK-T', '반종류': '교재', '과목': '현사', '종류': '교재', '회차': '', '이름': label, '문항수': 40, '정답': key, '출처': '시험용 가짜', '문항과목': '' });
+  const stu = T['수강'].find(r => r['번호'] === 'KM482919'); stu['반코드'] = 'SJ-D,GN-HM';
+  const tk = X('adminLogin', { password: 'demo', dev: 'bk' }).data.token;
+  const hw = X('addHomework', { token: tk, cls: 'SJ-D', month: '2026-10', label, book: 'WON STEP', p0: 181, p1: 191, total: 40 }).data;
+  assert.strictEqual(hw.auto, true, '실전반 + 교재 정답이 있으면 자동 채점');
+  assert.strictEqual(X('addHomework', { token: tk, cls: 'GN-HM', month: '2026-10', label, total: 40 }).data.auto, false, '실전반이 아니면 사진 숙제');
+  assert.strictEqual(X('addHomework', { token: tk, cls: 'SJ-D', month: '2026-10', label: 'WON STEP Final 없음', total: 40 }).data.auto, false, '정답이 없으면 사진 숙제');
+  const tok = X('login', { code: 'KM482919', dev: 'bk' }).data.tok;
+  const of = v => v.classes.filter(c => c.code === 'SJ-D')[0].hw.filter(x => x.id === hw.id)[0];
+  const v0 = X('login', { code: 'KM482919', dev: 'bk' }).data;
+  assert.deepStrictEqual(of(v0).choices, { 26: 6, 31: 6 }); assert.strictEqual(of(v0).practice, false);
+  assert.ok(!JSON.stringify(v0).includes(key), '정답은 학생에게 안 감');
+  assert.ok(!X('hwFinish', { tok, hw: hw.id, count: 40 }).ok, '사진 제출 불가');
+  assert.ok(!X('hwAnswers', { tok, hw: hw.id, answers: '0'.repeat(40) }).ok, '빈 답 불가');
+  const exams = T['시험'].length, res = T['시험결과'].length;
+  const ans = key.slice(0, 25) + '6' + '0' + key.slice(27);   // 26번 = ⑥(틀림), 27번 비움
+  const r = X('hwAnswers', { tok, hw: hw.id, answers: ans }); assert.ok(r.ok, r.error);
+  const w = of(r.data);
+  assert.strictEqual(w.done, true); assert.strictEqual(w.count, 38); assert.deepStrictEqual(w.wrong, [26, 27]);
+  assert.strictEqual(T['시험'].length, exams); assert.strictEqual(T['시험결과'].length, res);
+  const row = T['숙제제출'].filter(x => x['숙제ID'] === hw.id)[0]; assert.strictEqual(row['답안'], ans); assert.strictEqual(row['틀린번호'], '26,27');
+  const again = X('hwAnswers', { tok, hw: hw.id, answers: key }); assert.ok(!again.ok && /이미 낸/.test(again.error), '한 번만');
+  const b = X('bootstrap', { token: tk }).data; assert.deepStrictEqual(b.hwSubs.filter(x => x.hw === hw.id)[0].wrong, [26, 27]);
+  assert.ok(Logic.WRITES.includes('hwAnswers'));
+});
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
 t('희귀: 실전반은 EJU 기출 회차 1등(실전반 합친 등수), 4명 이상 — 3명이면 인정 안 됨', () => {

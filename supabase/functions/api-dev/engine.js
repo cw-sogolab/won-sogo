@@ -309,7 +309,7 @@ var Logic = (function () {
     // 마감: 비워 두면 자동(숙제 k = 그 달 2k+1번째 수업 시작). 「YYYY-MM-DD HH:MM」을 넣으면 그걸 씀
     '숙제': ['숙제ID', '반코드', '월', '이름', '교재', '시작쪽', '끝쪽', '문항수', '등록일', '마감'],
     // 처음제출일: 늦음 판단용 (사진을 더 올려도 바뀌지 않음). 비어 있으면 최종제출일
-    '숙제제출': ['숙제ID', '번호', '맞은개수', '사진수', '확인', '대리입력', '최종제출일', '처음제출일', '확인문제'],   // 확인문제: 개념반 교재 확인 문제 맞은 개수(10문, 2026-12-04)
+    '숙제제출': ['숙제ID', '번호', '맞은개수', '사진수', '확인', '대리입력', '최종제출일', '처음제출일', '확인문제', '답안', '틀린번호'],   // 확인문제: 개념반 교재 확인 문제 맞은 개수(10문, 2026-12-04) · 답안·틀린번호: 교재 숙제 자동 채점(2026-12-05)
     // 해시: 같은 사진 찾기용 지문(16진수 64자). 검사 「확인필요」 + 검사메모 = 강사 화면 ⚠
     '숙제사진': ['숙제ID', '번호', '순서', '파일ID', '올린시각', '검사', '검사메모', '해시'],
     '평가': ['월', '번호', '코멘트', '수정일'],
@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'dd2dd5aded';
+  var VERSION = 'a46587bfc8';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -626,6 +626,7 @@ var Logic = (function () {
     classes(env).forEach(function (c) { time[c.code] = c.time; kind[c.code] = c.kind; });
     list.forEach(function (h) {
       h.checkTotal = kind[h.cls] === '개념' ? CHECK_TOTAL : 0;   // 개념반 숙제는 일문일답과 함께 확인 문제 점수도 받음
+      h.auto = !!bookPaper(env, h.label, kind[h.cls]);   // 교재 숙제: 답안 입력 → 자동 채점
       var k = 0, m = /(\d+)\s*주차/.exec(h.label);
       if (m) k = +m[1];
       else {
@@ -638,6 +639,32 @@ var Logic = (function () {
     });
     return list;
   }
+  /* ---------- 교재 숙제: 답안 입력 → 자동 채점 (2026-12-05, WON STEP Final) ----------
+   * 시험지의 「반종류 = 교재」 줄(정답)과 이름이 같은 실전반 숙제. 사진 없이 답을 넣으면 서버가 채점해 숙제제출에 맞은 개수·답안·틀린번호를 남김.
+   * 시험·성적·랭킹에는 들어가지 않음. 한 번만 낼 수 있고, 정답은 학생에게 보내지 않음. 정답은 DB(시험지)에만 둠 — 이 저장소에 넣지 않음 */
+  var BOOK_CHOICES = { 'WON STEP Final 현대사회': { 26: 6, 31: 6 } };   // 선지가 4개가 아닌 문항
+  function bookPaper(env, label, kind) {
+    if (kind !== '실전') return null;
+    var by = memo('bookPapers', function () { var o = {}; papers(env).forEach(function (p) { if (p.ban === '교재' && p.key.length === p.total) o[p.label] = p; }); return o; });
+    return own(by, label) ? by[label] : null;
+  }
+  function hwAnswers(env, p) {
+    var stu = studentFor(env, p), h = hwFor(env, stu, p.hw);
+    var cc = classes(env).filter(function (c) { return c.code === h.cls; })[0], pp = bookPaper(env, h.label, cc && cc.kind);
+    if (!pp) return fail('답안을 입력하는 숙제가 아니에요.');
+    if (hwSubs(env).some(function (x) { return x.hw === h.id && x.code === stu.code && x.count !== null; }))
+      return fail('이미 낸 숙제예요. 한 번만 낼 수 있어요. 고쳐야 하면 선생님께 말해 주세요.');
+    var ans = S(p.answers).replace(/[^0-9]/g, '');
+    if (ans.length > pp.total) return fail('답이 문항 수(' + pp.total + '개)보다 많아요.');
+    ans = C.padAnswers(ans, pp.total);
+    if (!/[1-9]/.test(ans)) return fail('답을 입력해 주세요.');
+    var g = C.grade(pp.key, ans), now = stamp(env);
+    upsert(env, '숙제제출', function (r) { return S(r['숙제ID']) === h.id && S(r['번호']) === stu.code; },
+      { '숙제ID': h.id, '번호': stu.code, '맞은개수': g.score, '확인문제': '', '사진수': 0, '확인': 'Y', '대리입력': 'N', '최종제출일': now, '처음제출일': now,
+        '답안': ans, '틀린번호': g.wrong.map(function (w) { return w.n; }).join(',') });
+    return ok(studentView(env, stu));
+  }
+
   /** 마감 입력 정리: 「2026-10-24」「2026-10-24 15:00」「2026.10.24 15:00」 → 'YYYY-MM-DD HH:MM' (날짜만이면 00:00), 못 읽으면 '' */
   function normDue(v) {
     var m = /^\s*(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})(?:[ T]+(\d{1,2}):(\d{2}))?/.exec(S(v));
@@ -650,6 +677,7 @@ var Logic = (function () {
   function hwSubs_(env) {
     return env.store.all('숙제제출').map(function (r) {
       return { hw: S(r['숙제ID']), code: S(r['번호']), count: S(r['맞은개수']) === '' ? null : num(r['맞은개수']), check: S(r['확인문제']) === '' ? null : num(r['확인문제']), photos: num(r['사진수']),
+        wrong: S(r['틀린번호']).split(',').map(function (x) { return +x; }).filter(Boolean),
         checked: S(r['확인']) === 'Y', proxy: S(r['대리입력']) === 'Y', at: S(r['최종제출일']), first: S(r['처음제출일']) || S(r['최종제출일']) };
     }).filter(function (r) { return r.hw; });
   }
@@ -859,7 +887,8 @@ var Logic = (function () {
           return { id: h.id, month: h.month, label: h.label, book: h.book, p0: h.p0, p1: h.p1, total: h.total,
             done: !!x, count: x ? x.count : null, checkTotal: h.checkTotal, check: x ? x.check : null, photos: x ? x.photos : 0, checked: x ? x.checked : false,
             due: h.due, late: isLate(h, x), overdue: !x && !!h.due && nowStamp > h.due,
-            practice: c.kind === '단풀' && /EJU 기출/.test(S(h.label)) };   // 단풀반 EJU 기출 숙제: 사진 없이 답안 입력
+            practice: c.kind === '단풀' && /EJU 기출/.test(S(h.label)),   // 단풀반 EJU 기출 숙제: 사진 없이 답안 입력
+            auto: !!h.auto, choices: h.auto && own(BOOK_CHOICES, h.label) ? BOOK_CHOICES[h.label] : null, wrong: h.auto && x ? x.wrong : [] };   // 교재 숙제: 답안 입력 → 자동 채점
         }).filter(function (w) { return w.done || (w.month >= curMonth && current); });
         return { code: c.code, name: c.name, kind: c.kind, time: c.time, current: current, tests: tests, hw: hws };
       })
@@ -952,6 +981,7 @@ var Logic = (function () {
 
   /** 단풀반 「과목 EJU 기출」 숙제는 사진이 아니라 답안을 입력해서 냄 (2026-10-26 사용자: 사진 안 찍음) */
   function isPracticeHw(env, h) {
+    if (h.auto) return true;
     var cc = classes(env).filter(function (c) { return c.code === h.cls; })[0];
     return !!cc && cc.kind === '단풀' && /EJU 기출/.test(S(h.label));
   }
@@ -1970,7 +2000,7 @@ var Logic = (function () {
     return ok({ state: next, show: show });
   }
 
-  var STUDENT = { login: login, hwPhoto: hwPhoto, hwFinish: hwFinish, practiceList: practiceList, practiceSubmit: practiceSubmit,
+  var STUDENT = { login: login, hwPhoto: hwPhoto, hwFinish: hwFinish, hwAnswers: hwAnswers, practiceList: practiceList, practiceSubmit: practiceSubmit,
     curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank, starLog: starLog };
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
@@ -2005,7 +2035,7 @@ var Logic = (function () {
   }
 
   /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용). adminLogin 은 틀린 횟수를 세므로 한 번에 하나씩(동시에 여러 번 넣어 보기 방지, 2026-11-30) */
-  var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
+  var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
     'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
   return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats };

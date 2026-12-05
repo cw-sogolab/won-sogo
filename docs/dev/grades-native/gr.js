@@ -497,8 +497,27 @@
     return t + (d === 0 ? ' · <b>오늘 마감</b>' : d === 1 ? ' · 내일 마감' : d > 1 ? ' · ' + d + '일 남음' : '');
   }
 
+  /** 교재 숙제 (WON STEP Final, 2026-12-05): 사진 없이 답을 넣으면 바로 채점. 틀린 번호만 알려 주고 한 번만 */
+  function autoHwItem(w) {
+    var detail = [w.book ? esc(w.book) : '', w.p0 ? 'p.' + w.p0 + '~' + w.p1 : '', w.total ? w.total + '문' : '', w.done ? '맞은 개수 ' + w.count + (w.total ? ' / ' + w.total : '') : '답안을 입력해서 내요'].filter(Boolean).join(' · ');
+    var due = dueLine(w), go = !w.done || w.count === null;
+    return '<div class="item"><div class="row"><div><b>' + esc(hwName(w.label)) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
+      (go ? '<span class="pills">' + (w.overdue ? '<span class="pill no">미제출</span>' : '') + '<button class="btn sm" type="button" data-ans="' + esc(w.id) + '">' + (w.overdue ? '늦게 내기' : '입력하기') + '</button></span>'
+        : '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ok">채점 완료</span></span>') + '</div>' +
+      (!go && (w.wrong.length || w.count === w.total) ? wrongBlock({ score: w.count, total: w.total, wrong: w.wrong }) : '') +
+      (go ? '<div class="upbox" data-box="' + esc(w.id) + '"></div>' : '') + '</div>';
+  }
+  function openAnswers(hwId) {
+    var w = null;
+    view.classes.forEach(function (c) { c.hw.forEach(function (x) { if (x.id === hwId) w = x; }); });
+    var box = $('#gr-panel [data-box="' + hwId + '"]'); if (!w || !box) return;
+    all('#gr-panel .upbox').forEach(function (b) { b.innerHTML = ''; });
+    answerForm(box, { label: w.label, n: w.total, choices: w.choices, send: function (str) { return stuCall('hwAnswers', { hw: w.id, answers: str }); } });
+  }
+
   function hwItem(w, s) {
     if (w.practice) return pracHwItem(w, s);
+    if (w.auto) return autoHwItem(w);
     var detail = [w.book ? esc(w.book) : '', w.p0 ? 'p.' + w.p0 + '~' + w.p1 : '', w.total ? w.total + '문' : ''].filter(Boolean).join(' · ');
     if (w.done) detail += (detail ? ' · ' : '') + (w.photos ? '사진 ' + w.photos + '장' : '선생님 입력') + (w.count !== null ? ' · 맞은 개수 ' + w.count : '') + (w.checkTotal ? ' · 확인 문제 ' + (w.check !== null && w.check !== undefined ? w.check + ' / ' + w.checkTotal : '미입력') : '');
     var due = dueLine(w);
@@ -685,6 +704,7 @@
     if ($('#gr-wk')) drawWeak();
     all('#gr-panel [data-tm]').forEach(function (b) { b.onclick = function () { tmSel = b.getAttribute('data-tm'); var y = b.getBoundingClientRect().top; renderSubject(mode, s); var nb = $('#gr-panel [data-tm="' + tmSel + '"]'); if (nb) setY(getY() + nb.getBoundingClientRect().top - y); }; });
     all('#gr-panel [data-hw]').forEach(function (b) { b.onclick = function () { openUpload(b.getAttribute('data-hw')); }; });
+    all('#gr-panel [data-ans]').forEach(function (b) { b.onclick = function () { openAnswers(b.getAttribute('data-ans')); }; });
     all('#gr-panel [data-prac]').forEach(function (b) { b.onclick = function () { var it = b.closest('.item'); var pk = b.getAttribute('data-prac').split('|'); openPractice(pk[0], it && it.querySelector('.upbox'), pk[1]); }; });
   }
 
@@ -705,29 +725,35 @@
       pracList = r.data;
       var x = pracList.filter(function (y) { return pracKey(y.subj) === s && (!kind || y.ban === kind); })[0];
       if (!x) { box.innerHTML = '<p class="empty">이 과목 기출은 아직 준비 중이에요.</p>'; return; }
-      var ans = {}, rows = '';
-      for (var n = 1; n <= x.n; n++) rows += '<div class="prow"><span class="pn">' + n + '번</span>' + [1, 2, 3, 4].map(function (v) { return '<button type="button" class="pc" data-n="' + n + '" data-v="' + v + '" aria-pressed="false">' + v + '</button>'; }).join('') + '</div>';
-      box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(x.label) + '</b> · ' + x.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
-        '<p class="msg" id="gr-pMsg" role="status"></p><button id="gr-pSend" class="btn block" type="button">제출하기</button></div>';
-      all('.pgrid .pc', box).forEach(function (b) { b.onclick = function () {
-        var k = b.getAttribute('data-n'), v = b.getAttribute('data-v'), on = ans[k] === v;
-        if (on) delete ans[k]; else ans[k] = v;
-        all('.pgrid .pc[data-n="' + k + '"]', box).forEach(function (o) { o.setAttribute('aria-pressed', String(!on && o === b)); });
-        armed = false; $('#gr-pSend').textContent = '제출하기'; $('#gr-pMsg').textContent = '';
-      }; });
-      var armed = false;
-      $('#gr-pSend').onclick = function () {
-        var msg = $('#gr-pMsg'), btn = $('#gr-pSend'), str = '', cnt = 0;
-        for (var k = 1; k <= x.n; k++) { str += ans[k] || '0'; if (ans[k]) cnt++; }
-        if (!cnt) { msg.className = 'msg err'; msg.textContent = '답을 하나 이상 골라 주세요.'; return; }
-        if (!armed) { armed = true; btn.textContent = '정말 제출할게요 (고칠 수 없어요)'; msg.className = 'msg'; msg.textContent = x.n + '문항 중 ' + cnt + '개에 답했어요. 한 번 내면 다시 낼 수 없으니 한 번 더 확인해 주세요.'; return; }
-        setBusy(btn, true, '채점하는 중…'); msg.textContent = '';
-        stuCall('practiceSubmit', { paper: x.id, answers: str }).then(function (r2) {
-          if (!r2.ok) { setBusy(btn, false, '제출하기'); armed = false; msg.className = 'msg err'; msg.textContent = r2.error; return; }
-          show(r2.data);
-        });
-      };
+      answerForm(box, { label: x.label, n: x.n, send: function (str) { return stuCall('practiceSubmit', { paper: x.id, answers: str }); } });
     });
+  }
+  /** 답안 칸 (단풀 기출·교재 숙제 같이 씀): 번호마다 선지 버튼, 두 번 눌러 제출. o = { label, n, choices: { 문항: 선지 수 }(기본 4), send(답 문자열) } */
+  function answerForm(box, o) {
+    var ans = {}, rows = '', armed = false;
+    for (var n = 1; n <= o.n; n++) {
+      var opts = ''; for (var v = 1; v <= ((o.choices && o.choices[n]) || 4); v++) opts += '<button type="button" class="pc" data-n="' + n + '" data-v="' + v + '" aria-pressed="false">' + v + '</button>';
+      rows += '<div class="prow"><span class="pn">' + n + '번</span>' + opts + '</div>';
+    }
+    box.innerHTML = '<div class="up"><p class="uphint"><b>' + esc(o.label) + '</b> · ' + o.n + '문항. 모르는 문항은 비워 두세요 (틀린 것으로 셈). 제출하면 바로 채점되고 틀린 문항 번호가 나와요. <b>한 번만 낼 수 있어요.</b></p><div class="pgrid">' + rows + '</div>' +
+      '<p class="msg" id="gr-pMsg" role="status"></p><button id="gr-pSend" class="btn block" type="button">제출하기</button></div>';
+    all('.pgrid .pc', box).forEach(function (b) { b.onclick = function () {
+      var k = b.getAttribute('data-n'), v = b.getAttribute('data-v'), on = ans[k] === v;
+      if (on) delete ans[k]; else ans[k] = v;
+      all('.pgrid .pc[data-n="' + k + '"]', box).forEach(function (x) { x.setAttribute('aria-pressed', String(!on && x === b)); });
+      armed = false; $('#gr-pSend').textContent = '제출하기'; $('#gr-pMsg').textContent = '';
+    }; });
+    $('#gr-pSend').onclick = function () {
+      var msg = $('#gr-pMsg'), btn = $('#gr-pSend'), str = '', cnt = 0;
+      for (var k = 1; k <= o.n; k++) { str += ans[k] || '0'; if (ans[k]) cnt++; }
+      if (!cnt) { msg.className = 'msg err'; msg.textContent = '답을 하나 이상 골라 주세요.'; return; }
+      if (!armed) { armed = true; btn.textContent = '정말 제출할게요 (고칠 수 없어요)'; msg.className = 'msg'; msg.textContent = o.n + '문항 중 ' + cnt + '개에 답했어요. 한 번 내면 다시 낼 수 없으니 한 번 더 확인해 주세요.'; return; }
+      setBusy(btn, true, '채점하는 중…'); msg.textContent = '';
+      o.send(str).then(function (r2) {
+        if (!r2.ok) { setBusy(btn, false, '제출하기'); armed = false; msg.className = 'msg err'; msg.textContent = r2.error; return; }
+        show(r2.data);
+      });
+    };
   }
 
   /* 실전반 과목별 정답률 · 취약 과목 (서버 view.subj: 시험지 「문항과목」으로 문항을 과목별로 나눔). 종합 | 달마다 */
