@@ -33,8 +33,9 @@ const storage = makeStorage({ q, fallback: supaStorage });
 const IS_PROD = false;
 // 본판 서버에서 숨길 번호 = 설정(kv_props) DEV_ONLY (쉼표로 구분, 개발판에서만 쓰는 QA 계정). 60초 기억
 let hideMemo: { at: number; set: Set<string> } | null = null;
-async function devOnly(): Promise<Set<string> | null> {
-  if (!IS_PROD) return null;
+async function devOnly(): Promise<Set<string> | null> { return IS_PROD ? await qaSet() : null; }
+// 퇴근 미션 랭킹·통계 같은 집계에서는 개발판에서도 QA 계정을 뺌 (2026-12-05 선생님)
+async function qaSet(): Promise<Set<string>> {
   if (hideMemo && Date.now() - hideMemo.at < 60000) return hideMemo.set;
   const r = await q("select v from public.kv_props where k='DEV_ONLY'");
   const set = new Set(String(r.length ? r[0].v : "").split(",").map((s) => s.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean));
@@ -81,10 +82,10 @@ Deno.serve(async (req) => {
       const hide = await devOnly();
       if (mode === "who") return out(await quiz.who(q, u.searchParams.get("id") || "", new Date(), hide));
       if (mode === "rank") {   // 랭킹은 30초 기억 — 홈을 열 때마다·랭킹 화면 60초마다 명단·퀴즈기록·캐릭터를 다시 읽던 것 (2026-12-01)
-        if (!rankMemo || Date.now() - rankMemo.at > 30000) rankMemo = { at: Date.now(), v: await quiz.rank(q, new Date(), hide) };
+        if (!rankMemo || Date.now() - rankMemo.at > 30000) rankMemo = { at: Date.now(), v: await quiz.rank(q, new Date(), await qaSet()) };
         return out(rankMemo.v);
       }
-      if (mode === "stats") return out(await quiz.stats(q, u.searchParams.get("key") || "", u.searchParams.get("token") || "", hide));
+      if (mode === "stats") return out(await quiz.stats(q, u.searchParams.get("key") || "", u.searchParams.get("token") || "", await qaSet()));
     } catch (e) { console.error(mode, e); return out({ ok: false, error: "server" }); }
     return json({ ok: true, data: { app: "성적노트", time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   }
@@ -93,8 +94,8 @@ Deno.serve(async (req) => {
   const action = String(body.action || ""), payload = body.payload || {};
   if (action === "quizStart") { try { return json(await quiz.start(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 퇴근 미션 시작: 서버가 시드를 정함(서버 채점)
   if (action === "quizLog") { try { return json(await quiz.log(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }
-  if (action === "quizStats") { try { return json(await quiz.stats(q, "", String(payload.token || ""), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답은 mode=stats 와 같은 {ok,head,rows,at}
-  if (action === "quizRank") { try { return json(await quiz.adminRank(q, String(payload.token || ""), new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 강사 화면 랭킹(실명) — 관리자 토큰만
+  if (action === "quizStats") { try { return json(await quiz.stats(q, "", String(payload.token || ""), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답은 mode=stats 와 같은 {ok,head,rows,at}
+  if (action === "quizRank") { try { return json(await quiz.adminRank(q, String(payload.token || ""), new Date(), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 강사 화면 랭킹(실명) — 관리자 토큰만
   if (action === "cron") {   // 정기 작업(GitHub Actions 가 부름): CRON_KEY 를 아는 쪽만. job = keepalive | cleanupPhotos
     const rows = await q("select v from public.kv_props where k='CRON_KEY'");
     if (!rows.length || String(payload.key || "") !== String(rows[0].v)) return json({ ok: false, error: "key" });

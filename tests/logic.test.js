@@ -1119,6 +1119,28 @@ t('한 번호 = 한 브라우저(ONE_DEVICE): 처음 브라우저에 묶이고 �
   e._props.DEV_ONLY = 'KM482919';
   assert.ok(R('login', { code: 'KM482919', dev: 'C' }).ok && R('login', { code: 'KM482919', dev: 'D' }).ok, 'QA 계정은 안 묶음');
 });
+t('QA 계정(DEV_ONLY)은 평균·등수·인원·문항 분석·별 랭킹에서 빠짐 · 본인 점수는 보임 · 1~5등은 이름을 가려 보냄', () => {
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-20T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, p), T = e._tables;
+  const view = c => X('login', { code: c, dev: 'qa-' + c }).data, tk = X('adminLogin', { password: 'demo', dev: 'qa' }).data.token;
+  const before = view('KM482919'), pick = before.classes.flatMap(c => c.tests).filter(x => x.score !== null && x.n >= 3)[0];
+  assert.ok(pick, '비교할 시험');
+  const other = T['시험결과'].filter(r => r['시험ID'] === pick.id && r['번호'] !== 'KM482919')[0]['번호'];
+  e._props.DEV_ONLY = other; e.cache.remove && Object.keys(T).length;
+  const after = view('KM482919'), now = after.classes.flatMap(c => c.tests).filter(x => x.id === pick.id)[0];
+  assert.strictEqual(now.n, pick.n - 1, '인원에서 빠짐');
+  assert.ok(now.top.length && now.top.length <= 5 && now.top[0].rank === 1);
+  const names = T['원생'].map(r => String(r['이름']));
+  assert.ok(now.top.every(x => !names.includes(x.name) && x.name.includes('○') && !('code' in x)), '이름은 가리고 번호는 안 보냄');
+  assert.ok(now.top.filter(x => x.me).length <= 1);
+  const mine = view(other).classes.flatMap(c => c.tests).filter(x => x.id === pick.id)[0];
+  assert.ok(mine.score !== null && mine.n === pick.n - 1 && mine.rank <= mine.n && mine.top.every(x => !x.me), 'QA 본인 화면: 점수는 보이고 집계에는 안 들어감');
+  const D = X('bootstrap', { token: tk }).data;
+  assert.deepStrictEqual(D.qa, [other]);
+  const all = Logic.itemStats(Object.assign({}, D, { qa: [] }), pick.id).here.n;
+  assert.strictEqual(Logic.itemStats(D, pick.id).here.n, all - 1);
+  const stars = X('starRankAll', { token: tk }).data.rows, nm = T['원생'].filter(r => Logic && String(r['일련번호']).replace(/\W/g, '').toUpperCase() === other)[0];
+  assert.ok(!nm || !stars.some(r => r.name === nm['이름']), '별 랭킹(강사)에서 빠짐');
+});
 t('교재 숙제(WON STEP Final): 답안 입력 → 자동 채점 · 한 번만 · 시험·성적에는 안 들어감 · 정답은 학생에게 안 감', () => {
   const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-20T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, p), T = e._tables;
   const key = '4321'.repeat(10), label = 'WON STEP Final 현대사회';

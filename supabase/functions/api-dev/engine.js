@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'a46587bfc8';
+  var VERSION = 'd74f143439';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -451,6 +451,13 @@ var Logic = (function () {
         wrong: S(r['틀린번호']).split(',').filter(Boolean).map(Number), conv: S(r['환산점수']) === '' ? null : num(r['환산점수']), at: S(r['입력일']), retry: S(r['오답답안']) };
     }).filter(function (r) { return r.exam; });
   }
+  /** 개발 전용 번호(설정 DEV_ONLY — QA 계정): 평균·등수·인원·환산점수 계산·랭킹 같은 집계에서 뺌 (2026-12-05 선생님). 본인 점수는 본인 화면에 보임.
+   *  본판 서버는 읽을 때 이미 거르지만, 개발판도 같은 DB 라 집계에서는 여기서 뺌 */
+  function qaCodes(env) {
+    return memo('qaCodes', function () {
+      var m = {}; S(env.props.get('DEV_ONLY')).toUpperCase().replace(/[^A-Z0-9,]/g, '').split(',').forEach(function (c) { if (c) m[c] = 1; }); return m;
+    });
+  }
   /** 실전반 환산점수(득점등화, Core.equate) — 「시험결과」 환산점수 칸이 비어 있는 실전 모의고사·월말에 씀.
    *  칸에 값이 있으면(7~10월 실전.xlsx 에서 옮겨 온 공식 값) 그 값을 그대로 둠. 달마다 그 달 실전 응답 전부로 다시 계산되므로 새 답안이 들어오면 자동 반영.
    *  → { '시험ID|번호': 환산점수 } */
@@ -459,7 +466,8 @@ var Logic = (function () {
       // 시험결과·시험이 바뀌지 않았으면 캐시 (계산은 수십 ms 지만 학생 로그인마다 하지 않게)
       var rs = results(env), last = '';
       rs.forEach(function (r) { if (r.at > last) last = r.at; });
-      var ck = 'eq1:' + rs.length + ':' + last + ':' + exams(env).length;
+      var qa = qaCodes(env);
+      var ck = 'eq2:' + rs.length + ':' + last + ':' + exams(env).length + ':' + Object.keys(qa).join('.');
       var hit = env.cache && env.cache.get(ck);
       if (hit) { try { return JSON.parse(hit); } catch (e) { /* 다시 계산 */ } }
       var kind = {}, out = {}, byMonth = {};
@@ -472,7 +480,7 @@ var Logic = (function () {
         (byMonth[e.month] || (byMonth[e.month] = [])).push({ r: r, row: x ? { p: r.code, exam: e.id, x: x } : null, mask: mask });
       });
       Object.keys(byMonth).forEach(function (m) {
-        var list = byMonth[m], q = C.equate(list.map(function (o) { return o.row; }).filter(Boolean));
+        var list = byMonth[m], q = C.equate(list.map(function (o) { return own(qa, o.r.code) ? null : o.row; }).filter(Boolean));   // 기준은 실제 학생만, QA 점수는 그 기준으로 환산만
         if (!q) return;
         list.forEach(function (o) { var v = q.score(o.r.exam, o.r.score, o.mask); if (v !== null) out[o.r.exam + '|' + o.r.code] = v; });
       });
@@ -577,8 +585,9 @@ var Logic = (function () {
     }
     // 실전반은 D·E 를 하나로: 「이 반」 = 그 달 같은 이름 실전 시험 전체 (2026-10-22 사용자)
     function isHere(x) { return kind === '실전' ? (x.month === e.month && (!only || x.cls === only)) : x.id === e.id; }   // only = 실전반 한 반(D 또는 E)만 볼 때 그 반 코드
+    var skip = D.qa || [];
     (D.results || []).forEach(function (r) {
-      var x = sameId[r.exam]; if (!x) return;
+      var x = sameId[r.exam]; if (!x || skip.indexOf(r.code) >= 0) return;   // QA 계정은 집계에서 뺌
       add(cum, r, x);
       if (isHere(x)) add(here, r, x);
     });
@@ -804,12 +813,22 @@ var Logic = (function () {
   }
 
   /* ---------- 학생 ---------- */
+  /** 점수 높은 순 목록 → 1~5등(최대 5줄). 이름은 「홍○동」으로 가려 보내고 번호는 안 보냄. me = 본인 줄 */
+  function topFive(list, nameOf, meCode, higher, pick) {
+    return list.map(function (x) {
+      var o = pick(x);
+      o.rank = 1 + list.filter(function (y) { return higher(y, x); }).length; o.name = maskName(S(nameOf[x.code])); o.me = x.code === meCode;
+      return o;
+    }).filter(function (o) { return o.rank <= 5; }).slice(0, 5);
+  }
   function studentView(env, stu) {
     var showKey = S(env.props.get('SHOW_KEY')) === 'Y';
     var cls = classes(env), ex = exams(env), rs = results(env), hw = homework(env), subs = hwSubs(env);
     var curMonth = courseMonth(env), nowStamp = stamp(env);
     // 한 번 훑어서 색인을 만들어 둠 (시험마다 결과 전체를 다시 훑지 않게)
     var kindOfCls = {}, exById = {}, hwById = {}, byExam = {}, cum = {}, mySub = {};
+    var qa = qaCodes(env), nameOf = {};
+    students(env).forEach(function (s) { nameOf[s.code] = s.name; });
     cls.forEach(function (c) { kindOfCls[c.code] = c.kind; });
     ex.forEach(function (e) { exById[e.id] = e; });
     hw.forEach(function (h) { hwById[h.id] = h; });
@@ -821,14 +840,14 @@ var Logic = (function () {
       (byExam[r.exam] || (byExam[r.exam] = [])).push(r);
       if (r.code === stu.code && e) add(e.cls);
       // 같은 시험의 누적 평균 (반 종류 + 시험 이름이 같으면 같은 시험 — 달·반이 달라도 모두 모아서). 그달 학생 수준에 덜 흔들리게
-      if (!e || !e.total || r.score > e.total) return;   // 문항 수보다 큰 점수(입력 오타)는 빼고
+      if (!e || !e.total || r.score > e.total || own(qa, r.code)) return;   // 문항 수보다 큰 점수(입력 오타)·QA 계정은 빼고
       var k = (kindOfCls[e.cls] || '') + '|' + e.label, o = cum[k] || (cum[k] = { s: 0, n: 0 });
       o.s += r.score / e.total; o.n++;
     });
     subs.forEach(function (x) { if (x.code === stu.code) { mySub[x.hw] = x; if (hwById[x.hw]) add(hwById[x.hw].cls); } });
     // 실전반은 D·E 가 같은 시험을 따로 등록해도 하나로 봄 (2026-10-22 사용자): 반 평균·등수·인원·환산 평균을 그 달 같은 이름 시험 전체로
     var byGroup = {};
-    rs.forEach(function (r) { var e = exById[r.exam]; if (e) (byGroup[groupKey(e, kindOfCls)] || (byGroup[groupKey(e, kindOfCls)] = [])).push(r); });
+    rs.forEach(function (r) { var e = exById[r.exam]; if (e && !own(qa, r.code)) (byGroup[groupKey(e, kindOfCls)] || (byGroup[groupKey(e, kindOfCls)] = [])).push(r); });
     function groupOf(e) { return byGroup[groupKey(e, kindOfCls)] || []; }
     var exByCls = {}, hwByCls = {};
     ex.forEach(function (e) { (exByCls[e.cls] || (exByCls[e.cls] = [])).push(e); });
@@ -845,11 +864,13 @@ var Logic = (function () {
         var m = perM[e.month] || (perM[e.month] = {}); (m[r.code] || (m[r.code] = [])).push(+cv);
       });
       Object.keys(perM).forEach(function (mo) {
-        var codes = Object.keys(perM[mo]), avgs = codes.map(function (c) { return C.mean(perM[mo][c]); });
-        var mineL = perM[mo][stu.code]; if (!mineL) return;
+        var codes = Object.keys(perM[mo]).filter(function (c) { return !own(qa, c); }), avgs = codes.map(function (c) { return C.mean(perM[mo][c]); });
+        var mineL = perM[mo][stu.code]; if (!mineL || !codes.length) return;
         var mine = C.mean(mineL);
-        realMonth[mo] = { avg: Math.round(mine * 10) / 10, rank: 1 + avgs.filter(function (v) { return v > mine + 1e-9; }).length, n: codes.length,
-          classAvg: Math.round(C.mean(avgs) * 10) / 10, tests: mineL.length };
+        var board = codes.map(function (c) { return { code: c, v: C.mean(perM[mo][c]), tests: perM[mo][c].length }; }).sort(function (a, b) { return b.v - a.v; });
+        realMonth[mo] = { avg: Math.round(mine * 10) / 10, rank: Math.min(codes.length, 1 + avgs.filter(function (v) { return v > mine + 1e-9; }).length), n: codes.length,
+          classAvg: Math.round(C.mean(avgs) * 10) / 10, tests: mineL.length,
+          top: topFive(board, nameOf, stu.code, function (a, b) { return a.v > b.v + 1e-9; }, function (x) { return { conv: Math.round(x.v * 10) / 10, tests: x.tests }; }) };
       });
     } catch (err2) { realMonth = {}; }
     return {
@@ -868,7 +889,7 @@ var Logic = (function () {
             var cv = convOf(env, r); if (cv !== null) convs.push(cv);
           });
           // 등수: 같은 시험(그 반·그 달)에서 나보다 점수가 높은 사람 수 + 1 (같은 점수는 같은 등수). 다른 학생 이름·점수는 안 보냄
-          var rank = me && !(e.total && me.score > e.total) ? 1 + all.filter(function (x) { return x > me.score; }).length : null;
+          var rank = me && all.length && !(e.total && me.score > e.total) ? Math.min(all.length, 1 + all.filter(function (x) { return x > me.score; }).length) : null;
           // at = 내 성적을 입력한 날 (2026-12-01 선생님: 화면 날짜는 시험 등록일이 아니라 성적 입력일). 옮겨 온 옛 성적처럼 입력일이 없으면 빈 값
           var t = { id: e.id, month: e.month, kind: e.kind, label: e.label, date: e.date, at: me ? takenDay(env, e.month, me.at) : '', total: e.total,
             score: me ? me.score : null, avg: C.mean(all), n: all.length, rank: rank,
@@ -876,6 +897,11 @@ var Logic = (function () {
             fixed: me ? retryFixed(e.key, me.wrong, me.retry) : [] };   // fixed: 오답 채점에서 다시 맞힌 번호 (정답은 안 보냄)
           var ck = cum[c.kind + '|' + e.label];
           t.cum = ck && me ? { pct: Math.round(ck.s / ck.n * 1000) / 10, n: ck.n } : null;   // 같은 시험 누적 평균 정답률(%)·인원 — 내가 아직 안 본 시험에는 안 보냄(2026-10-26 사용자: 안 본 시험에 퍼센트가 붙음)
+          if (rank) {   // 1~5등 (등수에 마우스를 올리면): 가린 이름 · 맞은 개수 · 환산점수. 내가 본 시험만
+            var seat = groupOf(e).filter(function (r) { return !(e.total && r.score > e.total); }).map(function (r) { return { code: r.code, score: r.score, conv: convOf(env, r) }; })
+              .sort(function (a, b) { return b.score - a.score || (b.conv || 0) - (a.conv || 0); });
+            t.top = topFive(seat, nameOf, stu.code, function (a, b) { return a.score > b.score; }, function (x) { return { score: x.score, conv: x.conv }; });
+          }
           if (showKey && me && me.answers) t.wrongDetail = C.grade(e.key, me.answers).wrong;   // 답안 기록이 없는(옮겨 온) 성적은 제외
           return t;
         }).filter(function (t) {
@@ -1086,7 +1112,7 @@ var Logic = (function () {
     hw.forEach(function (h) { byId[h.id] = h; });
     var subs = hwSubs(env);
     subs.forEach(function (s) { s.late = isLate(byId[s.hw], s); });
-    return ok({ classes: classes(env), students: students(env), exams: exams(env), results: results(env),
+    return ok({ qa: Object.keys(qaCodes(env)), classes: classes(env), students: students(env), exams: exams(env), results: results(env),
       homework: hw, hwSubs: subs, photoWarns: photoWarns(env), evals: evals(env), papers: papers(env), plans: planBank(env), cal: calendar(env), today: C.dateOf(env.now()), now: stamp(env),
       warnings: warnings(env) });
   }
@@ -1851,8 +1877,9 @@ var Logic = (function () {
       return g0;
     });
     Object.keys(grp).forEach(function (g) {
-      if (!grp[g].takers[code] || grp[g].n < RARE_MIN) return;
-      var rs = grp[g].rs, me = rs.filter(function (r) { return r.code === code; })[0];
+      var qa = qaCodes(env), others = function (c) { return c === code || !own(qa, c); };   // 다른 QA 계정은 인원·등수에서 뺌
+      if (!grp[g].takers[code] || Object.keys(grp[g].takers).filter(others).length < RARE_MIN) return;
+      var rs = grp[g].rs.filter(function (r) { return others(r.code); }), me = rs.filter(function (r) { return r.code === code; })[0];
       if (me && 1 + rs.filter(function (r) { return r.score > me.score; }).length <= grp[g].need) o.rareWin++;
     });
     return o;
@@ -1950,9 +1977,9 @@ var Logic = (function () {
   function monthStar(env, s, cut) { return Math.max(0, starOf(env, s, charStats(env, s)) - starOf(env, s, charStats(env, s, cut), cut)); }
   /** 강사: 이번 달 별 랭킹 전체(실명·반). 순위·빼는 이름은 학생의 별 랭킹과 같음 */
   function starRankAll(env) {
-    var cut = monthFirst(env), skip = starSkip(env), label = {};
+    var cut = monthFirst(env), skip = starSkip(env), label = {}, qa = qaCodes(env);
     classes(env).forEach(function (c) { label[c.code] = c.time && S(c.name).indexOf(c.time) < 0 ? c.name + ' ' + c.time : c.name; });
-    var rows = students(env).filter(function (s) { return s.active && s.classes.length && !skip[s.name.replace(/\s+/g, '')]; }).map(function (s) {
+    var rows = students(env).filter(function (s) { return s.active && s.classes.length && !own(qa, s.code) && !skip[s.name.replace(/\s+/g, '')]; }).map(function (s) {
       return { name: s.name, classes: s.classes.map(function (c) { return label[c] || c; }), star: monthStar(env, s, cut) };
     }).sort(function (a, b) { return b.star - a.star || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
     rows.forEach(function (r) { r.rank = 1 + rows.filter(function (o) { return o.star > r.star; }).length; });
@@ -1961,7 +1988,7 @@ var Logic = (function () {
   function starRank(env, p) {
     var stu = studentFor(env, p), cut = monthFirst(env), skip = starSkip(env);
     var chars = {}; try { env.store.all('캐릭터').forEach(function (r) { chars[C.normCode(r['번호'])] = r; }); } catch (e) { /* */ }
-    var mates = students(env).filter(function (s) { return s.active && s.classes.length && (s.code === stu.code || !skip[s.name.replace(/\s+/g, '')]); });
+    var qa = qaCodes(env), mates = students(env).filter(function (s) { return s.active && s.classes.length && (s.code === stu.code || (!own(qa, s.code) && !skip[s.name.replace(/\s+/g, '')])); });
     if (!mates.some(function (s) { return s.code === stu.code; })) mates.push(stu);
     var rows = mates.map(function (s) {
       var r = chars[s.code], show = !r || S(r['표시']).trim() !== 'N';

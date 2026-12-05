@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var root = null, gen = 0, opts = null, demo = false, apiUrl = '', env = 'dev';
-  var view = null, code = '', tok = '', kindSel = '', subjSel = '', wkSel = '', tmSel = '', tmKey = '', busy = false, pracList = null, TIPS = [], GID = 0;
+  var view = null, code = '', tok = '', kindSel = '', subjSel = '', wkSel = '', tmSel = '', tmKey = '', busy = false, pracList = null, TIPS = [], TOPS = [], GID = 0;
   var timers = [], listeners = [];
 
   /* ---------- 작은 도우미 (api.js 의 UI 와 같은 동작, 전역을 안 씀) ---------- */
@@ -210,16 +210,44 @@
     return Math.round(xs.reduce(function (s, x) { return s + (x.t.score / x.t.total * 100 - x.t.cum.pct); }, 0) / xs.length);
   }
   function cumAvg(list) { var xs = list.filter(function (x) { return x.t.cum; }); return xs.length ? Math.round(xs.reduce(function (s, x) { return s + x.t.cum.pct; }, 0) / xs.length) : null; }
-  function tile(label, val, unit, cls, note, color) {
-    return '<div class="tile' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b' + (color ? ' style="color:' + color + '"' : '') + '>' + (val === null || val === undefined ? '-' : val + (unit ? '<small>' + unit + '</small>' : '')) + '</b>' + (note ? '<em>' + note + '</em>' : '') + '</div>';
+  function tile(label, val, unit, cls, note, color, attr) {
+    return '<div class="tile' + (cls ? ' ' + cls : '') + '"' + (attr || '') + '><span>' + label + '</span><b' + (color ? ' style="color:' + color + '"' : '') + '>' + (val === null || val === undefined ? '-' : val + (unit ? '<small>' + unit + '</small>' : '')) + '</b>' + (note ? '<em>' + note + '</em>' : '') + '</div>';
   }
   function gapText(g) { return g === null ? '' : (g > 0 ? '누적 평균보다 ' + g + '%p 높아요' : g < 0 ? '누적 평균보다 ' + (-g) + '%p 낮아요' : '누적 평균과 같아요'); }
+
+  /* ---------- 등수에 마우스를 올리면(휴대폰은 누르면) 1~5등 (2026-12-05 선생님): 가린 이름 · 맞은 개수 · 환산점수. 서버가 가려서 보냄 ---------- */
+  function topAttr(list, head, total) { if (!list || !list.length) return ''; TOPS.push({ list: list, head: head, total: total }); return ' data-top="' + (TOPS.length - 1) + '" tabindex="0"'; }
+  function topHtml(d) {
+    return '<b>' + esc(d.head) + '</b><table>' + d.list.map(function (x) {
+      var conv = x.conv !== null && x.conv !== undefined ? Math.round(x.conv) + '점' : '';
+      return '<tr' + (x.me ? ' class="me"' : '') + '><td>' + x.rank + '등</td><td>' + (x.me ? '나' : esc(x.name)) + '</td>' +
+        (d.total ? '<td>' + x.score + ' / ' + d.total + '개</td><td>' + conv + '</td>' : '<td>평균 ' + conv + '</td><td>시험 ' + x.tests + '개</td>') + '</tr>';
+    }).join('') + '</table>';
+  }
+  function hideTop() { var p = root && root.querySelector('.tpop'); if (p) p.hidden = true; }
+  function showTop(host) {
+    var d = TOPS[+host.getAttribute('data-top')]; if (!d) return;
+    var p = root.querySelector('.tpop');
+    if (!p) { p = document.createElement('div'); p.className = 'tpop'; p.setAttribute('role', 'tooltip'); root.appendChild(p); }
+    p.innerHTML = topHtml(d); p.hidden = false;
+    var rb = root.getBoundingClientRect(), hb = host.getBoundingClientRect();
+    p.style.left = Math.max(8, Math.min(hb.left - rb.left, root.clientWidth - p.offsetWidth - 8)) + 'px';
+    p.style.top = (hb.bottom - rb.top + 6) + 'px';
+  }
+  function bindTop() {
+    function host(e) { return e.target && e.target.closest ? e.target.closest('[data-top]') : null; }
+    on(root, 'mouseover', function (e) { var h = host(e); if (h) showTop(h); });
+    on(root, 'mouseout', function (e) { var h = host(e); if (h && !h.contains(e.relatedTarget)) hideTop(); });
+    on(root, 'focusin', function (e) { var h = host(e); if (h) showTop(h); });
+    on(root, 'focusout', hideTop);
+    on(document, 'click', function (e) { var h = host(e); if (h && root && root.contains(h)) showTop(h); else hideTop(); }, true);
+  }
 
   /* ---------- 그래프 + 마우스를 올리면(휴대폰은 누르면) 점수 말풍선 ---------- */
   function tipHtml(it) {
     return '<b>' + esc(it.title) + '</b>' + (it.m ? '<span class="tm">' + esc(monthLabel(it.m)) + '</span>' : '') +
       '<div><i style="background:' + it.col + '"></i>내 점수 <b>' + (it.sc !== undefined ? it.sc + '/' + it.tot + ' · ' : '') + it.p + '%</b></div>' +
-      (it.av !== null && it.av !== undefined && it.tot ? '<div><i class="av"></i>우리반 평균 ' + pct1(it.av, it.tot) + '%</div>' : '') +
+      (it.av !== null && it.av !== undefined && it.tot ? '<div><i class="av"></i>' + (it.real ? '실전반' : '우리반') + ' 평균 ' + pct1(it.av, it.tot) + '%</div>' : '') +
       (it.cum ? '<div><i class="cu"></i>누적 평균 ' + it.cum.pct + '%' + (it.cum.n ? ' <small>(' + it.cum.n + '명)</small>' : '') + '</div>' : '');
   }
   function hit(x, w, H, it) { TIPS.push(it); return '<rect class="hit" x="' + x + '" y="0" width="' + w + '" height="' + H + '" fill="transparent" data-tip="' + (TIPS.length - 1) + '"/>'; }
@@ -339,7 +367,7 @@
     return list.map(function (x) {
       var sj = x.subj || subjOfT(x.c, x.t), ser = seriesFn ? seriesFn(x) : sj;
       return { p: pct(x.t.score, x.t.total), s: ser, col: x.kind ? toneOf(x.kind, sj) : subjColor(sj),
-        lab: labFn ? labFn(x) : shortLabel(x.t), m: x.t.month, title: (x.kind ? x.kind + '반 ' : '') + x.t.label, sc: x.t.score, tot: x.t.total, av: x.t.avg, cum: x.t.cum };
+        lab: labFn ? labFn(x) : shortLabel(x.t), m: x.t.month, title: (x.kind ? x.kind + '반 ' : '') + x.t.label, sc: x.t.score, tot: x.t.total, av: x.t.avg, cum: x.t.cum, real: x.kind === '실전' };
     });
   }
 
@@ -468,7 +496,8 @@
     var sub = [];
     var dd = t.at || (t.score !== null && t.at === undefined ? t.date : '');   // 성적 입력일 (옛 서버면 시험일)
     if (!noDate && dd) sub.push('<span>' + esc(dateLabel(dd)) + '</span>');
-    if (t.rank) sub.push('<span class="rk">' + t.rank + '등<em>/ ' + t.n + '명</em></span>');
+    var ban = view && view.classes.some(function (c) { return c.kind === '실전' && c.tests.indexOf(t) >= 0; }) ? '실전반' : '우리반';
+    if (t.rank) sub.push('<span class="rk"' + topAttr(t.top, '1~5등', t.total) + '>' + t.rank + '등<em>/ ' + t.n + '명</em></span>');
     var h = '<div class="item"><div class="row"><div class="tt"><b>' + esc(t.label) + (extra ? ' <span class="meta">' + esc(extra) + '</span>' : '') + '</b>' +
       (sub.length ? '<p class="meta">' + sub.join('') + '</p>' : '') + '</div>' +
       (t.score === null ? '<span class="pills"><span class="pill wait">아직 입력 전</span>' + (prac ? '<button class="btn sm" type="button" data-prac="' + esc(prac) + '">입력하기</button>' : '') + '</span>'
@@ -478,9 +507,9 @@
     function st(lbl, val, sub, cls) { return '<div class="st' + (cls ? ' ' + cls : '') + '"><span>' + lbl + '</span><b>' + val + '</b>' + (sub ? '<em>' + sub + '</em>' : '') + '</div>'; }
     var cells = [];
     if (my !== null) cells.push(st('정답률', my + '%', '', av !== null ? (my >= av ? 'sgood' : 'sbad') : ''));
-    if (av !== null && my !== null) cells.push(st('우리반 평균', av + '%', my !== null ? (my - av >= 0 ? '+' : '') + Math.round((my - av) * 10) / 10 + '%p' : ''));
+    if (av !== null && my !== null) cells.push(st(ban + ' 평균', av + '%', my !== null ? (my - av >= 0 ? '+' : '') + Math.round((my - av) * 10) / 10 + '%p' : ''));
     if (t.cum && my !== null) cells.push(st('누적 평균', t.cum.pct + '%', t.cum.n + '명'));   // 내가 아직 안 본 시험에는 안 붙임 (2026-10-26 사용자)
-    if (t.conv !== null) cells.push(st('환산점수', t.conv, t.convAvg !== null ? '우리반 평균 ' + Math.round(t.convAvg) : ''));
+    if (t.conv !== null) cells.push(st('환산점수', t.conv, t.convAvg !== null ? ban + ' 평균 ' + Math.round(t.convAvg) : ''));
     if (cells.length) h += '<div class="stats">' + cells.join('') + '</div>';
     if (!noWrong) h += wrongBlock(t);
     if (prac && t.score === null) h += '<div class="upbox"></div>';
@@ -578,7 +607,7 @@
 
   /* 과목 하나: 모든 달의 테스트·숙제. 「과목」 보기는 개념반·단풀반을 한 화면에 (위에 합친 그래프, 아래에 반마다) */
   function renderSubject(mode, s) {
-    TIPS = [];
+    TIPS = []; hideTop();
     var kinds = kindsOfMode(mode), tests = [], hws = [], hwBy = { '개념': [], '단풀': [], '실전': [] }, timeBy = {};
     view.classes.forEach(function (c) {
       var k = kindOf(c); if (kinds.indexOf(k) < 0) return;
@@ -604,7 +633,7 @@
     else {   // 실전반 네 번째 칸: 최근 시험 환산점수 + 등수 (2026-10-22 사용자)
       var lc = last && last.t.conv !== null && last.t.conv !== undefined;
       h += tile('최근 시험', last ? (lc ? last.t.conv : pct(last.t.score, last.t.total)) : null, last ? (lc ? '' : '%') + (last.t.rank ? ' · ' + last.t.rank + '등' : '') : '', '',
-        last ? esc(shortLabel(last.t)) + (lc ? ' 환산점수' : ' 정답률') + (last.t.rank ? ' · ' + last.t.n + '명 중' : '') : '');
+        last ? esc(shortLabel(last.t)) + (lc ? ' 환산점수' : ' 정답률') + (last.t.rank ? ' · ' + last.t.n + '명 중' : '') : '', '', last ? topAttr(last.t.top, '1~5등', last.t.total) : '');
     }
     h += '</div>';
     // 그래프 두 개: ① 개념반 소테스트·월말 꺾은선  ② 월말 비교 — 개념반 월말과 단풀반 월말을 달마다 나란히 (단풀반을 들었을 때)
@@ -660,8 +689,8 @@
       var rm = real && view.realMonth && view.realMonth[tmSel];   // 실전반: 이 달 환산점수 평균·등수 (D·E 합쳐서)
       if (rm) c += '<p class="mlbl">이 달 종합 · 환산점수</p><div class="stats mstats">' +
         '<div class="st' + (rm.avg >= rm.classAvg ? ' sgood' : ' sbad') + '"><span>내 평균</span><b>' + rm.avg + '</b><em>시험 ' + rm.tests + '개</em></div>' +
-        '<div class="st"><span>등수</span><b>' + rm.rank + '등</b><em>' + rm.n + '명 중</em></div>' +
-        '<div class="st"><span>우리반 평균</span><b>' + rm.classAvg + '</b><em>' + (rm.avg - rm.classAvg >= 0 ? '+' : '') + Math.round((rm.avg - rm.classAvg) * 10) / 10 + '</em></div></div>';
+        '<div class="st"' + topAttr(rm.top, '이 달 1~5등 · 환산점수 평균', 0) + '><span>등수</span><b>' + rm.rank + '등</b><em>' + rm.n + '명 중</em></div>' +
+        '<div class="st"><span>실전반 평균</span><b>' + rm.classAvg + '</b><em>' + (rm.avg - rm.classAvg >= 0 ? '+' : '') + Math.round((rm.avg - rm.classAvg) * 10) / 10 + '</em></div></div>';
       c += list.length || pracItems ? list.map(function (x) {
         return testItem(x.t, null, real, !real && k !== '단풀' && (x.t.kind === '월말테스트' || /월말/.test(x.t.label)), canP && /EJU 기출/.test(x.t.label) && x.t.month === pm ? s + '|' + k : '');
       }).join('') + pracItems : '<p class="empty">이 달에는 ' + esc(ttl) + ' 기록이 없어요.</p>';
@@ -787,7 +816,7 @@
 
   /* 요약: 반 종류 × 과목 표 하나 */
   function renderSum() {
-    TIPS = [];
+    TIPS = []; hideTop();
     var tk = allTaken(), hwAll = [];
     view.classes.forEach(function (c) { hwAll = hwAll.concat(c.hw); });
     var g = gapPct(tk), hd = hwAll.filter(function (w) { return w.done; }).length;
@@ -973,6 +1002,7 @@
     view = null; tok = ''; pracList = null; kindSel = ''; subjSel = ''; wkSel = ''; tmSel = ''; tmKey = ''; busy = false; polling = false; lastJson = ''; lastTouch = Date.now();
     root.classList.add('gr');
     root.innerHTML = SKELETON;
+    bindTop();
     if (demo) $('#gr-demo').hidden = false;
     if (opts.name) $('#gr-nm').textContent = opts.name;
     $('#gr-refresh').onclick = function () { if (code) login(true); };

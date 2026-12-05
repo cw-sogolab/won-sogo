@@ -334,3 +334,16 @@
   .gr .score{font-size:24px}
   .gr .tab{font-size:14px}
 }
+
+/* 등수 → 1~5등 말풍선 */
+.gr{position:relative}
+.gr [data-top]{cursor:pointer}
+.gr .rk[data-top]::after{content:'▾';margin-left:4px;font-size:10px;opacity:.65}
+.gr .st[data-top]>span::after,.gr .tile[data-top]>span::after{content:' ▾';font-size:10px;opacity:.65}
+.gr .tpop{position:absolute;z-index:40;pointer-events:none;background:var(--card);border:1.5px solid var(--line);border-radius:14px;box-shadow:var(--sh);padding:9px 12px 8px;max-width:calc(100% - 16px);white-space:nowrap}
+.gr .tpop b{display:block;font-size:11.5px;font-weight:800;color:var(--sub);margin-bottom:3px}
+.gr .tpop table{border-collapse:collapse;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.gr .tpop td{padding:2px 0 2px 12px;border:0;text-align:right}
+.gr .tpop td:first-child{padding-left:0;text-align:left;color:var(--pt-d)}
+.gr .tpop td:nth-child(2){text-align:left}
+.gr .tpop tr.me td{color:var(--pt)}
