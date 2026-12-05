@@ -1130,7 +1130,7 @@ t('QA 계정(DEV_ONLY)은 평균·등수·인원·문항 분석·별 랭킹에�
   assert.strictEqual(now.n, pick.n - 1, '인원에서 빠짐');
   assert.ok(now.top.length && now.top.length <= 5 && now.top[0].rank === 1);
   const names = T['원생'].map(r => String(r['이름']));
-  assert.ok(now.top.every(x => !names.includes(x.name) && x.name.includes('○') && !('code' in x)), '이름은 가리고 번호는 안 보냄');
+  assert.ok(now.top.every(x => !names.includes(x.name) && /^.○○$/.test(x.name) && !('code' in x)), '이름은 성만 보내고 번호는 안 보냄');
   assert.ok(now.top.filter(x => x.me).length <= 1);
   const mine = view(other).classes.flatMap(c => c.tests).filter(x => x.id === pick.id)[0];
   assert.ok(mine.score !== null && mine.n === pick.n - 1 && mine.rank <= mine.n && mine.top.every(x => !x.me), 'QA 본인 화면: 점수는 보이고 집계에는 안 들어감');

@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'd74f143439';
+  var VERSION = '0c4d929ca4';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -813,11 +813,12 @@ var Logic = (function () {
   }
 
   /* ---------- 학생 ---------- */
-  /** 점수 높은 순 목록 → 1~5등(최대 5줄). 이름은 「홍○동」으로 가려 보내고 번호는 안 보냄. me = 본인 줄 */
+  /** 점수 높은 순 목록 → 1~5등(최대 5줄). 이름은 성만(「홍○○」, 2026-12-05 선생님) 보내고 번호는 안 보냄. me = 본인 줄 */
+  function surnameOnly(n) { var a = Array.from(C.baseName(n)); return a.length > 1 ? a[0] + '○○' : '○'; }
   function topFive(list, nameOf, meCode, higher, pick) {
     return list.map(function (x) {
       var o = pick(x);
-      o.rank = 1 + list.filter(function (y) { return higher(y, x); }).length; o.name = maskName(S(nameOf[x.code])); o.me = x.code === meCode;
+      o.rank = 1 + list.filter(function (y) { return higher(y, x); }).length; o.name = surnameOnly(S(nameOf[x.code])); o.me = x.code === meCode;
       return o;
     }).filter(function (o) { return o.rank <= 5; }).slice(0, 5);
   }

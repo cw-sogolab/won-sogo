@@ -215,7 +215,7 @@
   }
   function gapText(g) { return g === null ? '' : (g > 0 ? '누적 평균보다 ' + g + '%p 높아요' : g < 0 ? '누적 평균보다 ' + (-g) + '%p 낮아요' : '누적 평균과 같아요'); }
 
-  /* ---------- 등수에 마우스를 올리면(휴대폰은 누르면) 1~5등 (2026-12-05 선생님): 가린 이름 · 맞은 개수 · 환산점수. 서버가 가려서 보냄 ---------- */
+  /* ---------- 등수에 마우스를 올리면(휴대폰은 누르면) 1~5등 (2026-12-05 선생님): 성만 · 맞은 개수 · 환산점수. 서버가 가려서 보냄 ---------- */
   function topAttr(list, head, total) { if (!list || !list.length) return ''; TOPS.push({ list: list, head: head, total: total }); return ' data-top="' + (TOPS.length - 1) + '" tabindex="0"'; }
   function topHtml(d) {
     return '<b>' + esc(d.head) + '</b><table>' + d.list.map(function (x) {
