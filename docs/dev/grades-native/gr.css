@@ -105,7 +105,7 @@
 /* ---------- 요약 숫자: 카드 한 장에 칸 나눔 (시안 sum) ---------- */
 .gr .tiles{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:14px;background:var(--card);border-radius:var(--r-card);box-shadow:var(--sh);padding:20px 4px}
 .gr .tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
-.gr .tile{background:none;border-radius:0;padding:2px 18px;border-left:1.5px solid var(--line);min-width:0}
+.gr .tile{background:none;border-radius:0;box-shadow:none;padding:2px 18px 4px;border-left:1.5px solid var(--line);min-width:0}
 .gr .tile:first-child{border-left:0}
 .gr .tile span{font-size:12.5px;font-weight:700;color:var(--sub);display:block;line-height:1.35}
 .gr .tile b{display:block;margin-top:4px;font-family:var(--fn);font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
