@@ -18,6 +18,9 @@ if [ "$WHAT" = front ] || [ "$WHAT" = all ]; then
   mkdir -p "$DEST"
   rsync -a --delete --exclude '/dev/' --exclude '/assets/config.js' --exclude '/v2/' --exclude '/quiz/' --exclude 'test.html' --exclude '_tmp_*' --exclude '.DS_Store' --exclude '/DESIGN.md' --exclude '/mascots-preview.html' docs/dev/ "$DEST/" || exit 1
   for f in "$DEST/index.html" "$DEST/grades.html"; do [ -f "$f" ] && sed -i '' 's#\.\./assets/config\.js#assets/config.js#g' "$f"; done
+  # 카톡 링크 미리보기는 스크립트를 안 돌리므로 본판 파일 제목에서 「[개발판]」을 직접 뺌
+  sed -i '' 's#<title>\[개발판\] *#<title>#' "$DEST/index.html"
+  grep -q '<title>\[개발판\]' "$DEST/index.html" && { echo "제목의 [개발판]을 못 뺐어요"; exit 1; }
   grep -q 'src="assets/config.js"' "$DEST/index.html" || { echo "config.js 경로를 못 바꿨어요"; exit 1; }
   echo "front ok — 푸시하면 본판(https://cw-sogolab.github.io/won-sogo/)이 바뀝니다"
 fi
