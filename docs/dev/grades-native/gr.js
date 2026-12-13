@@ -881,16 +881,18 @@
   }
 
   // 카메라로 바로 찍은 사진만: 휴대폰은 「사진 찍기」가 카메라를 바로 열고, 앨범의 오래된 사진(찍은 지 30분 넘은 파일)은 받지 않음
-  var FRESH_MS = 30 * 60 * 1000, MAX_BATCH = 12;
+  // 개념반만: PDF로 푼 학생은 스크린샷도 냄 (2026-12-13 선생님). 앨범에서 고르되 하루 안에 만든 것만
+  var FRESH_MS = 30 * 60 * 1000, SHOT_MS = 24 * 60 * 60 * 1000, MAX_BATCH = 12;
   function openUpload(hwId) {
-    var w = null;
-    view.classes.forEach(function (c) { c.hw.forEach(function (x) { if (x.id === hwId) w = x; }); });
+    var w = null, shot = false;
+    view.classes.forEach(function (c) { c.hw.forEach(function (x) { if (x.id === hwId) { w = x; shot = kindOf(c) === '개념'; } }); });
     all('#gr-panel .upbox').forEach(function (b) { b.innerHTML = ''; });
     var box = $('#gr-panel [data-box="' + hwId + '"]');
     var needCnt = !w.done || w.count === null;
     var needChk = !!w.checkTotal && (w.check === null || w.check === undefined);   // 개념반 확인 문제 점수도 필수 (2026-12-03)   // 맞은 개수는 처음 낼 때, 그리고 아직 개수가 없는 숙제(선생님 대리 입력 등)에 사진을 더할 때 필수 (2026-11-30)
-    box.innerHTML = '<div class="up"><p class="uphint">문제집을 <b>한 쪽씩 바로 찍어</b> 올려요. 문항 번호가 보이게 찍어 주세요. 앨범에 있던 사진은 올릴 수 없어요.</p>' +
+    box.innerHTML = '<div class="up"><p class="uphint">문제집을 <b>한 쪽씩 바로 찍어</b> 올려요. 문항 번호가 보이게 찍어 주세요. ' + (shot ? 'PDF로 풀었으면 스크린샷을 올려 주세요.' : '앨범에 있던 사진은 올릴 수 없어요.') + '</p>' +
       '<label class="btn sub block cam" for="gr-ph">📷 사진 찍기' + (w.done && w.photos ? '' : ' <span class="req">필수</span>') + '</label><input id="gr-ph" class="vh" type="file" accept="image/*" capture="environment">' +
+      (shot ? '<label class="btn sub block" for="gr-ss">PDF로 풀었어요 (스크린샷 올리기)</label><input id="gr-ss" class="vh" type="file" accept="image/*" multiple>' : '') +
       '<div id="gr-th" class="thumbs"></div><p id="gr-phMsg" class="msg" role="status"></p>' +
       (function () {   // 맞은 개수: 일문일답 · 확인 문제 두 칸을 한 줄에 나란히 (2026-12-03 선생님)
         var tag = function (need) { return need ? ' <span class="req">필수</span>' : ' <span class="opt">비우면 그대로</span>'; };
@@ -906,17 +908,19 @@
       all('#gr-th [data-rm]').forEach(function (b) { b.onclick = function () { var k = +b.getAttribute('data-rm'); URL.revokeObjectURL(files[k].url); files.splice(k, 1); drawThumbs(); }; });
       $('#gr-panel label.cam').textContent = files.length ? '📷 한 장 더 찍기 (' + files.length + '장)' : '📷 사진 찍기';
     }
-    $('#gr-ph').onchange = function (e) {
+    function pick(e, maxAge, oldMsg) {
       var pm = $('#gr-phMsg'), list = Array.prototype.slice.call(e.target.files);
       pm.className = 'msg'; pm.textContent = '';
       list.forEach(function (f) {
         if (files.length >= MAX_BATCH) { pm.className = 'msg err'; pm.textContent = '한 번에 ' + MAX_BATCH + '장까지 올릴 수 있어요. 먼저 제출하고 「사진 더 올리기」로 이어서 올려 주세요.'; return; }
-        if (f.lastModified && Date.now() - f.lastModified > FRESH_MS) { pm.className = 'msg err'; pm.textContent = '방금 찍은 사진만 올릴 수 있어요. 「사진 찍기」를 눌러 문제집을 바로 찍어 주세요.'; return; }
+        if (f.lastModified && Date.now() - f.lastModified > maxAge) { pm.className = 'msg err'; pm.textContent = oldMsg; return; }
         files.push({ file: f, url: URL.createObjectURL(f) });
       });
       e.target.value = '';   // 같은 버튼으로 계속 찍을 수 있게
       drawThumbs();
-    };
+    }
+    $('#gr-ph').onchange = function (e) { pick(e, FRESH_MS, '방금 찍은 사진만 올릴 수 있어요. 「사진 찍기」를 눌러 문제집을 바로 찍어 주세요.'); };
+    if (shot) $('#gr-ss').onchange = function (e) { pick(e, SHOT_MS, '하루 안에 찍은 스크린샷만 올릴 수 있어요. PDF 화면을 다시 캡처해 주세요.'); };
     $('#gr-send').onclick = function () {
       var msg = $('#gr-upMsg'), btn = $('#gr-send'), bar = box.querySelector('.bar'), fill = bar.querySelector('i');
       var noPh = !files.length, noCnt = $('#gr-cnt').value.trim() === '' && needCnt, noChk = needChk && $('#gr-chk').value.trim() === '';   // 사진·맞은 개수·(개념반) 확인 문제 점수가 다 있어야 제출 — 하나라도 없으면 사진을 올리지 않고 멈춤

@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '0c4d929ca4';
+  var VERSION = '924f6ac45d';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -646,11 +646,12 @@ var Logic = (function () {
 
   /* 한 번호 = 한 브라우저 (2026-11-30 선생님): 설정 ONE_DEVICE=Y 이면 처음 들어온 브라우저(기기 ID)에 번호를 묶고, 다른 브라우저에서는 로그인을 막음.
    * 묶음은 캐시 「bind:번호」(400일). 기기를 바꾼 학생은 선생님 화면 「학생별」의 「기기 연결 풀기」(unbindDevice)로 풀면 다음에 들어온 브라우저에 다시 묶임.
-   * 개발 전용 번호(DEV_ONLY — QA 계정)는 묶지 않음. 기기 ID 가 없으면(저장소를 못 쓰는 브라우저) 묶지 않고, 이미 묶인 번호면 막음 */
+   * 개발 전용 번호(DEV_ONLY — QA 계정)는 묶지 않음. 기기 ID 가 없으면(저장소를 못 쓰는 브라우저) 묶지 않고, 이미 묶인 번호면 막음
+   * 계속 풀어 둘 번호는 설정 ONE_DEVICE_SKIP (쉼표로 구분, 2026-12-13) */
   var BIND_SEC = 400 * 86400;
   function oneDevice(env, stu, dev) {
     if (S(env.props.get('ONE_DEVICE')).trim().toUpperCase() !== 'Y') return '';
-    var skip = S(env.props.get('DEV_ONLY')).toUpperCase().replace(/[^A-Z0-9,]/g, '').split(',');
+    var skip = (S(env.props.get('DEV_ONLY')) + ',' + S(env.props.get('ONE_DEVICE_SKIP'))).toUpperCase().replace(/[^A-Z0-9,]/g, '').split(',');
     if (skip.indexOf(stu.code) >= 0) return '';
     var k = 'bind:' + stu.code, cur = S(env.cache.get(k)), real = dev && dev !== 'anon' && dev !== 'nostore';
     if (cur && cur === dev) return '';

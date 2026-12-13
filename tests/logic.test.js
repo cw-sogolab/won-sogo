@@ -1118,6 +1118,8 @@ t('한 번호 = 한 브라우저(ONE_DEVICE): 처음 브라우저에 묶이고 �
   assert.ok(R('login', { code: 'TR520615', dev: 'B' }).ok, '풀면 새 브라우저'); assert.ok(!R('login', { code: 'TR520615', dev: 'A' }).ok, '이제 옛 브라우저가 막힘');
   e._props.DEV_ONLY = 'KM482919';
   assert.ok(R('login', { code: 'KM482919', dev: 'C' }).ok && R('login', { code: 'KM482919', dev: 'D' }).ok, 'QA 계정은 안 묶음');
+  e._props.ONE_DEVICE_SKIP = ' TR520615 ';
+  assert.ok(R('login', { code: 'TR520615', dev: 'E' }).ok && R('login', { code: 'TR520615', dev: 'F' }).ok, '예외 번호는 계속 풀려 있음');
 });
 t('QA 계정(DEV_ONLY)은 평균·등수·인원·문항 분석·별 랭킹에서 빠짐 · 본인 점수는 보임 · 1~5등은 이름을 가려 보냄', () => {
   const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-20T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, p), T = e._tables;
