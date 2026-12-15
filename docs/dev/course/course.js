@@ -1,4 +1,4 @@
-/* 「현채원T 전체 커리큘럼」 화면 (HubCourse) — 2026-11-29, 선생님이 고른 시안 A(표 한 장, docs/dev/v2/course-sian.html).
+/* 「현채원T 전체 커리큘럼」 화면 (HubCourse) — 2026-11-29, 선생님이 고른 시안 A(표 한 장, 시안 course-sian.html, iCloud 일공/_보관/won-sogo_시안/v2/).
  *   HubCourse.mount(rootEl, { back() })   back: 「수업」 탭으로 돌아가기(허브가 줌)
  *   HubCourse.unmount()
  * 학생 화면 「수업」 탭에서 들어가는 따로 된 쪽(허브 주소 #course). 서버를 부르지 않는 고정 내용.

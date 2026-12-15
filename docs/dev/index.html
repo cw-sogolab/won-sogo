@@ -227,7 +227,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261213a';
+  var V = '20261215a';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
@@ -294,9 +294,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   function mountGradesAdmin(el) {
     return loadOnce('grades-admin/ga.js?v=' + V).then(function () {   // loadOnce: 다시 로그인해도 스크립트를 또 실행하지 않음(옛 화면·데이터가 남지 않게)
       HubGradesAdmin.mount(el, { session: HubSession, apiUrl: API, env: ENV, onAuthError: relogin });
-    }, function () {   // 새 강사 화면이 아직 없으면 옛 화면을 그대로 끼워 씀
-      var f = $('#f-a'); el.hidden = true; f.hidden = false; f.src = 'grades.html?embed=1#teacher';
-    });
+    }, function () { soon(el, '강사 화면'); });
   }
   function mountQnaAdmin(el) {
     return loadOnce('qna/qna.js?v=' + V).then(function () { HubQnaAdmin.mount(el, { session: HubSession, onPending: function (n) { badge('qna', n); }, onAuthError: relogin }); }, function () { soon(el, '질문 관리'); });

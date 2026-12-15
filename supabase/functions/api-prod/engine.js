@@ -1,6 +1,6 @@
 // 자동 생성 (supabase/sync-engine.sh) — 직접 고치지 말 것. 원본: docs/dev/assets/core.js · logic.js
-/* 成績ノート 공통 함수 — 브라우저(docs/), Apps Script(apps-script/Core.gs), node 테스트가 같은 파일을 씁니다.
- * 이 파일을 고치면 tools/sync-gas.sh 로 apps-script/Core.gs 에 복사하세요. (tests/logic.test.js 가 두 파일이 같은지 확인)
+/* 成績ノート 공통 함수 — 브라우저(docs/), 서버(supabase/functions/api-dev·api-prod 의 engine.js), node 테스트가 같은 파일을 씁니다.
+ * 이 파일을 고치면 sh supabase/sync-engine.sh 로 서버 engine.js 를 다시 만드세요.
  */
 var Core = (function () {
   var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // I, O 제외 (1, 0과 헷갈림) → 24자
@@ -277,9 +277,9 @@ var Core = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 
 /* 成績ノート 요청 처리 — 저장소에 상관없이 같은 규칙으로 동작합니다.
- * 실제 서버: apps-script/Code.gs 가 구글 시트·드라이브로 env 를 만들어 Logic.handle 을 부릅니다.
+ * 실제 서버: supabase/functions/api-dev·api-prod 의 index.ts 가 DB(pgstore.js)로 env 를 만들어 Logic.handle 을 부릅니다.
  * 미리보기:  docs/assets/mock.js 가 메모리로 env 를 만들어 같은 함수를 부릅니다.
- * 이 파일을 고치면 tools/sync-gas.sh 로 apps-script/Logic.gs 에 복사하세요.
+ * 이 파일을 고치면 sh supabase/sync-engine.sh 로 서버 engine.js 를 다시 만드세요.
  *
  * env = {
  *   store: { all(t), append(t,obj), update(t,pred,patch) -> n, remove(t,pred) -> n },
@@ -336,8 +336,8 @@ var Logic = (function () {
   var READONLY = {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
-  /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '924f6ac45d';
+  /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
+  var VERSION = '391ff9b390';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간

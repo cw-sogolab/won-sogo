@@ -1,5 +1,5 @@
-/* 成績ノート 공통 함수 — 브라우저(docs/), Apps Script(apps-script/Core.gs), node 테스트가 같은 파일을 씁니다.
- * 이 파일을 고치면 tools/sync-gas.sh 로 apps-script/Core.gs 에 복사하세요. (tests/logic.test.js 가 두 파일이 같은지 확인)
+/* 成績ノート 공통 함수 — 브라우저(docs/), 서버(supabase/functions/api-dev·api-prod 의 engine.js), node 테스트가 같은 파일을 씁니다.
+ * 이 파일을 고치면 sh supabase/sync-engine.sh 로 서버 engine.js 를 다시 만드세요.
  */
 var Core = (function () {
   var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // I, O 제외 (1, 0과 헷갈림) → 24자

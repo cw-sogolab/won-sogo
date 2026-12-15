@@ -11,7 +11,6 @@ window.KITAKU_DATA={"prefs":[{"n":1,"ja":"北海道","ko":"홋카이도","cja":"
 (function(){
 "use strict";
 const D = window.KITAKU_DATA;
-const mas = (id, size=64, cls="hm-float") => window.HubMascots ? HubMascots.svg(id, size, cls) : "";   // 허브의 옛 캐릭터 (2026-11-24) — 몽글이(HubMongle)가 없을 때만 대신 씀
 /* ───────── 몽글이 · J 도형 (2026-11-26 최종 디자인) ─────────
    몽글이 = window.HubMongle (assets/mongle.js, 늦게 올 수 있음). 내 캐릭터 상태 = HubSession.char() · hub:char 이벤트.
    J(보상 순간) 도형: 핑크 톱니 배지 · 왕관 · 집 아이콘 — 색은 전부 quiz.css 의 클래스(ds.css 변수)로 칠함. */
@@ -26,7 +25,7 @@ function mg(state, size, o={}){
   }catch(e){ return fb; }
 }
 function myIni(){ return String((typeof S!=="undefined" && S && S.name) || (typeof me!=="undefined" && me && me.nm) || "").trim().charAt(0); }
-function myMgInner(size, expr, fbId){ return MYCH.show===false ? mg(null, size, {show:false, initial:myIni()}) : mg(MYCH.state, size, {expr, fb: fbId? mas(fbId, size, "") : ""}); }
+function myMgInner(size, expr, fbId){ return MYCH.show===false ? mg(null, size, {show:false, initial:myIni()}) : mg(MYCH.state, size, {expr}); }
 function myMg(size, expr="base", fbId=""){ return `<span class="mg" data-mych="${size}|${expr}|${fbId}">${myMgInner(size, expr, fbId)}</span>`; }
 function reCh(){ document.querySelectorAll("#app [data-mych]").forEach(el=>{ const [s,e,f]=el.dataset.mych.split("|"); el.innerHTML=myMgInner(+s, e, f); }); }
 function loadMyChar(){

@@ -1,5 +1,5 @@
 // node tests/logic.test.js — 공통 로직 점검 (서버 없이 메모리 저장소로, 개발판 docs/dev/assets 기준)
-process.env.TZ = 'Asia/Seoul';   // 서버(Apps Script)와 같은 시간대로
+process.env.TZ = 'Asia/Seoul';   // 서버(한국 시간 기준)와 같은 시간대로
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -61,12 +61,6 @@ t('aca 출석 체크 캡처 글자 → 반·이름', () => {
   assert.strictEqual(r.cls, '종과개념(정치)(화목20:20)');
   assert.deepStrictEqual(r.names, ['예시하나', '예시두리(검정)', '예시세나', '예시네모(양천)', '예시다온']);
   assert.strictEqual(Core.matchClass(r.cls, [{ code: 'GN-HM', name: '개념반 화목 20:20', kind: '개념', time: '화목 20:20' }, { code: 'DP-SS', name: '단풀반 토일 13:00', kind: '단풀', time: '토일 13:00' }]), 'GN-HM');
-});
-t('Core.gs·Logic.gs가 개발판 파일과 같은지', () => {
-  const root = path.join(__dirname, '..');
-  for (const [a, b] of [['docs/dev/assets/core.js', 'apps-script/Core.gs'], ['docs/dev/assets/logic.js', 'apps-script/Logic.gs']]) {
-    assert.strictEqual(fs.readFileSync(path.join(root, a), 'utf8'), fs.readFileSync(path.join(root, b), 'utf8'), b + ' 가 다릅니다. tools/sync-gas.sh 를 실행하세요.');
-  }
 });
 
 const CAL26 = (() => { const j = JSON.parse(fs.readFileSync(path.join(__dirname, '../tools/class-plan/calendar_2026.json'), 'utf8')).months, o = {};
@@ -436,11 +430,11 @@ t('강사 경고: 달력에 없는 달, 요일 모르는 반, 시트에 없는 �
   w = R('bootstrap', { token: lg.data.token }).data.warnings.join('\n');
   assert.ok(/요일을 못 읽었어요/.test(w) && /「숙제」 탭 첫 줄에 「월」/.test(w), w);
 });
-t('모든 응답에 서버 버전(ver)이 붙고, sync-gas.sh 가 넣은 값과 같음', () => {
+t('모든 응답에 서버 버전(ver)이 붙고, supabase/sync-engine.sh 가 넣은 값과 같음', () => {
   assert.strictEqual(Logic.handle(Mock.createEnv(), 'ping', {}).ver, Logic.VERSION);
   const strip = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/var VERSION = '[^']*';/, "var VERSION = '';");
-  const h = require('crypto').createHash('sha1').update(strip('docs/dev/assets/core.js') + strip('docs/dev/assets/logic.js') + strip('apps-script/Code.gs')).digest('hex').slice(0, 10);
-  assert.strictEqual(Logic.VERSION, h, 'tools/sync-gas.sh 를 실행하세요');
+  const h = require('crypto').createHash('sha1').update(strip('docs/dev/assets/core.js') + strip('docs/dev/assets/logic.js')).digest('hex').slice(0, 10);
+  assert.strictEqual(Logic.VERSION, h, 'sh supabase/sync-engine.sh 를 실행하세요');
 });
 t('관리자 비밀번호를 바꾸면(ADMIN_GEN) 예전 로그인은 무효', () => {
   const e = Mock.seed(Mock.createEnv()), base = e.props.get; let gen = '';

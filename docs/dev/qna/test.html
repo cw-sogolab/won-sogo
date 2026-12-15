@@ -31,7 +31,6 @@ body.clash *{font-family:serif}
 <body>
 <div class="tb" id="tb"></div>
 <div class="cols" id="cols"></div>
-<script src="../assets/mascots.js"></script>
 <script src="../assets/mongle.js"></script>
 <script src="../hub-session.js"></script>
 <script src="qna.js"></script>
@@ -39,7 +38,6 @@ body.clash *{font-family:serif}
 var Q = new URLSearchParams(location.search);
 var VIEW = Q.get('view') || 'student', LIVE = Q.has('live'), DOWN = Q.has('down');
 if (Q.has('clash')) document.body.classList.add('clash');
-HubMascots.mount();
 
 /* ---------------- 메모리 가짜 서버 (서버 계약 그대로) ---------------- */
 var KEY = 'qna-test-db';

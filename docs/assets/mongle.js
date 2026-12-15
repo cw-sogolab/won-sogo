@@ -1,5 +1,5 @@
 /* 몽글이 캐릭터 라이브러리 — window.HubMongle (docs/dev/DESIGN.md 2번)
- * 기준 그림: docs/dev/v2/sian-final.html 의 charSVG(B 3D 클레이). 전역은 HubMongle 하나만 만든다.
+ * 기준 그림: 시안 sian-final.html(iCloud 일공/_보관/won-sogo_시안/v2/) 의 charSVG(B 3D 클레이). 전역은 HubMongle 하나만 만든다.
  *
  *   HubMongle.svg(state, size, opts)    → SVG 문자열
  *       state = {body, hat, glasses, charm, bg, hand}  (없거나 모르는 값이면 기본: lavender·none·none·none·none·none. 옛 4칸 상태도 그대로 받음)

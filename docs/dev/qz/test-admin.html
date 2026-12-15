@@ -20,8 +20,6 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   <div hidden><a id="logo"></a><a id="toGrades"></a><nav class="nav"><button id="nav-student"></button><button id="nav-teacher"></button></nav></div>
   <main id="app" aria-live="polite"></main>
 </section></main>
-<script src="../assets/mascots.js"></script>
-<script>HubMascots.mount({ skip: ['m-note', 'm-quiz', 'm-star'] });</script>
 <script>
 if(location.hash!=="#teacher") location.hash="#teacher";
 var P=new URLSearchParams(location.search);
