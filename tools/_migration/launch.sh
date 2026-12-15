@@ -1,9 +1,9 @@
 #!/bin/sh
 # 본판 전환 — 선생님이 한 번 실행 (2026-12-02 0시 예정 — 12/1 23:30 시작). 클코가 실제 기록장을 받아 import.sql 을 만든 뒤에.
-#   사용: sh tools/launch.sh "<import.sql 경로>" ["<settings.sql 경로>" …]   (SQL 파일을 적은 순서대로 실행)
+#   사용: sh tools/_migration/launch.sh "<import.sql 경로>" ["<settings.sql 경로>" …]   (SQL 파일을 적은 순서대로 실행)
 #   하는 일: 0) 지금 DB 백업(읽기만)  1) 서버 둘(개발 api-dev · 본판 api-prod) 배포  2) 실제 기록장 데이터 넣기  3) 본판 화면 올리기(푸시)  4) 확인
 set -e
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 REF=kzgjmpckgqfabyiphskg
 [ $# -ge 1 ] || { echo "import.sql 경로를 적어 주세요"; exit 1; }
 for f in "$@"; do [ -f "$f" ] || { echo "파일이 없어요: $f"; exit 1; }; done

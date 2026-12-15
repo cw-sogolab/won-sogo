@@ -64,8 +64,7 @@ async function bump(q, key, min) {
   return +c[0].v;
 }
 const LOG_MAX_N = 100, LOG_PER_MIN = 300, LOG_PER_ID = 30;
-// 번호 없이 이름만 온 기록을 명단 학생과 이름으로 잇는 것은 이날 전 기록까지만(옛 구글 폼 기록용). 그 뒤로는 번호가 있는 기록만 학생 기록으로 봄 — 남의 이름을 적어 보내는 것 방지
-const NAME_MATCH_UNTIL = new Date('2026-12-02T00:00:00+09:00');   // 본판 전환 = 12/2 0시(선생님 결정)
+// 번호가 있는 기록만 학생 기록으로 봄 — 남의 이름을 적어 보내는 것 방지. 전환 전 이름만 온 옛 기록은 link-quiz-names.sql 로 번호를 이어 둠 (날짜 갈래 NAME_MATCH_UNTIL 은 2026-12-15 뺌)
 
 export async function who(q, idRaw, now = new Date(), hide = null) {
   const id = sidNorm(idRaw);
@@ -92,7 +91,7 @@ export async function rank(q, now = new Date(), hide = null, full = false) {   /
     const cls = String(r.cls || '').trim(); if (cls === GUEST_CLS) continue;
     if (hide && hide.has(sidNorm(r.no))) continue;
     const raw = String(r.no || r.nm || '').trim(), hasNo = SID_RE.test(sidNorm(r.no));
-    if (!hasNo && new Date(r.t) >= NAME_MATCH_UNTIL) continue;   // 새 기록은 번호가 있어야 랭킹에 들어감
+    if (!hasNo) continue;   // 번호가 있어야 랭킹에 들어감
     const mt = match(R, raw) || match(R, r.nm);
     if (!mt && SID_RE.test(sidNorm(raw))) continue;
     const key = mt ? mt.id : String(r.nm || '').replace(/\s+/g, '');
@@ -161,7 +160,7 @@ export async function stats(q, key, token, hide = null) {
   const rows = (await q('select "시각" t, "번호" no, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" order by "시각", id')).filter(r => !(hide && hide.has(sidNorm(r.no))));
   return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수'],
     rows: rows.map(r => {
-      const nameOnly = !SID_RE.test(sidNorm(r.no)) && new Date(r.t) >= NAME_MATCH_UNTIL;   // 새 기록인데 번호가 없으면 적어 보낸 이름 그대로(명단 학생으로 잇지 않음)
+      const nameOnly = !SID_RE.test(sidNorm(r.no));   // 번호가 없으면 적어 보낸 이름 그대로(명단 학생으로 잇지 않음)
       const mt = String(r.cls).trim() !== GUEST_CLS && !nameOnly ? match(R, r.no || r.nm) : null;
       return [kst(new Date(r.t)).toISOString().slice(0, 19) + '+09:00', mt ? mt.name : r.nm, r.cls, r.setn, r.f, r.tm === '' ? '' : +r.tm, r.w, r.r === '' ? '' : +r.r];
     }), at: new Date().toISOString() };
@@ -171,9 +170,8 @@ export async function stats(q, key, token, hide = null) {
  * 시작(quizStart): 서버가 시드를 정해 「시도」로 3시간 기억(kv_cache qa:<id>) → 화면은 그 시드로 문제를 만듦.
  * 기록(quizLog): 화면이 보낸 첫 시도 답(ans, 문항 순서대로)을 서버가 같은 시드로 문제를 다시 만들어(qgen.js = 화면 quiz.js 의 문제 만들기) 채점.
  *   첫시도정답·문항 수·걸린 시간은 서버 값으로 적고, 화면이 보낸 first 는 쓰지 않음. 시도는 한 번만 쓸 수 있음.
- *   시도 없는 기록(서버에 못 닿았을 때·옛 화면)은 ATTEMPT_FROM 전까지만 받음 */
-const ATTEMPT_FROM = new Date('2026-12-02T00:30:00+09:00'),   // 12/2 오픈 뒤로는 시도(서버 채점) 없는 기록을 안 받음
-      ATTEMPT_MIN = 180, START_PER_MIN = 600;
+ *   시도 없는 기록은 받지 않음 (전환 직후까지 받던 ATTEMPT_FROM 갈래는 2026-12-15 뺌) */
+const ATTEMPT_MIN = 180, START_PER_MIN = 600;
 const randU32 = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export async function start(q, p, now = new Date(), hide = null) {
   const n = Number(p.n), G = gen(), set = G.setById(String(p.set || ''));
@@ -216,7 +214,7 @@ export async function log(q, p, now = new Date(), hide = null) {
     if (String(att.rid) !== s(p.rid, 40)) return { ok: false, error: 'attempt' };
     const g = grade(att, Array.isArray(p.ans) ? p.ans.slice(0, LOG_MAX_N).map(x => s(x, 20)) : []);
     first = g.first; n = g.n; sec = Math.max(0, Math.round((now.getTime() - att.t0) / 1000));
-  } else if (now >= ATTEMPT_FROM) return { ok: false, error: 'attempt' };
+  } else return { ok: false, error: 'attempt' };
   if (await bump(q, 'qlog:' + Math.floor(now.getTime() / 60000), 2) > LOG_PER_MIN) return { ok: false, error: 'busy' };
   const R = await roster(q, hide), rid = sidNorm(p.rid || '');
   let no = '', nm = s(p.name, 40);

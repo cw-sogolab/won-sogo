@@ -80,19 +80,18 @@ await q(`insert into public."퀴즈기록"("시각","번호","이름","반","범
   ('2026-11-23 21:02+09','AB123450','셋째학생(동작)','화목반','경제 1회','8/10','100'),('2026-11-23 21:03+09','','이름만','화목반','경제 1회','7/10','100')`);
 const rk = await quiz.rank(q, NOW);
 const top = rk.lists['cls|전체|week'].top;
-assert.deepStrictEqual(top.map(x => x.name), ['테○○○생', '둘○○생', '셋○○생', '이○만']);
+assert.deepStrictEqual(top.map(x => x.name), ['테○○○생', '둘○○생', '셋○○생'], '번호 없는 기록(이름만)은 날짜와 상관없이 랭킹에 안 들어감');
 assert.deepStrictEqual(Object.keys(top[0]), ['name', 'acc', 'q', 'c', 'char', 'ini']);
 assert.deepStrictEqual(top[0].char, { body: 'mint', hat: 'cap', glasses: 'round', charm: 'star', bg: 'none', hand: 'none' }); assert.strictEqual(top[0].ini, '테');
 assert.strictEqual(top[1].char, null, '캐릭터를 끈 학생은 null'); assert.strictEqual(top[1].ini, '둘');
 assert.deepStrictEqual(top[2].char, { body: 'lavender', hat: 'none', glasses: 'none', charm: 'none', bg: 'none', hand: 'none' }, '줄이 없으면 기본 모습'); assert.strictEqual(top[2].ini, '셋');
-assert.strictEqual(top[3].char, null, '명단 밖(이름만) 기록은 null'); assert.strictEqual(top[3].ini, '이');
 assert.deepStrictEqual([top[0].acc, top[0].q, top[0].c], [90, 20, 2]);   // 위 1)의 8/10 기록 + 10/10
 assert.ok(Object.values(rk.lists).every(l => l.top.every(x => 'char' in x && 'ini' in x)), '모든 랭킹 목록에');
 ok('rank: top 에 char·ini');
 const no = await quiz.adminRank(q, 'tok-nope', NOW);
 assert.deepStrictEqual([no.ok, no.needLogin, 'lists' in no], [false, true, false], '토큰이 틀리면 실명 랭킹을 안 줌');
 const adm = await quiz.adminRank(q, l3.data.token, NOW), al = adm.lists['cls|전체|week'];
-assert.deepStrictEqual(al.top.map(x => x.name), ['테스트학생', '둘째학생', '셋째학생(동작)', '이름만'], '강사용은 실명(명단 표기)·같은 순서');
+assert.deepStrictEqual(al.top.map(x => x.name), ['테스트학생', '둘째학생', '셋째학생(동작)'], '강사용은 실명(명단 표기)·같은 순서');
 assert.deepStrictEqual(Object.keys(al.top[0]), ['name', 'acc', 'q', 'c']);
 assert.deepStrictEqual(al.rest, []);
 const am = adm.lists['cls|전체|month'];
@@ -106,16 +105,19 @@ ok('rank: 캐릭터 표가 없어도 동작');
 // 9) 결과 기록(log) 방어 (2026-11-30 보안 점검)
 const cnt = async () => +(await q('select count(*) c from public."퀴즈기록"'))[0].c;
 let n0 = await cnt();
-r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 5, n: 5 }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단 번호는 적음');
-r = await quiz.log(q, { rid: 'ZZ999990', cls: '화목반', setName: 'x', first: 5, n: 5 }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단에 없는 번호는 같은 응답 · 안 적음');
+// 시도 없는 기록은 늘 거절(2026-12-15 ATTEMPT_FROM 날짜 갈래 뺌) → 서버 채점 시도를 바로 만들어 붙임
+const mkAtt = async (rid, n = 5) => { const id = 'tA' + (++seq) + Math.random().toString(36).slice(2, 8);
+  await q(`insert into public.kv_cache(k,v,exp) values($1,$2,now()+interval '1 hour')`, ['qa:' + id, JSON.stringify({ rid, set: 'all', n, seed: 1, t0: NOW.getTime() })]); return id; };
+r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 5, n: 5, attempt: await mkAtt('AB123450') }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단 번호는 적음');
+r = await quiz.log(q, { rid: 'ZZ999990', cls: '화목반', setName: 'x', first: 5, n: 5, attempt: await mkAtt('ZZ999990') }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0 + 1); ok('log: 명단에 없는 번호는 같은 응답 · 안 적음');
 for (const bad of [{ first: 0.5, n: 1 }, { first: -1, n: 0 }, { first: 6, n: 5 }, { first: 1, n: 101 }, { first: 'a', n: 5 }]) {
   r = await quiz.log(q, Object.assign({ rid: 'ZZ999990', cls: '화목반', setName: 'x' }, bad), NOW); assert.deepStrictEqual(r, { ok: false, error: 'score' });
   r = await quiz.log(q, Object.assign({ rid: 'AB123450', cls: '화목반', setName: 'x' }, bad), NOW); assert.deepStrictEqual(r, { ok: false, error: 'score' });
 }
 assert.strictEqual(await cnt(), n0 + 1); ok('log: 이상한 점수는 번호와 상관없이 같은 거절');
-for (let i = 0; i < 40; i++) await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'y' + i, first: 1, n: 5 }, NOW);
+for (let i = 0; i < 40; i++) await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'y' + i, first: 1, n: 5, attempt: await mkAtt('AB123450') }, NOW);
 assert.strictEqual(await cnt(), n0 + 30, '한 학생 10분에 30건까지만'); ok('log: 한 번호가 몰아 보내면 버림');
-// 12월부터는 번호 없는 기록을 명단 학생으로 잇지 않고 랭킹에도 넣지 않음
+// 번호 없는 기록은 날짜와 상관없이 명단 학생으로 잇지 않고 랭킹에도 넣지 않음
 const DEC = new Date('2026-12-02T12:00:00+09:00');
 await q(`insert into public."퀴즈기록"("시각","번호","이름","반","범위","첫시도정답","걸린시간") values('2026-12-02 10:01+09','KM482919','테스트학생','화목반','경제 2회','10/10','100')`);
 const rkA = await quiz.rank(q, DEC);
@@ -134,7 +136,7 @@ r = await prodRun('login', { code: 'AB123450', dev: 'pp' }); assert.strictEqual(
 r = await devRun('login', { code: 'AB123450', dev: 'dd' }); assert.ok(r.ok, '개발판: 그대로 로그인');
 r = await prodRun('login', { code: 'KM482919', dev: 'pp2' }); assert.ok(r.ok, '본판: 다른 학생은 그대로'); ok('prod: 숨긴 번호 로그인 거절');
 assert.deepStrictEqual(await quiz.who(q, 'AB123450', NOW, HIDE), { ok: true, member: false }); assert.strictEqual((await quiz.who(q, 'AB123450', NOW)).member, true); ok('prod: who');
-n0 = await cnt(); r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'p', first: 5, n: 5 }, new Date(NOW.getTime() + 3600e3), HIDE); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0); ok('prod: log 안 적음');
+n0 = await cnt(); r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'p', first: 5, n: 5, attempt: await mkAtt('AB123450') }, new Date(NOW.getTime() + 3600e3), HIDE); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual(await cnt(), n0); ok('prod: log 안 적음');
 const rkP = await quiz.rank(q, DEC, HIDE), rkD = await quiz.rank(q, DEC);
 assert.ok(!JSON.stringify(rkP.lists).includes('셋○○생') && JSON.stringify(rkD.lists).includes('셋○○생'), '본판 랭킹에는 없고 개발판에는 있음'); ok('prod: rank');
 const before10 = +(await q(`select count(*) c from public."원생"`))[0].c;
@@ -172,7 +174,7 @@ assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일�
   r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 10, n: 10, attempt: st.id, ans: Array(10).fill('9') }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual((await last()).f, '0/10'); ok('서버 채점: 화면이 10/10 이라 보내도 틀린 답이면 0/10');
   st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'c-pol', n: 10 }, NOW);
   r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 10, n: 10, attempt: st.id, ans: [] }, NOW); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 다른 번호의 시도는 못 씀');
-  r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 5, n: 5 }, new Date('2026-12-02T07:00:00+09:00')); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 12/2 00:30부터 시도 없는 기록은 안 받음');
+  r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 5, n: 5 }, new Date('2026-12-02T07:00:00+09:00')); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 시도 없는 기록은 안 받음');
   assert.deepStrictEqual(await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'nope', n: 10 }, NOW), { ok: false, error: 'set' }); assert.deepStrictEqual(await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 500 }, NOW), { ok: false, error: 'set' }); ok('서버 채점: 없는 범위·너무 많은 문항은 거절');
 }
 // 원외생 임시 코드 (2026-12-01): who 가 guest 로 알려 주고, 24시간 지나면 expired · 이름으로는 잇지 않음

@@ -39,10 +39,9 @@ const CROWN_SVG = `<svg class="crown" viewBox="0 0 40 30" aria-hidden="true"><pa
 const HOUSE_SVG = `<svg class="ichouse" viewBox="0 0 24 24" aria-hidden="true"><rect class="base" x="5.5" y="11.4" width="13" height="10.6" rx="3"/><rect class="wall" x="5.5" y="10" width="13" height="10.8" rx="3"/><path class="roof" d="M4 11.2L12 4.2L20 11.2Z" style="stroke:var(--peach);stroke-width:2.6;stroke-linejoin:round"/><rect class="door" x="10.2" y="14.2" width="3.6" height="6.6" rx="1.5"/></svg>`;
 const J_AST = (x, y, s, cls="") => `<g transform="translate(${x} ${y}) scale(${(s/24).toFixed(4)})"><path class="ast ${cls}" d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke-width="4" stroke-linecap="round" fill="none"/></g>`;
 const J_GEAR = (x, y, rot, s, inner) => `<g transform="translate(${x} ${y}) rotate(${rot})"><g class="wob"><path class="fill-p" transform="translate(${-s/2} ${-s/2}) scale(${s/100})" d="${GEAR_D}"/>${inner}</g></g>`;
-/* ───────── 개발판 (2026-10-16) ─────────
-   cw-sogolab.github.io/kitaku/dev/ 에서 열리면 개발판: 화면 위 빨간 띠, 기록 시트로 안 보냄, 폰 저장 공간을 본판과 따로 씀(kitaku-dev.*).
-   새 기능은 CONFIG에서 DEV일 때만 켜서 먼저 dev/ 에 올려 보고, 확인되면 본판에도 켬. */
-const DEV = window.HUB_ENV ? window.HUB_ENV==="dev" : /\/dev\/(quiz\/)?(index\.html|test\.html)?$/.test(location.pathname);   // 허브가 판(dev/prod)을 알려 줌
+/* ───────── 개발판 ─────────
+   허브가 판(window.HUB_ENV = dev|prod)을 알려 줌. 개발판은 폰 저장 공간을 본판과 따로 씀(kitaku-dev.*). (옛 /kitaku/dev 주소 판별은 2026-12-15 뺌) */
+const DEV = window.HUB_ENV==="dev";
 const SK = DEV ? "kitaku-dev." : "kitaku.";
 if(DEV && !window.HUB){ document.title = "[개발판] " + document.title;
   const bar=document.createElement("div"); bar.id="devbar"; bar.textContent="개발판 · 학생 공유 금지 · 기록은 개발용 표(판=dev)에만 저장";
@@ -51,28 +50,19 @@ if(DEV && !window.HUB){ document.title = "[개발판] " + document.title;
   const m=document.createElement("meta"); m.name="robots"; m.content="noindex"; document.head.appendChild(m); }
 
 /* ───────── 설정 (배포 때 여기만 고치면 됨) ───────── */
-const SERIAL_FROM = "2026-10-21";   // 본판 일련번호 입장 시작일 (이 날짜 0시부터, 기기 시각 기준)
-const SERIAL_ON = (()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })() >= SERIAL_FROM;
 const CONFIG = {
   defaultN: 20,
-  // 일련번호 입장 (2026-10-16): "serial" = 일련번호(원생) / 원외생, "name" = 예전처럼 이름 입력. 개발판에서 먼저 켜고 확인 후 본판도 "serial"
-  auth: (DEV || SERIAL_ON) ? "serial" : "name",   // 본판은 SERIAL_FROM 날짜부터 자동으로 일련번호 입장 (2026-10-21 사용자 결정 — 그날 따로 손대지 않게)
   contactUrl: "https://open.kakao.com/o/sFh5or9h",   // 원외생 「수업 문의하기」 → 선생님 오픈채팅 프로필
   memberN: [10, 15, 20, 30],                          // 원생 혼자 연습 문항 수 (2026-10-17: 연습은 30까지)
   guestN: 10,                                         // 원외생은 10문항 고정
   guestSets: ["jp-region","jp-pref","jp-capital","g-country","g-climate","w-pol","w-geo","c-pol","c-geo"],   // 원외생이 풀 수 있는 범위 (사용자 지정)
   worldChrono: true,               // 세계 연표 범위 공개 (2026-10-09: 마스터DB v2, S·A·B·C* 등급만)
-  plannedBase: "https://cw-sogolab.github.io/kitaku/",
   statsUrl: "https://kzgjmpckgqfabyiphskg.supabase.co/functions/v1/api-dev",   // 2026-11-22 Supabase(서울) — 번호 확인·랭킹·학생 분석·결과 기록 한 주소. 예전 Apps Script 주소는 kitaku-quiz 저장소에 있음
                      // 학생 분석: Apps Script 웹 앱 URL (비워 두면 강사 화면에서 입력). 비밀 키는 여기 넣지 말 것
   secret: "kitaku-2026",
   teacherPinHash: 189797738,       // 강사 화면 PIN의 hashStr 값. 바꾸려면 콘솔에서 hashStr("새PIN") 실행 후 여기 붙여넣기
   classes: { "토일반": [], "화목반": [], "개념반": [], "단풀반": [] },   // 반 이름 (학생 이름은 본인이 입력) — 시트·랭킹에 이 이름 그대로 찍힘
-  classKind: { "토일반":"실전반", "화목반":"실전반", "개념반":"개념반", "단풀반":"단풀반" },   // 반 버튼 위 작은 글씨
-  form: {                          // 구글 폼 「帰宅クイズ 기록」 (비우면 이 기기에만 저장)
-    url: "https://docs.google.com/forms/d/e/1FAIpQLSemiDuYKbrHDiZTOfmAiOC2cex5Eo5zgWYsxRKfBBTARWng9Q/formResponse",
-    fields: { name:"entry.1954971135", cls:"entry.1556659008", set:"entry.1257529705", first:"entry.2027853110", time:"entry.761713755", wrong:"entry.428638031", rounds:"entry.1047549204" }
-  }
+  classKind: { "토일반":"실전반", "화목반":"실전반", "개념반":"개념반", "단풀반":"단풀반" }   // 반 버튼 위 작은 글씨
 };
 
 /* ───────── 유틸 ───────── */
@@ -817,9 +807,8 @@ const tUnlocked = ()=> hubAdmin() || (()=>{ try{ return sessionStorage.getItem(S
 let view = location.hash==="#teacher" ? (tUnlocked() ? "teacher" : "pin") : home();
 const clsFixed = ()=> !!CONFIG.classes[preset.c];   // QR(강사 설정)에 반이 들어 있으면 학생은 반을 고르지 않음
 let entry = {cls: clsFixed()? preset.c : (CONFIG.classes[params.get("c")]? params.get("c") : null), name: store.get("lastName", null), raw:"", confirm:false}; if(!okName(entry.name)) entry.name=null;   // QR에 반이 없으면 학생이 직접 골라야 함(기본값 없음)
-/* ── 일련번호 입장 (CONFIG.auth==="serial") ── 원생: 일련번호 8자리 = 영문 2 + 숫자 6(끝자리 확인숫자, 2026-10-17) → Apps Script가 가린 이름만 알려 줌 / 원외생: 아무 이름, 혼자 연습만 */
-const AUTH = CONFIG.auth==="serial";
-let me = AUTH ? store.get("me", null) : null;   // 원생 {id, nm(가린 이름)} · 원외생 {guest:true, nm} — 원생은 지금 어느 반이든 상관없이 전부 이용 (2026-10-17)
+/* ── 일련번호 입장 (이름 입장은 2026-12-15 뺌 — 늘 일련번호) ── 원생: 일련번호 8자리 = 영문 2 + 숫자 6(끝자리 확인숫자, 2026-10-17) → Apps Script가 가린 이름만 알려 줌 / 원외생: 아무 이름, 혼자 연습만 */
+let me = store.get("me", null);   // 원생 {id, nm(가린 이름)} · 원외생 {guest:true, nm} — 원생은 지금 어느 반이든 상관없이 전부 이용 (2026-10-17)
 let who = {raw:"", busy:false, err:"", found:null, fails:0, lockUntil:0};
 const SID_RE = /^[A-HJ-NP-Z]{2}\d{6}$/;   // 영문 2자(I·O 빼고) + 숫자 6자리, 예: KM482913
 const sidNorm = v => String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
@@ -827,15 +816,15 @@ const luhnOk = s => { if(!SID_RE.test(s)) return false; const ds=[...s].map(c=>/
 // 스토어 사이트에서 넘어온 번호(#sid=번호): 주소 조각은 서버로 가지 않음. 바로 지우고 확인
 { const hm=/[#&]sid=([A-Za-z0-9 -]{6,12})/.exec(location.hash);
   if(hm){ try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
-    const v=sidNorm(hm[1]); window.__AUTOWHO=/[?&]ok=1/.test(location.search); if(AUTH && !me && luhnOk(v)){ who.raw=v; window.addEventListener("load",()=>setTimeout(()=>{ if(!me && (view==="entry"||view==="practice")) whoLookup(); },0)); } } }
-const isGuest = () => AUTH && !!(me && me.guest);
-const isMember = () => AUTH && !!(me && me.id);
+    const v=sidNorm(hm[1]); window.__AUTOWHO=/[?&]ok=1/.test(location.search); if(!me && luhnOk(v)){ who.raw=v; window.addEventListener("load",()=>setTimeout(()=>{ if(!me && (view==="entry"||view==="practice")) whoLookup(); },0)); } } }
+const isGuest = () => !!(me && me.guest);
+const isMember = () => !!(me && me.id);
 const guestOk = id => CONFIG.guestSets.includes(id);
-const nOpts = () => !AUTH ? [10,20,30] : isGuest() ? [CONFIG.guestN] : CONFIG.memberN;
+const nOpts = () => isGuest() ? [CONFIG.guestN] : CONFIG.memberN;
 function fixGuestPrac(){ if(!isGuest()) return; if(!guestOk(prac.set)) prac.set=CONFIG.guestSets[0]; prac.n=CONFIG.guestN; }
 if(window.HUB && isGuest()){ mode="practice"; fixGuestPrac(); if(view==="entry") view="practice"; }   // 허브에 원외생 임시 코드로 들어옴(2026-12-01): 수업 퇴근 미션 없이 바로 혼자 연습(일부 범위·10문항)
 fixGuestPrac();
-if(AUTH && !nOpts().includes(prac.n)) prac.n = 10;
+if(!nOpts().includes(prac.n)) prac.n = 10;
 let clockTimer = null, advTimer = null, lockTimer = null;
 /* ── 새 버전 자동 새로고침 (2026-10-21) ──
    서버의 index.html 속 APP_V 가 지금 화면의 APP_V 와 다르면 새 버전이 나온 것.
@@ -852,11 +841,6 @@ function reloadNew(){
 async function checkV(){
   if(window.HUB) return;   // 허브 index.html 에는 APP_V 가 없어 5분마다 페이지를 통째로 받고 버리기만 했음 (2026-11-30)
   if(document.hidden || newV) return;
-  if(CONFIG.auth!=="serial" && today()>=SERIAL_FROM){   // 시작일 0시가 지나도록 열려 있던 이름 입력 화면 → 새로고침해서 일련번호로
-    let tried=null; try{ tried=sessionStorage.getItem(SK+"updTried"); }catch(e){}
-    if(tried!=="serial-"+SERIAL_FROM){ newV="serial-"+SERIAL_FROM; if(safeView(view)) reloadNew(); }
-    return;
-  }
   try{
     const r=await fetch(location.pathname+"?_chk="+Date.now(), {cache:"no-store"});
     if(!r.ok) return;
@@ -909,7 +893,7 @@ function bindPin(){
 /* ───────── 화면: 입장 ───────── */
 function renderEntry(){
   const set = setById(preset.set), [sn, sc] = SUBJ[set.subj];
-  const hk = AUTH ? (isMember()? me.id : null) : entry.name, hist = hk ? store.get("hist."+hk+"."+set.id, []) : [];
+  const hk = isMember()? me.id : null, hist = hk ? store.get("hist."+hk+"."+set.id, []) : [];
   return `<div class="wrap">
     <section class="card setcard">
       <div class="stkm">${myMg(84,"happy","m-rocket-happy")}</div>
@@ -922,14 +906,12 @@ function renderEntry(){
       ${clsFixed()? "" : `<div class="field"><span class="lbl">반</span>
         <div class="seg" role="group" aria-label="반 선택">${MISSION_CLASSES().map(c=>`<button data-cls="${esc(c)}" aria-pressed="${c===entry.cls}">${clsBtn(c)}</button>`).join("")}</div>
       </div>`}
-      ${AUTH? authBlock(false) : `<div class="field"><label for="name">이름</label>
-        <input id="name" class="nameinput" type="text" inputmode="text" autocomplete="name" maxlength="20" placeholder="성과 이름 (예: 김하늘)" value="${esc(entry.name||entry.raw||"")}">
-      </div>`}
+      ${authBlock(false)}
       ${hist.length?`<div class="muted" style="font-size:13px">지난 기록: 첫 시도 ${hist[hist.length-1].first}/${hist[hist.length-1].n}</div>`:""}
     </section>
     ${startArea(false)}
     <div class="linkrow"><button class="linkbtn" id="to-rank">퇴근 미션 랭킹 →</button><button class="linkbtn" id="to-prac">집에서 혼자 연습하기 →</button></div>
-    ${AUTH && !isMember()? contactCard("원외생이라면 수업 문의는 여기로") : ""}
+    ${!isMember()? contactCard("원외생이라면 수업 문의는 여기로") : ""}
   </div>`;
 }
 function contactCard(msg){
@@ -983,44 +965,22 @@ function bindAuth(practice){
 }
 // 시작 버튼 — 반·이름이 맞아야 눌림. 이 기기에서 처음 쓰는 이름이면 한 번 확인받고 시작
 function gateMsg(practice){
-  if(AUTH){
-    if(!practice && !isMember()) return "일련번호를 먼저 확인하세요";
-    if(!practice && !CONFIG.classes[entry.cls]) return "반을 먼저 고르세요";
-    if(isMember()) return "";
-    if(isGuest()) return me.nm ? "" : "이름을 써 주세요";
-    return "일련번호를 확인하거나 원외생으로 들어오세요";
-  }
+  if(!practice && !isMember()) return "일련번호를 먼저 확인하세요";
   if(!practice && !CONFIG.classes[entry.cls]) return "반을 먼저 고르세요";
-  if(!entry.name) return nameMsg(entry.raw);
-  return "";
+  if(isMember()) return "";
+  if(isGuest()) return me.nm ? "" : "이름을 써 주세요";
+  return "일련번호를 확인하거나 원외생으로 들어오세요";
 }
 function startArea(practice){
   const msg = gateMsg(practice);
-  if(!AUTH && entry.confirm && !msg) return `<section class="card confirmcard" role="alertdialog" aria-label="이름 확인">
-      <span class="eyebrow">이름 확인</span>
-      <div class="cf-name">${esc(entry.name)}${practice? "" : ` <span class="clschip2">${esc(entry.cls)}</span>`}</div>
-      <p class="muted" style="margin:0;font-size:13px">퇴근증·선생님 기록·랭킹에 이 이름${practice?"":"과 반"}으로 남아요. 맞나요?</p>
-      <div class="cf-row"><button class="btn ghost" id="cf-no">다시 쓸게요</button><button class="btn" id="cf-yes">맞아요, 시작</button></div>
-    </section>`;
   return `<button class="btn" id="start" ${msg?"disabled":""}>${msg || (practice? "연습 시작" : "시작하기")}</button>`;
 }
 function bindStart(practice){
-  if(AUTH) bindAuth(practice);
-  const ni=$("#name");
-  const upd=()=>{ const st=$("#start"); if(!st) return; const m=gateMsg(practice); st.disabled=!!m; st.textContent=m || (practice? "연습 시작" : "시작하기"); };
-  if(ni){
-    ni.oninput=()=>{ const v=ni.value.trim(); entry.raw=v; entry.name=okName(v)? v : null; if(entry.confirm){ entry.confirm=false; render(); $("#name").focus(); return; } upd(); };
-    ni.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); tryStart(practice); } };
-  }
+  bindAuth(practice);
   const st=$("#start"); if(st) st.onclick=()=>tryStart(practice);
-  const y=$("#cf-yes"), n=$("#cf-no");
-  if(y) y.onclick=()=>{ entry.confirm=false; startQuiz(practice); };
-  if(n) n.onclick=()=>{ entry.confirm=false; render(); const x=$("#name"); if(x){ x.focus(); x.select(); } };
 }
 function tryStart(practice){
   if(gateMsg(practice)) return;
-  if(AUTH){ startQuiz(practice); return; }
-  if(entry.name !== store.get("lastName", null) || (!practice && entry.cls !== store.get("lastCls", null))){ entry.confirm=true; render(); return; }
   startQuiz(practice);
 }
 function bindEntry(){
@@ -1033,7 +993,7 @@ function bindEntry(){
 /* ───────── 화면: 혼자 연습 ───────── */
 function renderPractice(){
   const set=setById(prac.set), [sn, sc]=SUBJ[set.subj];
-  const hk = AUTH ? (isMember()? me.id : isGuest()&&me.nm? me.nm : null) : entry.name, hist = hk ? store.get("phist."+hk+"."+set.id, []) : [];
+  const hk = isMember()? me.id : isGuest()&&me.nm? me.nm : null, hist = hk ? store.get("phist."+hk+"."+set.id, []) : [];
   const hasClass = preset.date===today();
   return `<div class="wrap">
     <section class="card setcard">
@@ -1049,9 +1009,7 @@ function renderPractice(){
       <div class="field"><span class="lbl">문항 수</span>
         <div class="seg" role="group" aria-label="문항 수">${nOpts().map(n=>`<button data-pn="${n}" aria-pressed="${n===prac.n}">${n}</button>`).join("")}</div>
       </div>
-      ${AUTH? authBlock(true) : `<div class="field"><label for="name">이름</label>
-        <input id="name" class="nameinput" type="text" inputmode="text" autocomplete="name" maxlength="20" placeholder="성과 이름 (예: 김하늘)" value="${esc(entry.name||entry.raw||"")}">
-      </div>`}
+      ${authBlock(true)}
       ${hist.length?`<div class="muted" style="font-size:13px">이 범위 지난 기록: 첫 시도 ${hist[hist.length-1].first}/${hist[hist.length-1].n}</div>`:""}
     </section>
     ${startArea(true)}
@@ -1074,13 +1032,13 @@ function clsBtn(c){ const k=(CONFIG.classKind||{})[c]; return k&&k!==c? `<span c
 let starting=false;
 async function startQuiz(practice){
   if(starting) return;
-  if(AUTH ? gateMsg(practice) : (!entry.name || gateMsg(practice))) return;
-  if(AUTH && practice){ fixGuestPrac(); if(!nOpts().includes(prac.n)) prac.n=10; }
+  if(gateMsg(practice)) return;
+  if(practice){ fixGuestPrac(); if(!nOpts().includes(prac.n)) prac.n=10; }
   if(!practice && clsFixed()) entry.cls = preset.c;
-  if(!AUTH) store.set("lastName", entry.name); if(!practice) store.set("lastCls", entry.cls);
+  if(!practice) store.set("lastCls", entry.cls);
   const set=setById(practice? prac.set : preset.set);
   const nWant = practice? prac.n : preset.n;
-  const disp = AUTH ? me.nm : entry.name, rid = AUTH ? (me.guest? me.nm : me.id) : entry.name;   // 화면엔 가린 이름, 기록엔 일련번호(원외생은 쓴 이름)
+  const disp = me.nm, rid = me.guest? me.nm : me.id;   // 화면엔 가린 이름, 기록엔 일련번호(원외생은 쓴 이름)
   // 서버 채점 (2026-12-01): 시드는 서버가 정해 줌(기록할 때 서버가 같은 문제를 다시 만들어 첫 시도 답을 채점). 서버에 못 닿으면 기기에서 정함(기록은 「미검증」)
   const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice});
   if(att && att.err){ alert(att.err); return; }   // 허브: 번호로 로그인한 브라우저에서만 시작 (2026-12-02 선생님)
@@ -1233,21 +1191,10 @@ function finish(){
   go(S.practice? "result" : "ticket");
 }
 function submit(rec){
-  const f=CONFIG.form;
-  if(DEV || window.HUB){   // 허브(개발판·본판 모두): 새 서버(Supabase)의 퀴즈기록 표로 보냄 (판='dev'|'prod')
+  if(window.HUB){   // 허브(개발판·본판 모두): 새 서버(Supabase)의 퀴즈기록 표로 보냄 (판='dev'|'prod')
     try{ fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizLog",payload:{rid:rec.rid||"",name:rec.name||"",cls:rec.cls,setName:rec.setName,first:rec.first,n:rec.n,elapsed:Math.round(rec.elapsed/1000),wrong:rec.wrong.map(w=>w.id+" "+w.name).join(", "),rounds:rec.rounds,attempt:S.attempt||"",ans:Array.from({length:S.n},(_,k)=>k in S.ans? S.ans[k] : ""),env:DEV?"dev":"prod"}})}).catch(()=>{}); return true; }catch(e){ return false; }
   }
-  if(!f.url) return false;
-  try{
-    const fd=new FormData();
-    // 원생은 일련번호로 보냄 → Apps Script가 명단과 이어 이름으로 보여 줌
-    fd.append(f.fields.name, rec.rid||rec.name); fd.append(f.fields.cls, rec.cls); fd.append(f.fields.set, rec.setName);
-    fd.append(f.fields.first, rec.first+"/"+rec.n); fd.append(f.fields.time, Math.round(rec.elapsed/1000));
-    fd.append(f.fields.wrong, rec.wrong.map(w=>w.id+" "+w.name).join(", "));
-    if(f.fields.rounds) fd.append(f.fields.rounds, rec.rounds);
-    fetch(f.url,{method:"POST",mode:"no-cors",body:fd}).catch(()=>{});
-    return true;
-  }catch(e){ return false; }
+  return false;   // 허브 밖(옛 단독 페이지)은 이 기기에만 저장 — 구글 폼 전송은 2026-12-15 뺌
 }
 function korDate(d){ return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]}요일)`; }
 function korDateShort(d=new Date()){ return `${d.getMonth()+1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`; }
@@ -1483,8 +1430,7 @@ let rankTimer=null;
 let tstate = {cls:preset.c || Object.keys(CONFIG.classes)[0], set:preset.set, n:preset.n, tab:(()=>{ try{ return sessionStorage.getItem(SK+"ttab")||"set"; }catch(e){ return "set"; } })()};
 const tSel = () => String(tstate.set||"all").split(",");
 function studentURL(){
-  const onPages = /github\.io$/.test(location.hostname);
-  const base = onPages ? location.origin+location.pathname : CONFIG.plannedBase;
+  const base = location.origin+location.pathname;
   return base+"?set="+encodeURIComponent(tstate.set)+"&n="+tstate.n+"&c="+encodeURIComponent(tstate.cls);
 }
 /* ── 강사 화면 「랭킹」 (2026-12-05): 학생 화면과 같은 순위를 실명·전체로. 허브에서 관리자 로그인했을 때만 ── */
@@ -1833,7 +1779,7 @@ function bindAnalysis(){
 
 /* ───────── 렌더 ───────── */
 function render(){
-  { const g=$("#toGrades"); g.hidden = !(AUTH && me && me.id); if(!g.hidden) g.href="../#sid="+me.id; }   // 성적 노트로 번호를 따라 보냄 (2026-11-22)
+  { const g=$("#toGrades"); g.hidden = !(me && me.id); if(!g.hidden) g.href="../#sid="+me.id; }   // 성적 노트로 번호를 따라 보냄 (2026-11-22)
   $("#nav-student").setAttribute("aria-pressed", view!=="teacher");
   $("#nav-teacher").setAttribute("aria-pressed", view==="teacher");
   const app=$("#app");

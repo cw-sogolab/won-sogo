@@ -4,7 +4,7 @@
 학생 정보는 화면에 찍지 않는다. 줄 수와 「값 모양」 검사 결과만 보여 준다. 만든 SQL 은 저장소 밖(준 폴더)에 둔다.
 
 사용:
-  python3 tools/import-xlsx.py --dir <폴더> [--keep KM482919,KQ482915] [--backup <백업 폴더>]
+  python3 tools/_migration/import-xlsx.py --dir <폴더> [--keep KM482919,KQ482915] [--backup <백업 폴더>]
 
   <폴더> 안에 구글 시트에서 「파일 → 다운로드 → Microsoft Excel(.xlsx)」로 받은 파일을 넣는다 (이름에 아래 낱말이 들어 있으면 됨):
     · 기록장      성적노트 기록장           → 반·수강·시험·시험결과·숙제·숙제제출·평가·시험지·달력·계획서·계획서머리
@@ -241,7 +241,7 @@ def main():
         print('\n알림:'); print('\n'.join('  ' + w for w in warn))
 
     keep_sql = 'array[%s]::text[]' % ','.join(q(k) for k in keep)
-    out = ['-- tools/import-xlsx.py 가 만든 파일 (%s). 학생 정보가 들어 있으니 저장소·공개 장소에 두지 말 것.' % datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), 'begin;']
+    out = ['-- tools/_migration/import-xlsx.py 가 만든 파일 (%s). 학생 정보가 들어 있으니 저장소·공개 장소에 두지 말 것.' % datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), 'begin;']
     for t in ['원생'] + BOOK_TABS:
         if t not in data: continue
         cc = CODE_COL.get(t)

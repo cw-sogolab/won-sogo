@@ -3,8 +3,8 @@
 #   작업 폴더(~/ilgong/seiseki, ~/ilgong/kitaku-quiz)는 건드리지 않고, 임시 폴더에 새로 받아(clone) 안내 쪽만 바꿔 올림.
 #   되돌리기: 그 저장소에서 마지막 커밋을 git revert.
 set -e
-cd "$(dirname "$0")/.."
-PAGE="$PWD/tools/moved/index.html"
+cd "$(dirname "$0")/../.."
+PAGE="$PWD/tools/_migration/moved/index.html"
 TMP=$(mktemp -d)
 close_repo() {   # $1 = 저장소(owner/name)  나머지 = 안내 쪽으로 바꿀 파일들(저장소 안 경로)
   repo="$1"; shift
