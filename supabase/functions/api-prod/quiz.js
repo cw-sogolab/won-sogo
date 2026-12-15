@@ -176,7 +176,7 @@ const randU32 = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export async function start(q, p, now = new Date(), hide = null) {
   const n = Number(p.n), G = gen(), set = G.setById(String(p.set || ''));
   if (!(Number.isInteger(n) && n > 0 && n <= LOG_MAX_N) || set.id !== String(p.set || '')) return { ok: false, error: 'set' };
-  // 번호로 로그인한 사람만 (2026-12-02 선생님): 로그인 열쇠(tok)는 로그인(한 번호 = 한 브라우저 검사)을 통과해야 받음.
+  // 번호로 로그인한 사람만 (2026-12-02 선생님): 로그인 열쇠(tok)는 로그인(한 번호 = 브라우저 3개까지 검사)을 통과해야 받음.
   //   원생은 열쇠의 번호 = rid, 원외생은 열쇠가 원외생 임시 코드여야 함(rid 는 쓴 이름)
   const tr = await q('select v from public.kv_cache where k=$1 and exp>now()', ['stu:' + String(p.tok || '').slice(0, 80)]);
   const code = tr.length ? sidNorm(tr[0].v) : '';

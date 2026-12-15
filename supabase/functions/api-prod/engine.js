@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '391ff9b390';
+  var VERSION = '744371295c';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -922,24 +922,29 @@ var Logic = (function () {
     };
   }
 
-  /* 한 번호 = 한 브라우저 (2026-11-30 선생님): 설정 ONE_DEVICE=Y 이면 처음 들어온 브라우저(기기 ID)에 번호를 묶고, 다른 브라우저에서는 로그인을 막음.
-   * 묶음은 캐시 「bind:번호」(400일). 기기를 바꾼 학생은 선생님 화면 「학생별」의 「기기 연결 풀기」(unbindDevice)로 풀면 다음에 들어온 브라우저에 다시 묶임.
+  /* 한 번호 = 브라우저 3개까지 (2026-12-15 선생님, 그 전에는 1개): 설정 ONE_DEVICE=Y 이면 먼저 들어온 브라우저(기기 ID) BIND_MAX 개에 번호를 묶고, 그다음 브라우저에서는 로그인을 막음.
+   * 묶음은 캐시 「bind:번호」(첫 브라우저)와 「bind+:번호」(나머지, 쉼표로 구분), 400일. 첫 칸의 꼴을 그대로 둔 것은 1개만 보던 옛 서버 코드와 같은 DB 를 써도 안 막히게.
+   * 기기를 바꾼 학생은 선생님 화면 「학생별」의 「기기 연결 풀기」(unbindDevice)로 모두 풀면 다음에 들어온 브라우저부터 다시 묶임.
    * 개발 전용 번호(DEV_ONLY — QA 계정)는 묶지 않음. 기기 ID 가 없으면(저장소를 못 쓰는 브라우저) 묶지 않고, 이미 묶인 번호면 막음
    * 계속 풀어 둘 번호는 설정 ONE_DEVICE_SKIP (쉼표로 구분, 2026-12-13) */
-  var BIND_SEC = 400 * 86400;
+  var BIND_SEC = 400 * 86400, BIND_MAX = 3;
   function oneDevice(env, stu, dev) {
     if (S(env.props.get('ONE_DEVICE')).trim().toUpperCase() !== 'Y') return '';
     var skip = (S(env.props.get('DEV_ONLY')) + ',' + S(env.props.get('ONE_DEVICE_SKIP'))).toUpperCase().replace(/[^A-Z0-9,]/g, '').split(',');
     if (skip.indexOf(stu.code) >= 0) return '';
-    var k = 'bind:' + stu.code, cur = S(env.cache.get(k)), real = dev && dev !== 'anon' && dev !== 'nostore';
+    var k = 'bind:' + stu.code, k2 = 'bind+:' + stu.code, cur = S(env.cache.get(k)), real = dev && dev !== 'anon' && dev !== 'nostore';
     if (cur && cur === dev) return '';
-    if (!cur) { if (real) env.cache.put(k, dev, BIND_SEC); return ''; }
-    return '이 번호는 다른 브라우저에서 쓰고 있어요. 휴대폰이나 브라우저를 바꿨으면 선생님께 말해 주세요.';
+    if (!cur) { if (real) { env.cache.put(k, dev, BIND_SEC); env.cache.remove(k2); } return ''; }
+    var more = S(env.cache.get(k2)).split(',').filter(Boolean);
+    if (more.indexOf(dev) >= 0) return '';
+    if (real && more.length + 1 < BIND_MAX) { env.cache.put(k2, more.concat(dev.replace(/,/g, '')).join(','), BIND_SEC); return ''; }
+    if (!real) return '이 브라우저에서는 들어올 수 없어요. 시크릿(비공개) 창이 아닌 일반 창으로 열어 주세요.';
+    return '이 번호는 이미 다른 브라우저 ' + BIND_MAX + '개에서 쓰고 있어요. 쓰던 브라우저로 들어오거나 선생님께 말해 주세요.';
   }
   function unbindDevice(env, p) {
     var code = C.normCode(p.code), stu = findStudent(env, code);
     if (!stu) return fail('학생을 찾지 못했어요.');
-    env.cache.remove('bind:' + code);
+    env.cache.remove('bind:' + code); env.cache.remove('bind+:' + code);
     return ok({ code: code });
   }
   function login(env, p) {

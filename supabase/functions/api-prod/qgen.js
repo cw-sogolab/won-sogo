@@ -1062,7 +1062,7 @@ async function quizAttempt(p){
     const ac = typeof AbortController==="function" ? new AbortController() : null, tm = ac ? setTimeout(()=>ac.abort(), 3000) : 0;
     const r = await fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizStart",payload:{...p, env:DEV?"dev":"prod"}}),signal:ac?ac.signal:undefined}).then(x=>x.json());
     clearTimeout(tm);
-    if(r && r.error==="login") return {err:"이 브라우저에서는 퇴근 미션을 시작할 수 없어요. 내 번호로 처음 들어온 브라우저에서 해 주세요. (바꿨으면 선생님께 말해 주세요)"};
+    if(r && r.error==="login") return {err:"이 브라우저에서는 퇴근 미션을 시작할 수 없어요. 내 번호로 들어갈 수 있는 브라우저에서 해 주세요. (안 되면 선생님께 말해 주세요)"};
     if(r && r.ok && r.id && Number.isInteger(r.seed)) return {id:r.id, seed:r.seed};
     return window.HUB ? {err:"지금은 퇴근 미션을 시작할 수 없어요. 잠시 뒤 다시 눌러 주세요."} : null;
   }catch(e){ return window.HUB ? {err:"인터넷 연결을 확인하고 다시 눌러 주세요."} : null; }

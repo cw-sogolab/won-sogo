@@ -165,7 +165,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   <section class="hub-login" id="h-login">
     <div class="hub-hero" aria-hidden="true"><span class="say">반가워요!</span><div class="ped"></div><div class="ch" data-hero="stu"></div></div>
     <div class="hub-card">
-      <div class="hub-kakao" id="h-kakao" hidden><b>카카오톡 안에서 열었어요</b><span>카톡 안에서 열면 불편한 점이 있고, 처음 들어온 브라우저에 번호가 묶여요. Safari·Chrome 같은 다른 브라우저로 열어 주세요.</span><button type="button" id="h-kakao-go">다른 브라우저로 열기</button></div>
+      <div class="hub-kakao" id="h-kakao" hidden><b>카카오톡 안에서 열었어요</b><span>카톡 안에서 열면 불편한 점이 있고, 번호 하나로 쓸 수 있는 브라우저 3개에 카톡도 들어가요. Safari·Chrome 같은 다른 브라우저로 열어 주세요.</span><button type="button" id="h-kakao-go">다른 브라우저로 열기</button></div>
       <h1>내 번호로 들어가기</h1>
       <p>한 번만 입력하면 <b>퇴근 미션</b>, <b>성적 노트</b>, <b>수업</b>, <b>질문</b>을 모두 볼 수 있어요.</p>
       <input class="hub-field" id="h-sid" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="AB 123456" aria-label="일련번호">
@@ -402,7 +402,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   $('#h-sid').addEventListener('input', function () { var v = Core.normCode(this.value); this.value = Core.fmtCode ? Core.fmtCode(v) : v; $('#h-err').textContent = ''; });
   $('#h-sid').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#h-go').click(); });
   $('#h-go').onclick = function () { login($('#h-sid').value, $('#h-rem').checked); };
-  // 카카오톡 안 브라우저면 다른 브라우저로 열기를 권함 — 카톡 안에서 처음 들어오면 번호가 카톡 브라우저에 묶여 Safari·Chrome 에서 막힘 (2026-11-30)
+  // 카카오톡 안 브라우저면 다른 브라우저로 열기를 권함 — 카톡 안 브라우저도 번호당 3개 중 하나로 셈 (2026-11-30, 12-15)
   if (/KAKAOTALK/i.test(navigator.userAgent || '')) {
     $('#h-kakao').hidden = false;
     $('#h-kakao-go').onclick = function () { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
