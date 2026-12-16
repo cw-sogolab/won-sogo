@@ -1276,6 +1276,72 @@ function streakDays(rs){
   while(days.has(d.toDateString())){ n++; d.setDate(d.getDate()-1); }
   return n;
 }
+/* ───── 내 기록 그래프 (성적 노트 느낌: 요약 줄 · 면적 그래프 · 둥근 막대 · 점선 평균) 2026-12-16 ───── */
+const monOf = d => { const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; };
+const accCol = v => v==null? "var(--track)" : v>=.8? "var(--ok)" : v>=.5? "var(--pt)" : "var(--warn)";
+function weekBarsHTML(rs){
+  const thisW = monOf(new Date()), W=[];
+  for(let i=7;i>=0;i--){ const d=new Date(thisW); d.setDate(d.getDate()-7*i); W.push({d, cls:0, prac:0}); }
+  rs.forEach(r=>{ const m=monOf(r.ts).getTime(), w=W.find(x=>x.d.getTime()===m); if(w){ if(r.practice) w.prac+=r.n; else w.cls+=r.n; } });
+  const tot=W.map(w=>w.cls+w.prac), mx=Math.max(10, ...tot), act=tot.filter(t=>t>0), avg=act.length? act.reduce((a,b)=>a+b,0)/act.length : 0;
+  return `<div class="wbars">${avg? `<i class="wavg" style="bottom:${(18+avg/mx*104).toFixed(1)}px" title="공부한 주 평균 ${Math.round(avg)}문항"></i>` : ""}${W.map((w,i)=>{ const t=tot[i];
+    return `<div class="wbar${i===7?" now":""}" title="${mmdd(w.d)} 주 · 수업 ${w.cls}문항 · 연습 ${w.prac}문항">
+      <span class="wv">${t||""}</span>
+      <span class="wcol"><i class="wp" style="height:${w.prac/mx*100}%"></i><i class="wc" style="height:${w.cls/mx*100}%"></i></span>
+      <span class="wl">${mmdd(w.d)}</span></div>`; }).join("")}</div>`;
+}
+/* 정답률 흐름: 공부한 날마다 첫 시도 정답률(그날 합계), 면적 + 점선 평균 + 마지막 점 */
+function areaSVG(rs){
+  const by=new Map(); rs.forEach(r=>{ const k=r.ts.toDateString(), x=by.get(k)||{d:r.ts,f:0,n:0}; x.f+=r.first; x.n+=r.n; by.set(k,x); });
+  const D=[...by.values()].slice(-14), n=D.length; if(!n) return "";
+  const tf=rs.reduce((a,r)=>a+r.first,0), tn=rs.reduce((a,r)=>a+r.n,0), avg=tn? tf/tn : 0;
+  const W=440,H=200,L=34,R=14,T=32,B=26, x=i=> n<2? (L+W-R)/2 : L+i*(W-L-R)/(n-1), y=a=>T+(1-a)*(H-T-B);
+  const P=D.map((d,i)=>[x(i), y(d.f/d.n), d]);
+  const grid=[0,.5,1].map(a=>`<line x1="${L}" x2="${W-R}" y1="${y(a)}" y2="${y(a)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${y(a)+4}" text-anchor="end" class="ax">${a*100}</text>`).join("");
+  const line=P.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  const area= n>1? `<path d="${line} L${P[n-1][0].toFixed(1)} ${y(0)} L${P[0][0].toFixed(1)} ${y(0)} Z" fill="url(#qzArea)"/><path d="${line}" fill="none" stroke="var(--pt)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : "";
+  const dots=P.map((p,i)=>{ const last=i===n-1, a=p[2].f/p[2].n; return `<g class="pt"><circle cx="${p[0]}" cy="${p[1]}" r="12" fill="transparent"/><circle cx="${p[0]}" cy="${p[1]}" r="${last?5.5:3.5}" fill="${last?"var(--pt)":"var(--card)"}" stroke="var(--pt)" stroke-width="2"/><title>${mmdd(p[2].d)} · ${Math.round(a*100)}% (${p[2].f}/${p[2].n})</title></g>`; }).join("");
+  const lp=P[n-1], lv=Math.round(lp[2].f/lp[2].n*100), bx=Math.min(Math.max(lp[0],L+18),W-R-18);
+  const badge=`<g><rect x="${bx-19}" y="${lp[1]-27}" width="38" height="19" rx="9.5" fill="var(--ink)"/><text x="${bx}" y="${lp[1]-13.5}" text-anchor="middle" class="bdg">${lv}%</text></g>`;
+  const avgl=`<line x1="${L}" x2="${W-R}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--sub)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  const xl=`<text x="${x(0)}" y="${H-7}" class="ax" text-anchor="${n<2?"middle":"start"}">${mmdd(D[0].d)}</text>${n>1?`<text x="${x(n-1)}" y="${H-7}" class="ax" text-anchor="end">${mmdd(D[n-1].d)}</text>`:""}`;
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="첫 시도 정답률 흐름"><defs><linearGradient id="qzArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pt)" stop-opacity=".28"/><stop offset="1" stop-color="var(--pt)" stop-opacity="0"/></linearGradient></defs>${grid}${area}${avgl}${dots}${badge}${xl}</svg>
+    <div class="lg"><span><i class="lgl"></i>하루 정답률</span><span><i class="lgl dash"></i>전체 평균 ${Math.round(avg*100)}%</span></div>`;
+}
+/* 수업 vs 연습 도넛 (푼 문항 수 기준) */
+function donutHTML(rs){
+  const c=rs.filter(r=>!r.practice).reduce((a,r)=>a+r.n,0), p=rs.filter(r=>r.practice).reduce((a,r)=>a+r.n,0), t=c+p; if(!t) return "";
+  const R=44, C=2*Math.PI*R, cl=c/t*C, pr=p/t*C;
+  return `<div class="donut"><svg viewBox="0 0 110 110" role="img" aria-label="수업과 연습 비율"><circle cx="55" cy="55" r="${R}" fill="none" stroke="var(--track)" stroke-width="14"/>
+    <circle cx="55" cy="55" r="${R}" fill="none" stroke="var(--pt)" stroke-width="14" stroke-dasharray="${cl} ${C-cl}" transform="rotate(-90 55 55)" stroke-linecap="butt"/>
+    <circle cx="55" cy="55" r="${R}" fill="none" stroke="var(--pt)" stroke-opacity=".35" stroke-width="14" stroke-dasharray="${pr} ${C-pr}" stroke-dashoffset="${-cl}" transform="rotate(-90 55 55)"/>
+    <text x="55" y="53" text-anchor="middle" class="dn">${t}</text><text x="55" y="68" text-anchor="middle" class="dl">문항</text></svg>
+    <div class="dkey"><div><i class="sw"></i>퇴근 미션(수업) <b>${c}</b><small>${Math.round(c/t*100)}%</small></div><div><i class="sw prac"></i>혼자 연습 <b>${p}</b><small>${Math.round(p/t*100)}%</small></div></div></div>`;
+}
+/* 영역별 막대: 80%↑ 초록 · 50%↑ 보라 · 그 아래 빨강, 80% 점선 */
+function fieldBarsHTML(s){
+  const L=AN_GROUPS.map(g=>({g,a:s.g[g].a,ok:s.g[g].a-s.g[g].w,v:s.g[g].a? 1-s.g[g].w/s.g[g].a : null}));
+  const cand=L.filter(x=>x.a>=3), weak=cand.length>=2? cand.slice().sort((a,b)=>a.v-b.v)[0].g : null;
+  return `<div class="fbars"><i class="goal" title="80%"></i>${L.map(x=>`<div class="fbar${x.a?"":" none"}"><span class="g">${esc(x.g)}${x.g===weak?'<em class="wk">약함</em>':""}</span>
+    <span class="track">${x.v!=null?`<i style="width:${Math.max(x.v*100,2)}%;background:${accCol(x.v)}"></i>`:""}</span>
+    <span class="v">${x.v!=null? pct(x.v) : "–"}<small>${x.a? ` ${x.ok}/${x.a}` : ""}</small></span></div>`).join("")}</div>
+    <div class="lg"><span><i class="lgb" style="background:var(--ok)"></i>80%↑</span><span><i class="lgb" style="background:var(--pt)"></i>50%↑</span><span><i class="lgb" style="background:var(--warn)"></i>50% 미만</span></div>`;
+}
+/* 공부 달력: 최근 5주, 월~일, 그날 푼 문항 수에 따라 진하게 */
+function heatCalHTML(rs){
+  const by={}; rs.forEach(r=>{ const k=r.ts.toDateString(); by[k]=(by[k]||0)+r.n; });
+  const m0=monOf(new Date()); m0.setDate(m0.getDate()-28); const today=new Date(); today.setHours(0,0,0,0); const cells=[];
+  const dn=["월","화","수","목","금","토","일"];
+  for(let w=0;w<5;w++) for(let d=0;d<7;d++){ const x=new Date(m0); x.setDate(x.getDate()+w*7+d); const v=by[x.toDateString()]||0, fut=x>today;
+    cells.push(`<i class="hc${fut?" fut":v>=40?" l3":v>=20?" l2":v>0?" l1":""}${x.getTime()===today.getTime()?" tod":""}" title="${mmdd(x)} · ${fut?"":v+"문항"}" style="grid-row:${d+1};grid-column:${w+2}"></i>`); }
+  return `<div class="heat">${dn.map((t,i)=>`<span class="hd" style="grid-row:${i+1};grid-column:1">${t}</span>`).join("")}${cells.join("")}</div>
+    <div class="lg"><span>적게</span><i class="hc l1"></i><i class="hc l2"></i><i class="hc l3"></i><span>많이 (10 · 20 · 40문항)</span></div>`;
+}
+function accDelta(rs){
+  const cut=Date.now()-7*864e5, a=rs.filter(r=>r.ts>=cut), b=rs.filter(r=>r.ts<cut), f=x=>x.reduce((t,r)=>t+r.first,0)/Math.max(1,x.reduce((t,r)=>t+r.n,0));
+  if(!a.length||!b.length) return "첫 시도에 맞힌 비율";
+  const d=Math.round((f(a)-f(b))*100); return d===0? "지난주와 같아요" : `지난주보다 ${Math.abs(d)}%p ${d>0?"높아요":"낮아요"}`;
+}
 function renderMine(){
   const all=mineAll(), names=[...new Set(all.map(r=>r.name))];
   if(!mineName || !names.includes(mineName)) mineName = names.includes(entry.name)? entry.name : (names.includes(store.get("lastName",""))? store.get("lastName","") : names[names.length-1]);
@@ -1295,14 +1361,17 @@ function renderMine(){
       <h1>${esc(mineName)}</h1>
       ${names.length>1? `<select id="mine-name" class="pick" aria-label="이름">${names.map(n=>`<option ${n===mineName?"selected":""}>${esc(n)}</option>`).join("")}</select>` : ""}
     </section>
-    <div class="kpis">
-      <div class="kpi"><span>푼 횟수</span><b>${s.n}<small>회</small></b><em>수업 ${s.cls} · 연습 ${s.prac}</em></div>
-      <div class="kpi"><span>첫 시도 정답률</span><b>${pct(s.acc)}</b></div>
-      <div class="kpi"><span>연속 공부</span><b>${st}<small>일</small></b><em>${st? "오늘도 이어가요!" : "오늘 한 세트 풀어볼까요?"}</em></div>
-      <div class="kpi"><span>최근 7일 연습</span><b>${p7}<small>회</small></b></div>
-    </div>
-    <section class="card an-card"><div class="an-ttl"><h2>첫 시도 정답률 추이</h2><span class="legend"><i class="dot on"></i>수업 <i class="dot"></i>연습</span></div>${trendSVG(rs)}</section>
-    <section class="card an-card"><div class="an-ttl"><h2>영역별 첫 시도 정답률</h2></div>${barsHTML(s, null)}</section>
+    <section class="card sumcard">
+      <div class="sum"><span><i class="dt"></i>푼 문항</span><b>${rs.reduce((a,r)=>a+r.n,0)}<small>개</small></b><em>${s.n}회 · 수업 ${s.cls} · 연습 ${s.prac}</em></div>
+      <div class="sum"><span><i class="dt a"></i>첫 시도 정답률</span><b>${pct(s.acc)}</b><em>${accDelta(rs)}</em></div>
+      <div class="sum"><span>연속 공부</span><b>${st}<small>일</small></b><em>${st? "오늘도 이어가요!" : "오늘 한 세트 풀어볼까요?"}</em></div>
+      <div class="sum"><span>이번 주</span><b>${rs.filter(r=>r.ts>=monOf(new Date())).reduce((a,r)=>a+r.n,0)}<small>문항</small></b><em>최근 7일 연습 ${p7}회</em></div>
+    </section>
+    <section class="card an-card"><div class="an-ttl"><h2>정답률 흐름</h2><span class="muted" style="font-size:12px">첫 시도 · 최근 14일</span></div>${areaSVG(rs)}</section>
+    <section class="card an-card"><div class="an-ttl"><h2>주별 학습량</h2><span class="legend"><i class="barkey"></i>수업 <i class="barkey prac"></i>연습</span></div>${weekBarsHTML(rs)}<p class="hint" style="margin:0">최근 8주 · 푼 문항 수 · 점선은 공부한 주의 평균</p></section>
+    <section class="card an-card"><div class="an-ttl"><h2>수업 vs 연습</h2><span class="muted" style="font-size:12px">푼 문항 기준</span></div>${donutHTML(rs)}</section>
+    <section class="card an-card"><div class="an-ttl"><h2>영역별 첫 시도 정답률</h2></div>${fieldBarsHTML(s)}</section>
+    <section class="card an-card"><div class="an-ttl"><h2>공부 달력</h2><span class="muted" style="font-size:12px">최근 5주</span></div>${heatCalHTML(rs)}</section>
     <section class="card an-card"><div class="an-ttl"><h2>자주 틀린 문항</h2><span class="muted" style="font-size:12px">첫 시도 기준</span></div>
       ${worst.length? `<ol class="wlist">${worst.map(w=>`<li><span class="gchip">${esc(w.g||"기타")}</span><span class="lb">${esc(w.label)}</span><span class="c">${w.c}회</span></li>`).join("")}</ol>` : `<div class="empty">첫 시도에 틀린 문항이 없어요. 👏</div>`}</section>
     <section class="card an-card"><div class="an-ttl"><h2>범위별</h2></div><div class="tbl"><table><thead><tr><th>범위</th><th>횟수</th><th>정답률</th><th>마지막</th></tr></thead><tbody>
