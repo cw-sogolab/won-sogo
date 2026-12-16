@@ -632,4 +632,4 @@
 .qz .wbar .wl{font-size:11px;color:var(--sub)}
 .qz .wbar.now .wl{color:var(--ink);font-weight:700}
 .qz .legend .barkey.prac{opacity:.35;margin-left:6px}
-.qz .weak{margin:0;font-size:13px;color:var(--ink)}
+.qz .weakline{margin:0;font-size:13px;color:var(--ink)}
