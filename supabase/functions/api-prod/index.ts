@@ -94,6 +94,7 @@ Deno.serve(async (req) => {
   const action = String(body.action || ""), payload = body.payload || {};
   if (action === "quizStart") { try { return json(await quiz.start(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 퇴근 미션 시작: 서버가 시드를 정함(서버 채점)
   if (action === "quizLog") { try { return json(await quiz.log(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }
+  if (action === "quizMine") { try { return json(await quiz.mine(q, payload as never)); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 학생 본인 기록(내 기록 화면) — 번호는 로그인 열쇠에서
   if (action === "quizStats") { try { return json(await quiz.stats(q, "", String(payload.token || ""), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답은 mode=stats 와 같은 {ok,head,rows,at}
   if (action === "quizRank") { try { return json(await quiz.adminRank(q, String(payload.token || ""), new Date(), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 강사 화면 랭킹(실명) — 관리자 토큰만
   if (action === "cron") {   // 정기 작업(GitHub Actions 가 부름): CRON_KEY 를 아는 쪽만. job = keepalive | cleanupPhotos

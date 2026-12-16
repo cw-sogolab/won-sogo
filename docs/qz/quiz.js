@@ -1259,6 +1259,16 @@ function bindTicket(){
 
 /* ───────── 내 기록 (이 기기에 저장된 기록만) ───────── */
 let mineBack = null, mineName = null;
+/* 서버에 있는 내 기록 (2026-12-16): 다른 기기·브라우저에서 푼 것까지. 허브 로그인(원생)일 때만. 못 받으면 이 폰 기록만 */
+const MR = { recs:null, loading:false, err:false, at:0 };
+function mineRemoteLoad(force){
+  if(!(window.HUB && window.HubSession && HubSession.tok) || MR.loading) return;
+  if(!force && MR.recs && Date.now()-MR.at<60000) return;
+  MR.loading=true; MR.err=false;
+  HubSession.tok().then(t=>{ if(!t||!t.ok) throw 0; return fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizMine",payload:{tok:t.tok, env:DEV?"dev":"prod"}})}).then(x=>x.json()); })
+    .then(d=>{ if(!d||!d.ok) throw 0; MR.recs=anParse(d.head,d.rows); MR.at=Date.now(); }).catch(()=>{ MR.err=true; })
+    .then(()=>{ MR.loading=false; if(view==="mine") render(); });
+}
 function mineAll(){
   const seen=new Set(), out=[];
   const add=(r,practice)=>{ if(!r||!r.ts||!r.name||seen.has(r.ts)) return; seen.add(r.ts);
@@ -1268,6 +1278,11 @@ function mineAll(){
       sec: r.sec!=null? +r.sec : Math.round((+r.elapsed||0)/1000), rounds:+r.rounds||1, wrong, asked, wg}); };
   store.get("mylog", []).forEach(r=>add(r, !!r.practice));
   store.get("log", []).forEach(r=>add(r, false));
+  if(MR.recs && MR.recs.length){   // 서버 기록이 기준. 이 폰에만 있는(아직 못 보낸) 기록은 서버에 같은 것이 없을 때만 더함
+    const rn=new Set(MR.recs.map(r=>r.name));
+    const near=l=>MR.recs.some(r=>r.first===l.first && r.n===l.n && Math.abs(r.ts-l.ts)<5*6e4);
+    return [...MR.recs, ...out.filter(l=>rn.has(l.name) && !near(l))].sort((a,b)=>a.ts-b.ts);
+  }
   return out.sort((a,b)=>a.ts-b.ts);
 }
 function streakDays(rs){
@@ -1346,8 +1361,8 @@ function renderMine(){
   const all=mineAll(), names=[...new Set(all.map(r=>r.name))];
   if(!mineName || !names.includes(mineName)) mineName = names.includes(entry.name)? entry.name : (names.includes(store.get("lastName",""))? store.get("lastName","") : names[names.length-1]);
   const back=`<button class="btn small ghost" id="mine-back" style="align-self:flex-start">← 돌아가기</button>`;
-  const note=`<p class="hint" style="text-align:center">이 폰(브라우저)에서 푼 기록만 보여요. 다른 기기에서 푼 기록은 선생님 화면에서 볼 수 있어요.</p>`;
-  if(!all.length) return `<div class="wrap">${back}<section class="card an-msg">아직 이 폰에 저장된 기록이 없어요.<br>퀴즈를 한 번 끝까지 풀면 여기에 쌓여요.</section>${note}</div>`;
+  const note=`<p class="hint" style="text-align:center">${MR.recs? "서버에 저장된 기록이에요. 다른 기기에서 푼 것도 함께 보여요." : MR.loading? "서버 기록을 불러오는 중이에요…" : "이 폰(브라우저)에서 푼 기록만 보여요."}</p>`;
+  if(!all.length) return `<div class="wrap">${back}<section class="card an-msg">${MR.loading? "기록을 불러오는 중이에요…" : "아직 저장된 기록이 없어요.<br>퀴즈를 한 번 끝까지 풀면 여기에 쌓여요."}</section>${note}</div>`;
   const rs=all.filter(r=>r.name===mineName), s=anSum(rs);
   const since7=Date.now()-7*864e5, p7=rs.filter(r=>r.practice && r.ts>=since7).length, st=streakDays(rs);
   const bySet={}; rs.forEach(r=>{ const k=r.set? setLabel(r.set) : r.setName; const x=bySet[k]||(bySet[k]={k,c:0,f:0,q:0,last:r.ts}); x.c++; x.f+=r.first; x.q+=r.n; x.last=r.ts; });
@@ -1385,7 +1400,7 @@ function bindMine(){
   $("#mine-back").onclick=()=>{ const b=mineBack||home(); mineBack=null; go(b); };
   const sel=$("#mine-name"); if(sel) sel.onchange=()=>{ mineName=sel.value; render(); };
 }
-function openMine(from){ mineBack=from; go("mine"); window.scrollTo(0,0); }
+function openMine(from){ mineBack=from; mineRemoteLoad(true); go("mine"); window.scrollTo(0,0); }
 
 
 /* ───────── 랭킹 (시트 → Apps Script ?mode=rank, 상위 3명만 공개) ───────── */
