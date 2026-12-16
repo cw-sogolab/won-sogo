@@ -1276,6 +1276,25 @@ function streakDays(rs){
   while(days.has(d.toDateString())){ n++; d.setDate(d.getDate()-1); }
   return n;
 }
+/* 주별 학습량: 최근 8주, 월요일 시작. 수업(퇴근 미션) vs 혼자 연습 문항 수 (2026-12-16) */
+function weekBarsHTML(rs){
+  const mon = d => { const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; };
+  const thisW = mon(new Date()), W=[];
+  for(let i=7;i>=0;i--){ const d=new Date(thisW); d.setDate(d.getDate()-7*i); W.push({d, cls:0, prac:0}); }
+  rs.forEach(r=>{ const m=mon(r.ts).getTime(), w=W.find(x=>x.d.getTime()===m); if(w){ if(r.practice) w.prac+=r.n; else w.cls+=r.n; } });
+  const mx=Math.max(10, ...W.map(w=>w.cls+w.prac));
+  return `<div class="wbars">${W.map((w,i)=>{ const t=w.cls+w.prac;
+    return `<div class="wbar${i===7?" now":""}" title="${mmdd(w.d)} 주 · 수업 ${w.cls}문항 · 연습 ${w.prac}문항">
+      <span class="wv">${t||""}</span>
+      <span class="wcol"><i class="wp" style="height:${w.prac/mx*100}%"></i><i class="wc" style="height:${w.cls/mx*100}%"></i></span>
+      <span class="wl">${mmdd(w.d)}</span></div>`; }).join("")}</div>`;
+}
+function weakLine(s){
+  const L=AN_GROUPS.map(g=>({g,a:s.g[g].a,v:s.g[g].a? 1-s.g[g].w/s.g[g].a : null})).filter(x=>x.a>=3);
+  if(L.length<2) return "";
+  L.sort((a,b)=>a.v-b.v); const w=L[0];
+  return `<p class="weakline">가장 약한 영역은 <b>${esc(w.g)}</b> (${pct(w.v)}). 이 영역을 한 번 더 풀어 봐요.</p>`;
+}
 function renderMine(){
   const all=mineAll(), names=[...new Set(all.map(r=>r.name))];
   if(!mineName || !names.includes(mineName)) mineName = names.includes(entry.name)? entry.name : (names.includes(store.get("lastName",""))? store.get("lastName","") : names[names.length-1]);
@@ -1301,8 +1320,9 @@ function renderMine(){
       <div class="kpi"><span>연속 공부</span><b>${st}<small>일</small></b><em>${st? "오늘도 이어가요!" : "오늘 한 세트 풀어볼까요?"}</em></div>
       <div class="kpi"><span>최근 7일 연습</span><b>${p7}<small>회</small></b></div>
     </div>
+    <section class="card an-card"><div class="an-ttl"><h2>주별 학습량</h2><span class="legend"><i class="barkey"></i>수업 <i class="barkey prac"></i>연습</span></div>${weekBarsHTML(rs)}<p class="hint" style="margin:0">최근 8주 · 푼 문항 수 (퇴근 미션은 수업, 집에서 푼 건 연습)</p></section>
     <section class="card an-card"><div class="an-ttl"><h2>첫 시도 정답률 추이</h2><span class="legend"><i class="dot on"></i>수업 <i class="dot"></i>연습</span></div>${trendSVG(rs)}</section>
-    <section class="card an-card"><div class="an-ttl"><h2>영역별 첫 시도 정답률</h2></div>${barsHTML(s, null)}</section>
+    <section class="card an-card"><div class="an-ttl"><h2>영역별 첫 시도 정답률</h2></div>${weakLine(s)}${barsHTML(s, null)}</section>
     <section class="card an-card"><div class="an-ttl"><h2>자주 틀린 문항</h2><span class="muted" style="font-size:12px">첫 시도 기준</span></div>
       ${worst.length? `<ol class="wlist">${worst.map(w=>`<li><span class="gchip">${esc(w.g||"기타")}</span><span class="lb">${esc(w.label)}</span><span class="c">${w.c}회</span></li>`).join("")}</ol>` : `<div class="empty">첫 시도에 틀린 문항이 없어요. 👏</div>`}</section>
     <section class="card an-card"><div class="an-ttl"><h2>범위별</h2></div><div class="tbl"><table><thead><tr><th>범위</th><th>횟수</th><th>정답률</th><th>마지막</th></tr></thead><tbody>

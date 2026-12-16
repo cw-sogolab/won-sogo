@@ -620,3 +620,16 @@
 @keyframes qz-cel-dance{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-5px) rotate(-16deg)}30%{transform:translateX(5px) rotate(16deg)}45%{transform:translateX(-5px) rotate(-16deg) translateY(-6px)}60%{transform:translateX(5px) rotate(16deg)}75%{transform:translateX(-3px) rotate(-10deg) translateY(-4px)}90%{transform:translateX(2px) rotate(6deg)}}
 @keyframes qz-cel-boing{0%{transform:translateY(0) scale(1,1)}15%{transform:translateY(0) scale(1.25,.75)}35%{transform:translateY(-22px) scale(.85,1.2)}55%{transform:translateY(0) scale(1.2,.8)}70%{transform:translateY(-9px) scale(.95,1.08)}85%{transform:translateY(0) scale(1.08,.94)}100%{transform:translateY(0) scale(1,1)}}
 
+
+/* 주별 학습량 막대 (2026-12-16) */
+.qz .wbars{display:flex;align-items:flex-end;gap:6px;height:140px}
+.qz .wbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.qz .wbar .wcol{width:100%;max-width:34px;flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+.qz .wbar .wcol i{display:block;width:100%}
+.qz .wbar .wc{background:var(--pt);border-radius:4px 4px 0 0}
+.qz .wbar .wp{background:var(--pt);opacity:.35;border-radius:4px 4px 0 0}
+.qz .wbar .wv{font-size:11px;color:var(--sub);height:14px}
+.qz .wbar .wl{font-size:11px;color:var(--sub)}
+.qz .wbar.now .wl{color:var(--ink);font-weight:700}
+.qz .legend .barkey.prac{opacity:.35;margin-left:6px}
+.qz .weak{margin:0;font-size:13px;color:var(--ink)}
