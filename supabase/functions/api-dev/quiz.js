@@ -143,6 +143,17 @@ export async function isAdmin(q, token) {
 }
 
 // 강사 화면 「랭킹」: 학생 랭킹과 같은 순위를 실명·전체로. 관리자 토큰만
+/** 내 기록 (2026-12-16): 로그인한 원생 본인의 퀴즈기록만, stats 와 같은 {head,rows} 꼴로. 번호는 로그인 열쇠(tok)에서 읽음 — 다른 사람 번호는 못 봄.
+ *  판(dev|prod)이 같은 기록만 (같은 DB 를 개발판·본판이 같이 씀). 원외생(번호 없음)은 이 기기 기록만 쓰므로 빈 목록. */
+export async function mine(q, p) {
+  const tr = await q('select v from public.kv_cache where k=$1 and exp>now()', ['stu:' + String(p.tok || '').slice(0, 80)]);
+  const code = tr.length ? sidNorm(tr[0].v) : '';
+  if (!code) return { ok: false, error: 'login' };
+  const env = String(p.env || '') === 'prod' ? 'prod' : 'dev';
+  const rows = SID_RE.test(code) ? await q('select "시각" t, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" where "번호"=$1 and "판"=$2 order by "시각" desc, id desc limit 500', [code, env]) : [];
+  return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수'],
+    rows: rows.reverse().map(r => [kst(new Date(r.t)).toISOString().slice(0, 19) + '+09:00', r.nm, r.cls, r.setn, r.f, r.tm === '' ? '' : +r.tm, r.w, r.r === '' ? '' : +r.r]), at: new Date().toISOString() };
+}
 export async function adminRank(q, token, now = new Date(), hide = null) {
   if (!(await isAdmin(q, token))) return { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true };
   return rank(q, now, hide, true);

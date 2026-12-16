@@ -160,6 +160,14 @@ assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일�
   const cnt2 = async () => (await q('select count(*)::int c from public."퀴즈기록"'))[0].c;
   const last = async () => (await q('select "첫시도정답" f, "걸린시간" t from public."퀴즈기록" order by id desc limit 1'))[0];
   await q(`insert into public.kv_cache(k,v,exp) values('stu:T1','KM482919',now()+interval '1 hour'),('stu:T2','AB123450',now()+interval '1 hour')`);
+  // 내 기록(mine): 열쇠에서 읽은 본인 번호의 같은 판 기록만
+  await q(`insert into public."퀴즈기록"("시각","번호","이름","반","범위","첫시도정답","걸린시간","판") values('2026-12-10 10:00+09','KM482919','테스트학생','화목반','일본 지리 · 토도부현','7/10','90','dev'),('2026-12-11 10:00+09','KM482919','테스트학생','연습','연습 · 경제','9/10','80','dev'),('2026-12-11 11:00+09','KM482919','테스트학생','화목반','경제 2회','1/10','80','prod'),('2026-12-11 12:00+09','AB123450','다른학생','화목반','경제 2회','2/10','80','dev')`);
+  assert.deepStrictEqual(await quiz.mine(q, {}), { ok: false, error: 'login' });
+  assert.deepStrictEqual(await quiz.mine(q, { tok: 'nope' }), { ok: false, error: 'login' });
+  let mn = await quiz.mine(q, { tok: 'T1', env: 'dev' });
+  assert.ok(mn.ok && mn.rows.length === 2 && mn.rows.every(r => r[1] === '테스트학생'), '본인·같은 판만'); assert.deepStrictEqual(mn.rows.map(r => r[4]), ['7/10', '9/10'], '오래된 것부터');
+  assert.strictEqual((await quiz.mine(q, { tok: 'T1', env: 'prod' })).rows.length, 1); assert.strictEqual((await quiz.mine(q, { tok: 'T2', env: 'dev' })).rows[0][1], '다른학생');
+  ok('내 기록(mine): 열쇠의 본인·같은 판 기록만, 열쇠 없으면 login');
   assert.deepStrictEqual(await quiz.start(q, { rid: 'KM482919', set: 'all', n: 10 }, NOW), { ok: false, error: 'login' });
   assert.deepStrictEqual(await quiz.start(q, { tok: 'nope', rid: 'KM482919', set: 'all', n: 10 }, NOW), { ok: false, error: 'login' });
   assert.deepStrictEqual(await quiz.start(q, { tok: 'T2', rid: 'KM482919', set: 'all', n: 10 }, NOW), { ok: false, error: 'login' });
