@@ -622,7 +622,8 @@
 
 
 /* 주별 학습량 막대 (2026-12-16) */
-.qz .wbars{display:flex;align-items:flex-end;gap:6px;height:140px}
+.qz .wbars{display:flex;align-items:flex-end;gap:6px;height:140px;position:relative}
+.qz .wbars .wavg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--sub);pointer-events:none;opacity:.8}
 .qz .wbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
 .qz .wbar .wcol{width:100%;max-width:34px;flex:1;display:flex;flex-direction:column;justify-content:flex-end}
 .qz .wbar .wcol i{display:block;width:100%}
@@ -632,4 +633,47 @@
 .qz .wbar .wl{font-size:11px;color:var(--sub)}
 .qz .wbar.now .wl{color:var(--ink);font-weight:700}
 .qz .legend .barkey.prac{opacity:.35;margin-left:6px}
-.qz .weakline{margin:0;font-size:13px;color:var(--ink)}
+
+/* 내 기록 — 성적 노트 느낌 (2026-12-16) */
+.qz .sumcard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:6px 4px}
+.qz .sumcard .sum{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.qz .sumcard .sum:nth-child(odd){border-right:1px solid var(--line)}
+.qz .sumcard .sum:nth-last-child(-n+2){border-bottom:0}
+.qz .sum span{font-size:12px;font-weight:800;color:var(--sub);display:flex;align-items:center;gap:6px}
+.qz .sum .dt{width:8px;height:8px;border-radius:50%;background:var(--pt);display:inline-block}
+.qz .sum .dt.a{background:var(--ok)}
+.qz .sum b{font:800 30px/1.15 var(--fn);font-variant-numeric:tabular-nums;color:var(--ink)}
+.qz .sum b small{font:700 13px var(--f);color:var(--sub);margin-left:3px}
+.qz .sum em{font-style:normal;font-size:12px;color:var(--sub)}
+.qz .trend .bdg{font:800 11px var(--fn);fill:var(--bg)}
+.qz .lg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--sub)}
+.qz .lg span{display:inline-flex;align-items:center;gap:6px}
+.qz .lg .lgl{width:18px;height:3px;border-radius:2px;background:var(--pt);display:inline-block}
+.qz .lg .lgl.dash{background:none;border-top:2px dashed var(--sub);height:0}
+.qz .lg .lgb{width:10px;height:10px;border-radius:3px;display:inline-block}
+.qz .donut{display:flex;align-items:center;gap:20px}
+.qz .donut svg{width:118px;height:118px;flex:none}
+.qz .donut .dn{font:800 22px var(--fn);fill:var(--ink)}
+.qz .donut .dl{font:700 11px var(--f);fill:var(--sub)}
+.qz .dkey{display:flex;flex-direction:column;gap:10px;font-size:13px;font-weight:700}
+.qz .dkey b{font:800 16px var(--fn);margin-left:6px}
+.qz .dkey small{color:var(--sub);margin-left:4px;font-weight:700}
+.qz .dkey .sw{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--pt);margin-right:7px}
+.qz .dkey .sw.prac{opacity:.35}
+.qz .fbars{position:relative;display:flex;flex-direction:column;gap:12px}
+.qz .fbar{display:grid;grid-template-columns:96px minmax(0,1fr) 84px;align-items:center;gap:10px;font-size:13px}
+.qz .fbar .g{font-weight:800;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.qz .fbar .wk{font-style:normal;font-size:10.5px;font-weight:800;color:var(--no-t);background:var(--no-b);border-radius:99px;padding:1px 6px}
+.qz .fbar .track{position:relative;height:14px;border-radius:7px;background:var(--track);overflow:hidden}
+.qz .fbar .track i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+.qz .fbar .v{font:800 13px var(--fn);text-align:right;white-space:nowrap}
+.qz .fbar .v small{color:var(--sub);font-size:11px}
+.qz .fbar.none{opacity:.5}
+.qz .fbars .goal{position:absolute;top:-4px;bottom:-4px;left:calc(96px + 10px + (100% - 96px - 84px - 20px) * .8);border-left:1.5px dashed var(--sub);opacity:.7;pointer-events:none}
+.qz .heat{display:grid;grid-template-columns:22px repeat(5,minmax(0,1fr));grid-template-rows:repeat(7,26px);gap:5px}
+.qz .heat .hd{font-size:11px;color:var(--sub);align-self:center}
+.qz .hc{display:block;border-radius:7px;background:var(--track)}
+.qz .hc.l1{background:var(--pt);opacity:.3}.qz .hc.l2{background:var(--pt);opacity:.6}.qz .hc.l3{background:var(--pt)}
+.qz .hc.fut{background:transparent;border:1.5px dashed var(--line)}
+.qz .hc.tod{box-shadow:0 0 0 2px var(--ink)}
+.qz .lg .hc{width:14px;height:14px;border-radius:4px;display:inline-block}
