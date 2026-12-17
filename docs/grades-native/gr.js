@@ -154,8 +154,8 @@
     (data.classes || []).forEach(function (c) {
       c.tests = (c.tests || []).filter(function (t) { return !t.month || t.month <= tm; });
       c.hw = (c.hw || []).filter(function (h) { return !h.month || h.month <= tm; });
-      // 단풀반 「EJU 기출」은 숙제 (2026-12-01 선생님) — 테스트 목록·평균·그래프에서 빼고, 숙제 줄의 틀린 문항 표시에만 씀(c.prac)
-      if (kindOf(c) === '단풀') {
+      // 개념·단풀반 「EJU 기출」은 숙제 (단풀 2026-12-01, 개념 2026-12-17 선생님) — 테스트 목록·평균·그래프에서 빼고, 숙제 줄의 틀린 문항 표시에만 씀(c.prac)
+      if (kindOf(c) === '단풀' || kindOf(c) === '개념') {
         var isPrac = function (t) { return /EJU 기출/.test(t.label); };
         c.prac = (c.prac || []).concat(c.tests.filter(isPrac));
         c.tests = c.tests.filter(function (t) { return !isPrac(t); });
