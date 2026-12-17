@@ -1542,23 +1542,27 @@
     if (!itemKind) itemKind = entryKind || '개념';
     var withRes = {}; D.results.forEach(function (r) { if (counted(r)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
     var exs = examsOfMonth().filter(function (e) { var c = cls(e.cls); return c && c.kind === itemKind && withRes[e.id]; });
+    // 실전반 교재 숙제(WON STEP Final 등 답안 입력 숙제)도 시험처럼 분석 (2026-12-17 선생님): id 가 'hw:' 로 시작
+    var HX = itemKind === '실전' ? Logic.hwExams(D) : { exams: [], results: [] }, pool = D.exams.concat(HX.exams);
+    HX.results.forEach(function (r) { if (counted(r)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
+    exs = exs.concat(HX.exams.filter(function (e) { return e.month === month && withRes[e.id]; }));
     if (itemKind === '실전') {   // 실전반은 D·E 를 하나로: 같은 이름 시험은 한 번만 (분석도 D·E 합쳐서)
       var seen = {}, byLabel = {};   // 이름을 cnt 로 쓰면 아래 function cnt 를 덮어써서 실전반 화면이 멈췄음 (2026-11-12)
-      exs.forEach(function (e) { var k = String(e.label).replace(/\s+/g, ''); byLabel[k] = (byLabel[k] || 0) + withRes[e.id]; });
-      exs = exs.filter(function (e) { var k = String(e.label).replace(/\s+/g, ''); if (seen[k]) return false; seen[k] = 1; withRes[e.id] = byLabel[k]; return true; });
-      if (!exs.some(function (e) { return e.id === itemExam; })) { var cur = examsOfMonth().filter(function (e) { return e.id === itemExam; })[0]; if (cur) { var same = exs.filter(function (e) { return String(e.label).replace(/\s+/g, '') === String(cur.label).replace(/\s+/g, ''); })[0]; if (same) itemExam = same.id; } }
+      exs.forEach(function (e) { var k = (e.hw ? 'hw:' : '') + String(e.label).replace(/\s+/g, ''); byLabel[k] = (byLabel[k] || 0) + withRes[e.id]; });
+      exs = exs.filter(function (e) { var k = (e.hw ? 'hw:' : '') + String(e.label).replace(/\s+/g, ''); if (seen[k]) return false; seen[k] = 1; withRes[e.id] = byLabel[k]; return true; });
+      if (!exs.some(function (e) { return e.id === itemExam; })) { var cur = pool.filter(function (e) { return e.id === itemExam && e.month === month; })[0]; if (cur) { var same = exs.filter(function (e) { return !!e.hw === !!cur.hw && String(e.label).replace(/\s+/g, '') === String(cur.label).replace(/\s+/g, ''); })[0]; if (same) itemExam = same.id; } }
     }
     if (!exs.some(function (e) { return e.id === itemExam; })) itemExam = exs.length ? exs.slice().sort(function (a, b) { return (b.date || b.created).localeCompare(a.date || a.created); })[0].id : '';
     var h = '<div class="card"><h2>' + esc(UI.monthLabel(month)) + ' 문항 분석</h2>' +
       '<div class="seg" role="tablist" aria-label="반 종류">' + KINDS.map(function (k) { return '<button type="button" role="tab" data-ik="' + k[0] + '" aria-selected="' + (k[0] === itemKind) + '">' + k[1] + '</button>'; }).join('') + '</div>';
     if (!exs.length) { $('#ga-view').innerHTML = h + blank('이 달 ' + esc(itemKind) + '반에 답안이 들어간 시험이 없어요.', 'm-cactus') + '</div>'; bindItem(); return; }
     h += '<div class="fields" style="margin-top:14px"><div><label for="ga-iE">시험</label><select id="ga-iE">' + exs.map(function (e) {
-      return '<option value="' + esc(e.id) + '"' + (e.id === itemExam ? ' selected' : '') + '>' + esc((itemKind === '실전' ? '실전반' : (subjOf(e.label) && cls(e.cls) && cls(e.cls).time ? '[' + cls(e.cls).time + '] ' + subjOf(e.label) : clsName(e.cls))) + ' · ' + e.label) + ' (' + withRes[e.id] + '명)</option>';
+      return '<option value="' + esc(e.id) + '"' + (e.id === itemExam ? ' selected' : '') + '>' + esc((itemKind === '실전' ? (e.hw ? '실전반 숙제' : '실전반') : (subjOf(e.label) && cls(e.cls) && cls(e.cls).time ? '[' + cls(e.cls).time + '] ' + subjOf(e.label) : clsName(e.cls))) + ' · ' + e.label) + ' (' + withRes[e.id] + '명)</option>';
     }).join('') + '</select></div></div>';
     var banList = [];
     if (itemKind === '실전') {   // 실전반: 통합 / D / E 로 나눠 보기 (시험 이름·달이 같은 반들 중 답안이 있는 반만)
-      var ce = D.exams.filter(function (e) { return e.id === itemExam; })[0], ck = ce ? String(ce.label).replace(/\s+/g, '') : '';
-      D.exams.forEach(function (e) { if (ce && e.month === ce.month && String(e.label).replace(/\s+/g, '') === ck && withRes[e.id] && banList.indexOf(e.cls) < 0 && cls(e.cls) && cls(e.cls).kind === '실전') banList.push(e.cls); });
+      var ce = pool.filter(function (e) { return e.id === itemExam; })[0], ck = ce ? String(ce.label).replace(/\s+/g, '') : '';
+      pool.forEach(function (e) { if (ce && e.month === ce.month && !!e.hw === !!ce.hw && String(e.label).replace(/\s+/g, '') === ck && withRes[e.id] && banList.indexOf(e.cls) < 0 && cls(e.cls) && cls(e.cls).kind === '실전') banList.push(e.cls); });
       banList.sort();
       if (banList.indexOf(itemBan) < 0) itemBan = '';
       if (banList.length > 1) h += '<div class="chiprow" style="margin-top:12px" aria-label="실전반 보기">' + [['', '통합']].concat(banList.map(function (c) { return [c, clsName(c)]; })).map(function (o) { return '<button type="button" class="tab" data-ib="' + esc(o[0]) + '" aria-selected="' + (o[0] === itemBan) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
@@ -1574,7 +1578,7 @@
       '<div class="tile"><span>이 반 낮은 문항</span><b>' + A.items.filter(function (it) { return it.flags.indexOf('low') >= 0 || it.flags.indexOf('below') >= 0; }).length + '<small>개</small></b><em>정답률 ' + 50 + '% 미만 · 누적보다 15%p↓</em></div>' +
       '<div class="tile"><span>오답 쏠림</span><b>' + A.items.filter(function (it) { return it.flags.indexOf('trap') >= 0; }).length + '<small>개</small></b><em>같은 오답을 30% 이상</em></div></div>';
     if (noItems) h += '<p class="msg">이 시험은 답안·틀린 번호 기록이 없어서(점수만 옮겨 온 성적) 문항별로는 볼 수 없어요.</p>';
-    h += '</div>' + rankCard(itemExam, itemKind === '실전' ? itemBan : '');
+    h += '</div>' + (/^hw:/.test(itemExam) ? '' : rankCard(itemExam, itemKind === '실전' ? itemBan : ''));   // 숙제는 등수 없음
     if (!noItems) {
       // 눈여겨볼 문항은 10개까지: 이 반 정답률 낮은 순 → 같으면 표시가 많은 순 (나머지는 아래 전체 표에서)
       var flaggedAll = A.items.filter(function (it) { return it.flags.length; }).sort(function (a, b) { return ((a.here.rate === null ? 101 : a.here.rate) - (b.here.rate === null ? 101 : b.here.rate)) || (b.flags.length - a.flags.length); });

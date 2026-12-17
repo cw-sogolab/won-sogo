@@ -1168,6 +1168,14 @@ t('교재 숙제(WON STEP Final): 답안 입력 → 자동 채점 · 한 번만 
   const again = X('hwAnswers', { tok, hw: hw.id, answers: key }); assert.ok(!again.ok && /이미 낸/.test(again.error), '한 번만');
   const b = X('bootstrap', { token: tk }).data; assert.deepStrictEqual(b.hwSubs.filter(x => x.hw === hw.id)[0].wrong, [26, 27]);
   assert.ok(Logic.WRITES.includes('hwAnswers'));
+  // 문항 분석에 실전반 교재 숙제 (2026-12-17): 'hw:' + 숙제ID
+  assert.strictEqual(b.hwSubs.filter(x => x.hw === hw.id)[0].answers, ans, '강사 화면엔 답안이 감');
+  const A = Logic.itemStats(b, 'hw:' + hw.id);
+  assert.ok(A && A.total === 40 && A.kind === '실전', '숙제도 문항 분석');
+  assert.strictEqual(A.here.n, 1); assert.strictEqual(A.items[25].here.rate, 0); assert.strictEqual(A.items[25].here.dist['6'], 100, '26번 ⑥ 고름');
+  assert.strictEqual(A.items[26].here.blank, 100, '27번 빈칸'); assert.strictEqual(A.items[0].here.rate, 100);
+  assert.strictEqual(Logic.itemStats(b, 'hw:없음'), null);
+  assert.ok(Logic.hwExams(b).exams.some(x => x.id === 'hw:' + hw.id && x.hw), '목록용');
 });
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
