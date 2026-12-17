@@ -110,7 +110,7 @@
     /** 이름 순서대로 하나씩 불러옴 (core → logic → plan 순서가 지켜지게) */
     function ensure(names) {
       var p = Promise.resolve();
-      names.forEach(function (n) { p = p.then(function () { var L = LIBS[n]; return window[L[0]] ? 0 : loadScript(/^https:/.test(L[1]) ? L[1] : assets + L[1]); }); });
+      names.forEach(function (n) { p = p.then(function () { var L = LIBS[n]; return window[L[0]] ? 0 : loadScript(/^https:/.test(L[1]) ? L[1] : assets + L[1] + '?v=20261217b'); }); });
       return p;
     }
     /** 이 화면을 그리는 데 필요한 코드를 먼저 부르고 그린 다음 fn (이미 있으면 바로) */
@@ -1543,7 +1543,7 @@
     var withRes = {}; D.results.forEach(function (r) { if (counted(r)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
     var exs = examsOfMonth().filter(function (e) { var c = cls(e.cls); return c && c.kind === itemKind && withRes[e.id]; });
     // 실전반 교재 숙제(WON STEP Final 등 답안 입력 숙제)도 시험처럼 분석 (2026-12-17 선생님): id 가 'hw:' 로 시작
-    var HX = itemKind === '실전' ? Logic.hwExams(D) : { exams: [], results: [] }, pool = D.exams.concat(HX.exams);
+    var HX = itemKind === '실전' && Logic.hwExams ? Logic.hwExams(D) : { exams: [], results: [] }, pool = D.exams.concat(HX.exams);
     HX.results.forEach(function (r) { if (counted(r)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
     exs = exs.concat(HX.exams.filter(function (e) { return e.month === month && withRes[e.id]; }));
     if (itemKind === '실전') {   // 실전반은 D·E 를 하나로: 같은 이름 시험은 한 번만 (분석도 D·E 합쳐서)
