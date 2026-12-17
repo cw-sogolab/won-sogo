@@ -1178,9 +1178,15 @@ t('교재 숙제(WON STEP Final): 답안 입력 → 자동 채점 · 한 번만 
   assert.strictEqual(Logic.itemStats(b, 'hw:없음'), null);
   assert.ok(Logic.hwExams(b).exams.some(x => x.id === 'hw:' + hw.id && x.hw), '목록용');
   // 정답 없는 숙제(사진·맞은 개수만)도 평균은 나옴, 문항별은 없음
-  const hx = Logic.hwExams(b).exams.find(x => x.id === 'hw:H1');
-  assert.ok(hx && hx.total === 51 && !hx.key, '맞은 개수만 있는 숙제');
-  const A1 = Logic.itemStats(b, 'hw:H1'); assert.ok(A1 && A1.items.every(i => i.here.t === 0), '문항별 없음');
+  assert.ok(!Logic.hwExams(b).exams.some(x => x.id === 'hw:H1'), '개념반 일문일답 숙제는 문항 분석에 안 나옴');
+});
+t('개념·단풀 EJU 기출 시험을 등록하면 숙제 줄도 같이 생김 (제출 없어도 강사 숙제 탭에 보임)', () => {
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-20T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, p), T = e._tables;
+  const tk = X('adminLogin', { password: 'demo', dev: 'ej' }).data.token, n0 = T['숙제'].length;
+  assert.ok(X('addExam', { token: tk, cls: 'GN-HM', month: '2026-10', kind: '소테스트', label: '정치 EJU 기출', total: 4, key: '1234' }).ok);
+  assert.strictEqual(T['숙제'].length, n0 + 1); const r = T['숙제'][T['숙제'].length - 1]; assert.strictEqual(r['이름'], '정치 EJU 기출'); assert.strictEqual(String(r['문항수']), '4');
+  assert.ok(X('addExam', { token: tk, cls: 'GN-HM', month: '2026-10', kind: '소테스트', label: '정치 3주차', total: 4, key: '1234' }).ok);
+  assert.strictEqual(T['숙제'].length, n0 + 1, '일반 시험은 숙제를 안 만듦');
 });
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 

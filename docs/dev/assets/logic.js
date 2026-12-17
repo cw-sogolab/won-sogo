@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'f10f4c9c73';
+  var VERSION = '93bac59ad5';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -285,7 +285,7 @@ var Logic = (function () {
     var byId = {};
     (D.homework || []).forEach(function (h) {
       var p = kindOf[h.cls] === '실전' && own(key, h.label) ? key[h.label] : null, total = p ? p.total : h.total;
-      if (!kindOf[h.cls] || !total || ((kindOf[h.cls] === '단풀' || kindOf[h.cls] === '개념') && /EJU 기출/.test(h.label))) return;   // 개념·단풀 「EJU 기출」 숙제는 시험(문항 기록 있음)과 같은 것이라 뺌
+      if (!kindOf[h.cls] || kindOf[h.cls] === '개념' || !total || ((kindOf[h.cls] === '단풀' || kindOf[h.cls] === '개념') && /EJU 기출/.test(h.label))) return;   // 개념·단풀 「EJU 기출」 숙제는 시험(문항 기록 있음)과 같은 것이라 뺌
       byId[h.id] = p ? 2 : 1;
       out.exams.push({ id: 'hw:' + h.id, cls: h.cls, month: h.month, label: h.label, total: total, key: p ? p.key : '', date: '', created: h.created || '', hw: true });
     });
@@ -915,16 +915,20 @@ var Logic = (function () {
 
   /** 단풀반 「EJU 기출」은 숙제이기도 함 (2026-10-25): 그 반·그 달 숙제가 없으면 등록하고, 결과가 들어오면 낸 것으로 기록 (맞은 개수 = 점수).
    *  학생이 직접 넣든(byTeacher=false) 선생님이 「답안 입력」으로 넣든(true) 같다. 학생이 낸 기록이 있으면 처음 낸 시각은 그대로. */
-  function practiceHw(env, ex, code, score, byTeacher) {
+  /** 개념·단풀반 「EJU 기출」 시험에 맞는 숙제 줄을 보장하고 그 ID (해당 없으면 ''). 시험을 등록할 때도 불러서 낸 학생이 없어도 강사 「숙제」 탭에 보이게 (2026-12-17) */
+  function practiceHwId(env, ex) {
     var cc = classes(env).filter(function (c) { return c.code === ex.cls; })[0];
-    if (!cc || (cc.kind !== '단풀' && cc.kind !== '개념') || !/EJU 기출/.test(S(ex.label))) return;
+    if (!cc || (cc.kind !== '단풀' && cc.kind !== '개념') || !/EJU 기출/.test(S(ex.label))) return '';
     var hw = homework(env).filter(function (h) { return h.cls === ex.cls && h.month === ex.month && h.label === ex.label; })[0], hid;
-    if (hw) hid = hw.id;
-    else {
-      hid = newId(env, 'H');
-      env.store.append('숙제', { '숙제ID': hid, '반코드': ex.cls, '월': ex.month, '이름': ex.label, '교재': '', '시작쪽': '', '끝쪽': '', '문항수': ex.total, '등록일': stamp(env) });
-      M = {};
-    }
+    if (hw) return hw.id;
+    hid = newId(env, 'H');
+    env.store.append('숙제', { '숙제ID': hid, '반코드': ex.cls, '월': ex.month, '이름': ex.label, '교재': '', '시작쪽': '', '끝쪽': '', '문항수': ex.total, '등록일': stamp(env) });
+    M = {};
+    return hid;
+  }
+  function practiceHw(env, ex, code, score, byTeacher) {
+    var hid = practiceHwId(env, ex);
+    if (!hid) return;
     var prev = hwSubs(env).filter(function (x) { return x.hw === hid && x.code === code; })[0], now = stamp(env);
     var mineSub = prev && !prev.proxy;   // 학생이 직접 낸 기록
     upsert(env, '숙제제출', function (r) { return S(r['숙제ID']) === hid && S(r['번호']) === code; },
@@ -993,6 +997,7 @@ var Logic = (function () {
     var e = { '시험ID': newId(env, 'E'), '반코드': S(p.cls), '월': S(p.month) || C.monthOf(env.now()), '종류': S(p.kind) || '소테스트',
       '이름': S(p.label).trim(), '문항수': total, '정답': key, '시험일': S(p.date) || C.dateOf(env.now()), '등록일': stamp(env) };
     env.store.append('시험', e);
+    practiceHwId(env, { cls: e['반코드'], month: e['월'], label: e['이름'], total: total });   // 개념·단풀 EJU 기출은 숙제 줄도 같이
     return ok(exams(env).filter(function (x) { return x.id === e['시험ID']; })[0]);
   }
 
