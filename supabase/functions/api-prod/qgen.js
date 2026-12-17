@@ -692,9 +692,13 @@ const BUILD = {
 
   /* ── 연표 (한국어) ── */
   yearToEvent(e, r, pool){
-    const cands = pool.filter(x=>x.y!==e.y && Math.abs(x.y-e.y)<=25 && x.ko!==e.ko);
+    const cands = pool.filter(x=>x.y!==e.y && x.eff!==e.y && Math.abs(x.y-e.y)<=25 && x.ko!==e.ko);   // 발효 연도가 같은 사건도 오답에서 뺌: 「2002년에 있었던 일」에 ICC(1998 채택·2002 발효)가 오답으로 나오면 정답이 둘 (2026-12-17)
     const sameType = shuffle(cands.filter(x=>x.t===e.t), r), rest=shuffle(cands, r);
     const w=[]; for(const x of [...sameType,...rest]){ if(w.length>=3) break; if(!w.includes(x) && !w.some(z=>z.ko===x.ko)) w.push(x); }
+    if(w.length<3){   // ±25년 안에 같은 과목 사건이 모자라면(예: 현대사회 1883 질병보험법) 연도가 가까운 순으로 채움 — 보기가 1개만 나오던 것 (2026-12-17)
+      const far = shuffle(pool.filter(x=>x.y!==e.y && x.eff!==e.y && x.ko!==e.ko && !w.includes(x)), r).sort((a,b)=>Math.abs(a.y-e.y)-Math.abs(b.y-e.y));
+      for(const x of far){ if(w.length>=3) break; if(!w.some(z=>z.ko===x.ko)) w.push(x); }
+    }
     const c=mk(e, w, r, x=>({main:x.ko, sub:x.ja}));
     return {...c, tag:"연도 → 사건", prompt:`<span class="big">${e.y}년</span>에 있었던 일은?`, explain:chronoExplain([e,...w], e)};
   },
