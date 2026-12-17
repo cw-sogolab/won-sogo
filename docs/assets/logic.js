@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '744371295c';
+  var VERSION = '011abbf2c3';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -276,8 +276,28 @@ var Logic = (function () {
    *  flags: low(그 반 정답률 50% 미만) · below(누적보다 15%p 이상 낮음) · cumLow(누적 50% 미만) · trap(한 오답에 30% 이상 몰림)
  *  — 이 반은 4명, 누적은 6명 이상 답했을 때만 */
   var ITEM_LOW = 50, ITEM_BELOW = 15, ITEM_TRAP = 30, ITEM_MIN = 4, ITEM_MIN_CUM = 6;   // 몇 명 안 되는 반에서 한 명 차이로 표시되지 않게
+  /** 실전반 교재 숙제(WON STEP Final 등, 답안 입력 → 자동 채점)를 시험 하나처럼 꾸밈: id = 'hw:' + 숙제ID.
+   *  정답은 시험지(반종류 = 교재)에서, 답·틀린 번호는 숙제 제출에서. 답안이 없는 제출(서버가 아직 답안을 안 보냄)은 틀린 번호로 정답률만. */
+  function hwAsExams(D) {
+    var kindOf = {}, key = {}, out = { exams: [], results: [] };   // 정답이 없는 숙제(사진·맞은 개수만)는 key '' · 결과에 noItem → 평균만
+    (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
+    (D.papers || []).forEach(function (p) { if (p.ban === '교재' && p.key && p.key.length === p.total) key[p.label] = p; });
+    var byId = {};
+    (D.homework || []).forEach(function (h) {
+      var p = kindOf[h.cls] === '실전' && own(key, h.label) ? key[h.label] : null, total = p ? p.total : h.total;
+      if (!kindOf[h.cls] || !total || (kindOf[h.cls] === '단풀' && /EJU 기출/.test(h.label))) return;   // 단풀 「EJU 기출」 숙제는 시험(문항 기록 있음)과 같은 것이라 뺌
+      byId[h.id] = p ? 2 : 1;
+      out.exams.push({ id: 'hw:' + h.id, cls: h.cls, month: h.month, label: h.label, total: total, key: p ? p.key : '', date: '', created: h.created || '', hw: true });
+    });
+    (D.hwSubs || []).forEach(function (x) {
+      if (!byId[x.hw] || x.count === null) return;
+      out.results.push({ exam: 'hw:' + x.hw, code: x.code, score: x.count, wrong: x.wrong || [], answers: x.answers || '', noItem: byId[x.hw] !== 2 });
+    });
+    return out;
+  }
   function itemStats(D, id, only) {
     loadCore();
+    if (/^hw:/.test(id)) { var H = hwAsExams(D); D = { classes: D.classes, papers: D.papers, qa: D.qa, exams: (D.exams || []).concat(H.exams), results: (D.results || []).concat(H.results) }; }
     var kindOf = {}, e = null;
     (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
     (D.exams || []).forEach(function (x) { if (x.id === id) e = x; });
@@ -285,7 +305,7 @@ var Logic = (function () {
     var n = e.total, kind = kindOf[e.cls], lk = labelKey(e.label), subjs = '';
     (D.papers || []).forEach(function (p) { if (labelKey(p.label) === lk && p.subjs && p.subjs.length === n) subjs = p.subjs; });
     var same = (D.exams || []).filter(function (x) {
-      return kindOf[x.cls] === kind && labelKey(x.label) === lk && x.total === n && (!e.key || !x.key || x.key === e.key);   // 정답이 다르면 다른 버전
+      return kindOf[x.cls] === kind && !!x.hw === !!e.hw && labelKey(x.label) === lk && x.total === n && (!e.key || !x.key || x.key === e.key);   // 정답이 다르면 다른 버전
     });
     var sameId = {}; same.forEach(function (x) { sameId[x.id] = x; });
     function bag() { var it = []; for (var i = 0; i < n; i++) it.push({ c: 0, t: 0, d: 0, blank: 0, dist: {} }); return { n: 0, sum: 0, items: it, months: {} }; }
@@ -294,7 +314,8 @@ var Logic = (function () {
       if (r.score > n) return;   // 입력 오타
       b.n++; b.sum += r.score / n; b.months[x.month] = 1;
       var key = x.key && x.key.length === n ? x.key : e.key, i, it;
-      if (r.answers && key && key.length === n) {
+      if (r.noItem) { /* 맞은 개수만 있는 숙제: 평균에만 */ }
+      else if (r.answers && key && key.length === n) {
         var a = C.padAnswers(r.answers, n);
         for (i = 0; i < n; i++) {
           it = b.items[i]; var ch = a.charAt(i);
@@ -408,7 +429,7 @@ var Logic = (function () {
   function hwSubs_(env) {
     return env.store.all('숙제제출').map(function (r) {
       return { hw: S(r['숙제ID']), code: S(r['번호']), count: S(r['맞은개수']) === '' ? null : num(r['맞은개수']), check: S(r['확인문제']) === '' ? null : num(r['확인문제']), photos: num(r['사진수']),
-        wrong: S(r['틀린번호']).split(',').map(function (x) { return +x; }).filter(Boolean),
+        wrong: S(r['틀린번호']).split(',').map(function (x) { return +x; }).filter(Boolean), answers: S(r['답안']),
         checked: S(r['확인']) === 'Y', proxy: S(r['대리입력']) === 'Y', at: S(r['최종제출일']), first: S(r['처음제출일']) || S(r['최종제출일']) };
     }).filter(function (r) { return r.hw; });
   }
@@ -1794,6 +1815,6 @@ var Logic = (function () {
   var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
     'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
-  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats };
+  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, hwExams: hwAsExams };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Logic;
