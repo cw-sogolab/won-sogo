@@ -625,7 +625,8 @@ t('단풀반 학생만, 정답은 안 보냄, 선생님 입력과 같은 시험�
     assert.ok(g.ok, g.error); assert.strictEqual(g.data.last.score, 16);
     assert.ok(!R('practiceSubmit', { tok: gn, paper: 'DP-경제-G', answers: key }).ok, '개념반 학생은 단풀 시험지로 못 냄');
     assert.strictEqual(T['시험'][T['시험'].length - 1]['반코드'], 'GN-HM', '개념반으로 등록'); assert.strictEqual(T['시험'].length, nEx0 + 1);
-    assert.strictEqual(T['숙제'].length, n0, '개념반 기출은 숙제로 안 만듦'); }
+    assert.strictEqual(T['숙제'].length, n0 + 1, '개념반 기출도 숙제로 만듦 (2026-12-17 선생님: 개념반 숙제 = EJU 기출)');
+    assert.strictEqual(T['숙제'][T['숙제'].length - 1]['반코드'], 'GN-HM'); }
   const list = R('practiceList', { tok: dp }); assert.ok(list.ok);
   assert.deepStrictEqual(list.data.map(x => [x.id, x.subj, x.n]), [['DP-경제-G', '경제', 12]]);
   assert.ok(!JSON.stringify(list.data).includes(key), '정답은 안 보냄');

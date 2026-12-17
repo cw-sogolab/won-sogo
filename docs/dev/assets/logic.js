@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '011abbf2c3';
+  var VERSION = 'f10f4c9c73';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -285,7 +285,7 @@ var Logic = (function () {
     var byId = {};
     (D.homework || []).forEach(function (h) {
       var p = kindOf[h.cls] === '실전' && own(key, h.label) ? key[h.label] : null, total = p ? p.total : h.total;
-      if (!kindOf[h.cls] || !total || (kindOf[h.cls] === '단풀' && /EJU 기출/.test(h.label))) return;   // 단풀 「EJU 기출」 숙제는 시험(문항 기록 있음)과 같은 것이라 뺌
+      if (!kindOf[h.cls] || !total || ((kindOf[h.cls] === '단풀' || kindOf[h.cls] === '개념') && /EJU 기출/.test(h.label))) return;   // 개념·단풀 「EJU 기출」 숙제는 시험(문항 기록 있음)과 같은 것이라 뺌
       byId[h.id] = p ? 2 : 1;
       out.exams.push({ id: 'hw:' + h.id, cls: h.cls, month: h.month, label: h.label, total: total, key: p ? p.key : '', date: '', created: h.created || '', hw: true });
     });
@@ -377,7 +377,7 @@ var Logic = (function () {
     var time = {}, kind = {};
     classes(env).forEach(function (c) { time[c.code] = c.time; kind[c.code] = c.kind; });
     list.forEach(function (h) {
-      h.checkTotal = kind[h.cls] === '개념' ? CHECK_TOTAL : 0;   // 개념반 숙제는 일문일답과 함께 확인 문제 점수도 받음
+      h.checkTotal = kind[h.cls] === '개념' && !/EJU 기출/.test(h.label) ? CHECK_TOTAL : 0;   // 개념반 숙제는 일문일답과 함께 확인 문제 점수도 받음
       h.auto = !!bookPaper(env, h.label, kind[h.cls]);   // 교재 숙제: 답안 입력 → 자동 채점
       var k = 0, m = /(\d+)\s*주차/.exec(h.label);
       if (m) k = +m[1];
@@ -657,7 +657,7 @@ var Logic = (function () {
           return { id: h.id, month: h.month, label: h.label, book: h.book, p0: h.p0, p1: h.p1, total: h.total,
             done: !!x, count: x ? x.count : null, checkTotal: h.checkTotal, check: x ? x.check : null, photos: x ? x.photos : 0, checked: x ? x.checked : false,
             due: h.due, late: isLate(h, x), overdue: !x && !!h.due && nowStamp > h.due,
-            practice: c.kind === '단풀' && /EJU 기출/.test(S(h.label)),   // 단풀반 EJU 기출 숙제: 사진 없이 답안 입력
+            practice: (c.kind === '단풀' || c.kind === '개념') && /EJU 기출/.test(S(h.label)),   // 개념·단풀반 EJU 기출 숙제: 사진 없이 답안 입력 (개념반도 2026-12-17)
             auto: !!h.auto, choices: h.auto && own(BOOK_CHOICES, h.label) ? BOOK_CHOICES[h.label] : null, wrong: h.auto && x ? x.wrong : [] };   // 교재 숙제: 답안 입력 → 자동 채점
         }).filter(function (w) { return w.done || (w.month >= curMonth && current); });
         return { code: c.code, name: c.name, kind: c.kind, time: c.time, current: current, tests: tests, hw: hws };
@@ -759,7 +759,7 @@ var Logic = (function () {
   function isPracticeHw(env, h) {
     if (h.auto) return true;
     var cc = classes(env).filter(function (c) { return c.code === h.cls; })[0];
-    return !!cc && cc.kind === '단풀' && /EJU 기출/.test(S(h.label));
+    return !!cc && (cc.kind === '단풀' || cc.kind === '개념') && /EJU 기출/.test(S(h.label));
   }
   function hwPhoto(env, p) {
     var stu = studentFor(env, p), h = hwFor(env, stu, p.hw);
@@ -917,7 +917,7 @@ var Logic = (function () {
    *  학생이 직접 넣든(byTeacher=false) 선생님이 「답안 입력」으로 넣든(true) 같다. 학생이 낸 기록이 있으면 처음 낸 시각은 그대로. */
   function practiceHw(env, ex, code, score, byTeacher) {
     var cc = classes(env).filter(function (c) { return c.code === ex.cls; })[0];
-    if (!cc || cc.kind !== '단풀' || !/EJU 기출/.test(S(ex.label))) return;
+    if (!cc || (cc.kind !== '단풀' && cc.kind !== '개념') || !/EJU 기출/.test(S(ex.label))) return;
     var hw = homework(env).filter(function (h) { return h.cls === ex.cls && h.month === ex.month && h.label === ex.label; })[0], hid;
     if (hw) hid = hw.id;
     else {
