@@ -27,6 +27,8 @@
   var inst = null, scriptP = {};
 
   /** <script> 를 한 번만 불러옴 (같은 주소는 같은 약속을 돌려줌). 실패하면 다음에 다시 시도 */
+  /** core.js·logic.js 같은 로컬 라이브러리는 이 파일(ga.js?v=…)과 같은 버전 값으로 불러옴 — 허브가 V 를 올리면 같이 새로 받음 (2026-12-17: 값을 따로 적어 두었다가 옛 logic.js 가 남았음) */
+  var LIBV = (function () { var m = document.currentScript && /[?&]v=([^&]+)/.exec(document.currentScript.src); return m ? m[1] : ''; })();
   function loadScript(url) {
     if (!scriptP[url]) scriptP[url] = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = url;
@@ -110,7 +112,7 @@
     /** 이름 순서대로 하나씩 불러옴 (core → logic → plan 순서가 지켜지게) */
     function ensure(names) {
       var p = Promise.resolve();
-      names.forEach(function (n) { p = p.then(function () { var L = LIBS[n]; return window[L[0]] ? 0 : loadScript(/^https:/.test(L[1]) ? L[1] : assets + L[1] + '?v=20261217d'); }); });
+      names.forEach(function (n) { p = p.then(function () { var L = LIBS[n]; return window[L[0]] ? 0 : loadScript(/^https:/.test(L[1]) ? L[1] : assets + L[1] + (LIBV ? '?v=' + LIBV : '')); }); });
       return p;
     }
     /** 이 화면을 그리는 데 필요한 코드를 먼저 부르고 그린 다음 fn (이미 있으면 바로) */
