@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '9d38e0be3f';
+  var VERSION = '011abbf2c3';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -557,19 +557,19 @@ var Logic = (function () {
   /** 실전반 교재 숙제(WON STEP Final 등, 답안 입력 → 자동 채점)를 시험 하나처럼 꾸밈: id = 'hw:' + 숙제ID.
    *  정답은 시험지(반종류 = 교재)에서, 답·틀린 번호는 숙제 제출에서. 답안이 없는 제출(서버가 아직 답안을 안 보냄)은 틀린 번호로 정답률만. */
   function hwAsExams(D) {
-    var kindOf = {}, key = {}, out = { exams: [], results: [] };
+    var kindOf = {}, key = {}, out = { exams: [], results: [] };   // 정답이 없는 숙제(사진·맞은 개수만)는 key '' · 결과에 noItem → 평균만
     (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
     (D.papers || []).forEach(function (p) { if (p.ban === '교재' && p.key && p.key.length === p.total) key[p.label] = p; });
     var byId = {};
     (D.homework || []).forEach(function (h) {
-      var p = kindOf[h.cls] === '실전' && own(key, h.label) ? key[h.label] : null;
-      if (!p) return;
-      byId[h.id] = 1;
-      out.exams.push({ id: 'hw:' + h.id, cls: h.cls, month: h.month, label: h.label, total: p.total, key: p.key, date: '', created: h.created || '', hw: true });
+      var p = kindOf[h.cls] === '실전' && own(key, h.label) ? key[h.label] : null, total = p ? p.total : h.total;
+      if (!kindOf[h.cls] || !total || (kindOf[h.cls] === '단풀' && /EJU 기출/.test(h.label))) return;   // 단풀 「EJU 기출」 숙제는 시험(문항 기록 있음)과 같은 것이라 뺌
+      byId[h.id] = p ? 2 : 1;
+      out.exams.push({ id: 'hw:' + h.id, cls: h.cls, month: h.month, label: h.label, total: total, key: p ? p.key : '', date: '', created: h.created || '', hw: true });
     });
     (D.hwSubs || []).forEach(function (x) {
       if (!byId[x.hw] || x.count === null) return;
-      out.results.push({ exam: 'hw:' + x.hw, code: x.code, score: x.count, wrong: x.wrong || [], answers: x.answers || '' });
+      out.results.push({ exam: 'hw:' + x.hw, code: x.code, score: x.count, wrong: x.wrong || [], answers: x.answers || '', noItem: byId[x.hw] !== 2 });
     });
     return out;
   }
@@ -592,7 +592,8 @@ var Logic = (function () {
       if (r.score > n) return;   // 입력 오타
       b.n++; b.sum += r.score / n; b.months[x.month] = 1;
       var key = x.key && x.key.length === n ? x.key : e.key, i, it;
-      if (r.answers && key && key.length === n) {
+      if (r.noItem) { /* 맞은 개수만 있는 숙제: 평균에만 */ }
+      else if (r.answers && key && key.length === n) {
         var a = C.padAnswers(r.answers, n);
         for (i = 0; i < n; i++) {
           it = b.items[i]; var ch = a.charAt(i);

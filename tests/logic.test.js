@@ -1176,6 +1176,10 @@ t('교재 숙제(WON STEP Final): 답안 입력 → 자동 채점 · 한 번만 
   assert.strictEqual(A.items[26].here.blank, 100, '27번 빈칸'); assert.strictEqual(A.items[0].here.rate, 100);
   assert.strictEqual(Logic.itemStats(b, 'hw:없음'), null);
   assert.ok(Logic.hwExams(b).exams.some(x => x.id === 'hw:' + hw.id && x.hw), '목록용');
+  // 정답 없는 숙제(사진·맞은 개수만)도 평균은 나옴, 문항별은 없음
+  const hx = Logic.hwExams(b).exams.find(x => x.id === 'hw:H1');
+  assert.ok(hx && hx.total === 51 && !hx.key, '맞은 개수만 있는 숙제');
+  const A1 = Logic.itemStats(b, 'hw:H1'); assert.ok(A1 && A1.items.every(i => i.here.t === 0), '문항별 없음');
 });
 console.log(`\n${passed} passed` + (process.exitCode ? ', 실패 있음' : ''));
 
