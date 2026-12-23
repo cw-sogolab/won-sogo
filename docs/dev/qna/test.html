@@ -116,6 +116,7 @@ function fake(action, p, role) {
       a.answerPhotos = keep.concat(store(p.photos || []));   // 새 사진은 남긴 기존 답변 사진 뒤에 붙음
       save(); return ok({});
     }
+    if (action === 'qnaPost') { DB.qs.push({ id: 'Q' + (++DB.n), owner: 't', code: '', name: '선생님', cls: '', subject: p.subject, title: p.title, body: p.body, public: true, at: nowStr(), status: '답변', answer: p.answer, answerAt: nowStr(), photos: [], answerPhotos: [] }); save(); return ok({}); }
     if (action === 'qnaAdminDelete') { var x = find(p.id); if (!x) return bad('질문을 찾을 수 없어요.'); DB.qs.splice(DB.qs.indexOf(x), 1); save(); return ok({}); }
     if (action === 'qnaAdminPhoto') { var ph2 = DB.photos[p.id]; return ph2 ? ok(ph2) : bad('사진을 찾을 수 없어요.'); }
   }

@@ -1130,7 +1130,7 @@ function bindPractice(){
   $("#to-rank").onclick=()=>openRank("prac", "practice");
 }
 
-const MISSION_CLASSES = () => Object.keys(CONFIG.classes).filter(c=>c!=="개념반");   // 개념반은 퇴근 미션이 없음(2026-12-01) — 반 고르기에서만 뺌(옛 기록·분석에는 남음)
+const MISSION_CLASSES = () => Object.keys(CONFIG.classes);   // 개념반도 퇴근 미션을 냄 (2026-12-23 선생님 — 12/1 에 뺐던 것을 되돌림)
 function clsBtn(c){ const k=(CONFIG.classKind||{})[c]; return k&&k!==c? `<span class="ck">${esc(k)}</span>${esc(c)}` : esc(c); }
 let starting=false;
 async function startQuiz(practice){
@@ -1220,6 +1220,7 @@ function renderQuiz(){
     fb = `<section class="fbsheet"><div class="fb ${ok?"ok":"ng"}">${ok? okSVG() : ""}
         <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div${S.lang==="ja"?' lang="ja"':""}>${q.explain}</div>${S.locked?`<span class="lock" id="lock">세 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">${LOCK_SEC}</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
         ${ok? `<div class="ch${firstTry&&S.cel?" cel-"+S.cel:""}">${myMg(42,"happy","m-check-happy")}</div>` : ""}</div>
+      ${!ok && canAsk()? `<button type="button" class="btn ghost" id="ask-q">이 문제 질문하기</button>`:""}
       <button class="btn" id="next" ${S.locked?"disabled":""}>${ok?"다음":"확인했어요"}</button></section>`;
   }
   return `<div class="wrap">
@@ -1234,9 +1235,29 @@ function renderQuiz(){
     ${fb}
   </div>`;
 }
+/* ── 틀린 문제를 바로 질문 (2026-12-23 선생님): 허브에서만. 문제·보기·정답·내가 고른 답을 내용에 채워 질문 시트를 띄움(올리는 것은 학생이 확인한 뒤) ── */
+const canAsk = ()=> !!(window.HUB && window.HubSession && HubSession.call && !hubAdmin());
+const plainText = h => { const d=document.createElement("div"); d.innerHTML=String(h==null?"":h).replace(/<svg[\s\S]*?<\/svg>/g,"").replace(/<br\s*\/?>|<\/(div|p|li)>/g,"\n"); return d.textContent.replace(/[ \t]+/g," ").replace(/\s*\n\s*/g,"\n").trim(); };
+function askDraft(){
+  const q=S.q, qs=q.src||S.set, subj=(SUBJ[qs.subj]||SUBJ[S.set.subj]||[])[0];
+  const text = q.pass? q.pass.map(plainText).join("\n")+"\n"+plainText(q.subPrompt) : [plainText(q.prompt), plainText(q.subPrompt)].filter(Boolean).join("\n");
+  const name = c => plainText(c.main)+(c.sub? " ("+plainText(c.sub)+")":"");
+  const list = q.choices.map((c,i)=>(i+1)+") "+name(c)).join("\n");
+  const num = a => a.map(i=>i+1).join(" → ");
+  const right = q.order? num(q.correctOrder) : String(q.answer+1), mine = q.order? num(S.sel) : String(S.sel[0]+1);
+  const body = "[문제]\n"+text+(q.map||q.svg? "\n(그림은 빠져 있어요)":"")+"\n\n"+list+"\n\n정답: "+right+" / 내가 고른 답: "+mine+"\n\n[궁금한 점]\n";
+  return { subject: ["정치","경제","현대사회","지리","역사"].indexOf(subj)>=0? subj : "", title: (String(q.tag||qs.name||"퇴근 미션")+" 문제 질문").slice(0,80), body: body.slice(0,1900) };
+}
+function askQuestion(btn){
+  const d=askDraft();   // 누른 때의 문제로 (불러오는 동안 화면이 바뀌어도)
+  const load = window.HubQna? Promise.resolve() : new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="qna/qna.js?v="+Date.now(); s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+  load.then(()=>HubQna.ask(Object.assign({ session:HubSession, onDone:()=>{ btn.textContent="질문을 올렸어요 ✓ 「질문」 탭에서 볼 수 있어요"; btn.disabled=true; } }, d)))
+    .catch(()=>{ btn.textContent="잠시 뒤에 다시 눌러 주세요"; });
+}
 function bindQuiz(){
   document.querySelectorAll(".choice[data-i]").forEach(b=>b.onclick=()=>choose(+b.dataset.i));
   const nx=$("#next"); if(nx) nx.onclick=advance;
+  const aq=$("#ask-q"); if(aq) aq.onclick=()=>askQuestion(aq);
   const pr=$(".qprog .prog");   // 막대·몽글이를 지난 자리에서 새 자리로 (다시 그려도 미끄러지게) + 한 칸 갈 때 폴짝
   if(pr && pr.dataset.p!==pr.dataset.from){ const to=pr.dataset.p, fill=pr.querySelector("i"), rd=pr.querySelector(".rider");
     requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(fill) fill.style.width=to+"%"; if(rd){ rd.style.left=`clamp(15px, ${to}%, calc(100% - 15px))`; rd.classList.add("hop"); } })); }
@@ -2000,7 +2021,7 @@ function render(){
 document.addEventListener("keydown",e=>{
   if(view!=="quiz"||!S) return;
   const tg=e.target, app=$("#app");   // 글자를 쓰는 칸이거나 퇴근 미션 화면이 안 보일 때(다른 탭)는 숫자·엔터를 가로채지 않음
-  if((tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName||"")) || (app && !app.getClientRects().length)) return;
+  if((tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName||"")) || (app && !app.getClientRects().length) || document.querySelector(".q-sheet-ov")) return;
   if(!S.answered && /^[1-4]$/.test(e.key)){ const i=+e.key-1; if(i<S.q.choices.length) choose(i); }
   else if(S.answered && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); advance(); }
 });

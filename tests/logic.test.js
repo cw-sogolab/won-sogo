@@ -727,6 +727,18 @@ t('qnaList: mine = 내 질문 전부(최신순), pub = 다른 학생의 공개+�
   assert.strictEqual(b.data.pub[0].who, '김○시');
   assert.ok(!R('qnaList', {}).ok && !R('qnaList', { tok: 'x' }).ok);
 });
+t('qnaPost: 강사만. 선생님 글은 공개·답변 상태로 모든 학생의 모두의 질문에 「선생님」으로', () => {
+  const { R, T, tokOf } = qEnv(), tk = R('adminLogin', { password: 'demo', dev: 'qp' }).data.token;
+  const body = { subject: '경제', title: '환율이 헷갈려요', body: '엔고가 뭔가요?', answer: '엔의 가치가 오르는 것입니다.' };
+  assert.strictEqual(R('qnaPost', body).needLogin, true, '학생은 못 올림');
+  assert.ok(!R('qnaPost', Object.assign({ token: tk }, body, { answer: ' ' })).ok, '답변 없이는 안 됨');
+  const r = R('qnaPost', Object.assign({ token: tk }, body)); assert.ok(r.ok, r.error);
+  const row = T['질문'].find(x => x['질문ID'] === r.data.id);
+  assert.strictEqual(row['번호'], ''); assert.strictEqual(row['공개'], 'Y'); assert.strictEqual(row['상태'], '답변');
+  const got = R('qnaList', { tok: tokOf('NP882013') }).data.pub.find(q => q.id === r.data.id);
+  assert.ok(got, '학생에게 보임'); assert.strictEqual(got.who, '선생님'); assert.strictEqual(got.mine, false);
+  assert.strictEqual(R('qnaAdminList', { token: tk }).data.find(q => q.id === r.data.id).name, '선생님');
+});
 t('가림 이름: 2자·3자·4자·괄호(지역) 이름', () => {
   const { R, T, tokOf } = qEnv();
   T['원생'].find(s => s['일련번호'] === 'TR520615')['이름'] = '배성'; T['질문'][3]['번호'] = 'TR520615';
