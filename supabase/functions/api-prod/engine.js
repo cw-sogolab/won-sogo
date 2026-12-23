@@ -337,7 +337,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '93bac59ad5';
+  var VERSION = '755347edc1';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1636,7 +1636,7 @@ var Logic = (function () {
     return a[0] + mid + a[L - 1];
   }
   function qOf(r, code, who) {
-    var mine = S(r['번호']) === code;
+    var mine = !!code && S(r['번호']) === code;
     return { id: S(r['질문ID']), subject: S(r['과목']) || '기타', title: S(r['제목']), body: S(r['내용']), public: S(r['공개']) === 'Y', at: S(r['작성일']),
       status: S(r['상태']) === '답변' ? '답변' : '대기', answer: S(r['답변']), answerAt: S(r['답변일']), photos: ids(r['사진']), answerPhotos: ids(r['답변사진']),
       mine: mine, who: mine ? '나' : who };
@@ -1670,7 +1670,7 @@ var Logic = (function () {
       .sort(function (a, b) { return b.at.localeCompare(a.at); });
     students(env).forEach(function (s) { names[s.code] = s.name; });
     var pub = rows.slice().reverse().filter(function (r) { return S(r['번호']) !== stu.code && S(r['공개']) === 'Y' && S(r['상태']) === '답변'; })
-      .map(function (r) { return qOf(r, stu.code, maskName(names[S(r['번호'])] || '')); })
+      .map(function (r) { return qOf(r, stu.code, S(r['번호']) ? maskName(names[S(r['번호'])] || '') : '선생님'); })
       .sort(function (a, b) { return b.answerAt.localeCompare(a.answerAt); }).slice(0, QNA_PUB_MAX);
     return ok({ mine: mine, pub: pub });
   }
@@ -1722,7 +1722,7 @@ var Logic = (function () {
   function qnaAdminOf(env, r, stuBy, clsBy) {
     var code = S(r['번호']), s = stuBy[code], o = qOf(r, '', '');
     o.mine = false; o.who = s ? s.name : '';
-    o.code = code; o.name = s ? s.name : ''; o.classes = s ? s.classes.map(function (c) { return clsBy[c] ? clsBy[c].name : c; }) : [];
+    o.code = code; o.name = s ? s.name : (code ? '' : '선생님'); o.classes = s ? s.classes.map(function (c) { return clsBy[c] ? clsBy[c].name : c; }) : [];
     return o;
   }
   function qnaAdminMaps(env) {
@@ -1739,6 +1739,23 @@ var Logic = (function () {
     });
     return ok(list);
   }
+  /** 강사: 질문과 답을 함께 올림 (2026-12-23 선생님 — 자주 받는 질문을 미리). 번호 '' = 선생님 글, 항상 공개·답변 */
+  function qnaPost(env, p) {
+    var subject = S(p.subject).trim(), title = S(p.title).trim(), body = S(p.body).trim(), answer = S(p.answer).trim();
+    if (QNA_SUBJECTS.indexOf(subject) < 0) return fail('과목을 골라 주세요.');
+    if (!title) return fail('제목을 적어 주세요.');
+    if (!body) return fail('질문 내용을 적어 주세요.');
+    if (!answer) return fail('답변을 적어 주세요.');
+    if (title.length > QNA_TITLE_MAX) return fail('제목은 ' + QNA_TITLE_MAX + '자까지 쓸 수 있어요.');
+    if (body.length > QNA_BODY_MAX) return fail('내용은 ' + QNA_BODY_MAX + '자까지 쓸 수 있어요.');
+    if (answer.length > QNA_ANSWER_MAX) return fail('답변은 ' + QNA_ANSWER_MAX + '자까지 쓸 수 있어요.');
+    var bad = qPhotoCheck(p.photos, QNA_PHOTOS); if (bad) return fail(bad);
+    var id = newId(env, 'Q'), files = qPhotoSave(env, id, 'q', p.photos), now = stamp(env);
+    env.store.append('질문', { '질문ID': id, '번호': '', '과목': subject, '제목': title, '내용': body, '공개': 'Y', '작성일': now,
+      '상태': '답변', '답변': answer, '답변일': now, '사진': files.join(','), '답변사진': '' });
+    return ok({ id: id });
+  }
+
   /** 답변 저장 (다시 부르면 수정). photos = 새로 올릴 사진, removePhotos = 지울 기존 답변 사진 파일ID, public 을 생략하면 학생이 고른 값 그대로 */
   function qnaAnswer(env, p) {
     var id = S(p.id), r = qnaRows(env).filter(function (x) { return S(x['질문ID']) === id; })[0];
@@ -2065,7 +2082,7 @@ var Logic = (function () {
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
     hwPhotos: hwPhotos, ocrRoster: ocrRoster, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,
-    qnaAdminList: qnaAdminList, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto, guestCode: guestCode, starRankAll: starRankAll };
+    qnaAdminList: qnaAdminList, qnaPost: qnaPost, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto, guestCode: guestCode, starRankAll: starRankAll };
 
   function isGuestTok(env, p) { var c = S(p.tok) ? S(env.cache.get('stu:' + S(p.tok))) : ''; var st = c ? findStudent(env, c) : null; return !!(st && st.guest); }
   function handle(env, action, p) {
@@ -2096,7 +2113,7 @@ var Logic = (function () {
 
   /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용). adminLogin 은 틀린 횟수를 세므로 한 번에 하나씩(동시에 여러 번 넣어 보기 방지, 2026-11-30) */
   var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
-    'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
+    'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaPost', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
   return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, hwExams: hwAsExams };
 })();

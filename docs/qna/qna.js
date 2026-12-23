@@ -255,6 +255,19 @@
       '<div class="q-list" data-list></div>';
   }
 
+  /* 홈의 「답변이 도착했어요」 카드용: 「질문」 탭에서 본 답변 번호를 기기에 적어 둠 */
+  function seenKey(S) { return (S && S.env === 'prod' ? 'hub.' : 'hub-dev.') + 'qnaSeen.' + (S && S.code || ''); }
+  function seenIds(S) { try { return JSON.parse(localStorage.getItem(seenKey(S)) || '[]'); } catch (e) { return []; } }
+  function markSeen(S, d) {
+    var ids = d.mine.concat(d.pub).filter(function (q) { return q.status === '답변'; }).map(function (q) { return String(q.id); });
+    try { localStorage.setItem(seenKey(S), JSON.stringify(ids)); } catch (e) { /* 저장 못 하면 카드가 다시 보일 뿐 */ }
+  }
+  /** 다른 화면(퇴근 미션)에서 질문 시트만 띄움. o = { session, subject, title, body, onDone } */
+  function ask(o) {
+    ensureMascots();
+    var I = { alive: true, standalone: true, session: o.session, onDone: o.onDone, sheet: null, open: {}, root: document.body };
+    stuSheet(I, o);
+  }
   function stuMount(rootEl, o) {
     if (!rootEl) throw new Error('HubQna.mount: rootEl 이 없어요');
     stuUnmount();
@@ -290,7 +303,7 @@
     return safeCall(function (a, p) { return I.session.call(a, p); }, 'qnaList', {}).then(function (r) {
       if (!I.alive) return;
       I.loading = false;
-      if (r.ok && r.data) { I.data = { mine: r.data.mine || [], pub: r.data.pub || [] }; I.err = ''; }
+      if (r.ok && r.data) { I.data = { mine: r.data.mine || [], pub: r.data.pub || [] }; I.err = ''; markSeen(I.session, I.data); }
       else if (I.data) toast(I, errText(r), true);   // 이미 그려 둔 화면은 그대로 두고 알림만
       else I.err = errText(r);
       stuRender(I);
@@ -373,9 +386,10 @@
   }
 
   /** 질문하기 시트 */
-  function stuSheet(I) {
+  function stuSheet(I, pre) {
     if (I.sheet) return;
-    var ov = document.createElement('div'), F = { subject: '', pub: false, mode: 'edit', err: '' }, pk;
+    pre = pre || {};
+    var ov = document.createElement('div'), F = { subject: pre.subject || '', pub: true, mode: 'edit', err: '' }, pk;   // 공개가 기본 (2026-12-23 선생님) — 이름은 가려짐
     ov.className = 'qna qna-ov q-sheet-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '질문하기');
     ov.innerHTML =
       '<div class="q-sheet"><div class="q-grip" aria-hidden="true"></div>' +
@@ -385,17 +399,20 @@
       '<label class="q-lb" for="q-ti">제목</label><input id="q-ti" class="q-in" type="text" maxlength="' + MAX_TITLE + '" placeholder="어떤 게 궁금해요?" autocomplete="off" enterkeyhint="next">' +
       '<label class="q-lb" for="q-bo">내용 <span class="q-opt" data-cnt>0/' + MAX_BODY + '</span></label><textarea id="q-bo" class="q-in" rows="6" maxlength="' + MAX_BODY + '" placeholder="문제 번호, 헷갈리는 부분을 적어 주세요."></textarea>' +
       '<label class="q-lb">사진 <span class="q-opt">(선택, 최대 ' + MAXP + '장)</span></label><div class="q-pk"></div>' +
-      '<label class="q-lb">공개 설정</label>' + switchHtml('q-pub', false, '다른 친구도 볼 수 있게 공개', '답변이 달리면 다른 친구도 볼 수 있어요', '선생님만 봐요') +
+      '<label class="q-lb">공개 설정</label>' + switchHtml('q-pub', true, '다른 친구도 볼 수 있게 공개', '답변이 달리면 다른 친구도 볼 수 있어요', '선생님만 봐요') +
       '<p class="q-note">공개해도 내 이름은 가려져요. (예: 김○○)</p>' +
       '</div><div class="q-foot"></div></div>';
     addOverlay(ov); fitOverlay(ov); I.sheet = ov;
     var ti = $('#q-ti', ov), bo = $('#q-bo', ov), foot = $('.q-foot', ov), body = $('.q-sb', ov);
     pk = photoPicker($('.q-pk', ov), MAXP);
+    ti.value = pre.title || ''; bo.value = pre.body || ''; $('[data-cnt]', ov).textContent = bo.value.length + '/' + MAX_BODY;
+    if (F.subject) $$('[data-s="sj"]', ov).forEach(function (c) { c.setAttribute('aria-pressed', c.getAttribute('data-v') === F.subject ? 'true' : 'false'); });
+    var start = [F.subject, ti.value, bo.value].join('\n');
     bindSwitch($('#q-pub', ov), function (on) { F.pub = on; });
     function clearErr() { if (F.err && F.mode === 'edit') { F.err = ''; drawFoot(); } }
     bo.addEventListener('input', function () { $('[data-cnt]', ov).textContent = bo.value.length + '/' + MAX_BODY; clearErr(); });
     ti.addEventListener('input', clearErr);
-    function dirty() { return !!(F.subject || ti.value.trim() || bo.value.trim() || pk.items.length); }
+    function dirty() { return [F.subject, ti.value, bo.value].join('\n') !== start || pk.items.length > 0; }
     function close() { removeOverlay(ov); I.sheet = null; }
     function lock(on) { ov.classList.toggle('busy', on); [ti, bo].forEach(function (x) { x.disabled = on; }); $$('.q-chip,.q-sw', ov).forEach(function (x) { x.disabled = on; }); pk.setDisabled(on); }
     function drawFoot() {
@@ -430,6 +447,7 @@
           if (!I.alive) return;
           if (!r.ok) { F.mode = 'edit'; F.err = errText(r); lock(false); drawFoot(); return; }
           close();
+          if (I.standalone) { if (I.onDone) I.onDone(); if (ST) stuLoad(ST, true); return; }
           I.tab = 'mine'; if (r.data && r.data.id) I.open['mine:' + r.data.id] = true;
           toast(I, '질문을 올렸어요! 선생님 답변이 달리면 여기에서 볼 수 있어요.');
           stuLoad(I, true);
@@ -437,7 +455,7 @@
       }
     });
     drawFoot();
-    if (window.matchMedia && matchMedia('(pointer:fine)').matches) ti.focus();
+    if (window.matchMedia && matchMedia('(pointer:fine)').matches) { if (pre.body) { bo.focus(); bo.setSelectionRange(bo.value.length, bo.value.length); bo.scrollTop = bo.scrollHeight; } else ti.focus(); }
   }
 
   /* =====================================================================
@@ -454,8 +472,47 @@
     if (typeof adOnPending === 'function') { try { adOnPending(n); } catch (e) { /* */ } }
   }
 
+  /** Q&A 올리기 시트 (강사): 질문과 답을 함께 — 올리면 모든 학생의 「모두의 질문」에 보임 */
+  function adSheet(I) {
+    if (I.sheet) return;
+    var ov = document.createElement('div'), F = { subject: '', busy: false }, pk;
+    ov.className = 'qna qna-admin qna-ov q-sheet-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Q&A 올리기');
+    ov.innerHTML = '<div class="q-sheet"><div class="q-grip" aria-hidden="true"></div><div class="q-sh"><h2>Q&amp;A 올리기</h2><button type="button" class="q-link" data-s="close">닫기</button></div><div class="q-sb">' +
+      '<label class="q-lb">과목</label><div class="q-chips tight">' + SUBJECTS.map(function (s) { return '<button type="button" class="q-chip" data-s="sj" data-v="' + esc(s) + '" aria-pressed="false">' + esc(s) + '</button>'; }).join('') + '</div>' +
+      '<label class="q-lb" for="q-pt">제목</label><input id="q-pt" class="q-in" type="text" maxlength="' + MAX_TITLE + '" autocomplete="off">' +
+      '<label class="q-lb" for="q-pb">질문</label><textarea id="q-pb" class="q-in" rows="4" maxlength="' + MAX_BODY + '" placeholder="자주 받는 질문을 적어 주세요."></textarea>' +
+      '<label class="q-lb">문제 사진 <span class="q-opt">(선택, 최대 ' + MAXP + '장)</span></label><div class="q-pk"></div>' +
+      '<label class="q-lb" for="q-pa">답변</label><textarea id="q-pa" class="q-in" rows="6" maxlength="' + MAX_ANSWER + '"></textarea>' +
+      '<p class="q-note">올리면 바로 모든 학생에게 「선생님」 이름으로 보여요. 개발판에서 올려도 본판에 같이 보여요.</p>' +
+      '</div><div class="q-foot"><p class="q-msg" data-pmsg role="status"></p><button type="button" class="q-btn q-block" data-s="send">올리기</button></div></div>';
+    addOverlay(ov); fitOverlay(ov); I.sheet = ov;
+    pk = photoPicker($('.q-pk', ov), MAXP);
+    var ti = $('#q-pt', ov), bo = $('#q-pb', ov), an = $('#q-pa', ov), msg = $('[data-pmsg]', ov), send = $('[data-s="send"]', ov);
+    function dirty() { return !!(ti.value.trim() || bo.value.trim() || an.value.trim() || pk.items.length); }
+    function close() { removeOverlay(ov); I.sheet = null; }
+    function tryClose() { if (F.busy) return; if (!dirty() || window.confirm('쓰던 내용이 사라져요. 닫을까요?')) close(); }
+    ov._esc = tryClose;
+    ov.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-s]'); if (!b) return;
+      var s = b.getAttribute('data-s');
+      if (s === 'close') return tryClose();
+      if (s === 'sj') { F.subject = b.getAttribute('data-v'); $$('[data-s="sj"]', ov).forEach(function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); }); return; }
+      if (s !== 'send' || F.busy) return;
+      var t = ti.value.trim(), c = bo.value.trim(), a = an.value.trim();
+      var err = !F.subject ? '과목을 골라 주세요.' : !t ? '제목을 적어 주세요.' : !c ? '질문을 적어 주세요.' : !a ? '답변을 적어 주세요.' : '';
+      if (err) { msg.className = 'q-msg err'; msg.textContent = err; return; }
+      F.busy = true; send.disabled = true; msg.className = 'q-msg'; msg.textContent = '올리는 중…';
+      I.call('qnaPost', { subject: F.subject, title: t, body: c, answer: a, photos: pk.items.map(function (x) { return { b64: x.b64 }; }) }).then(function (r) {
+        F.busy = false; send.disabled = false;
+        if (!r.ok) { msg.className = 'q-msg err'; msg.textContent = errText(r); return; }
+        close();
+        if (I.alive) { toast(I, 'Q&A를 올렸어요.'); adLoad(I, true); }
+      });
+    });
+  }
+
   function adShell() {
-    return '<header class="q-head"><div><h1 class="q-title">QnA 관리</h1><p class="q-subt" data-sub>질문을 불러오는 중…</p></div><button type="button" class="q-link" data-act="reload">새로고침</button></header>' +
+    return '<header class="q-head"><div><h1 class="q-title">QnA 관리</h1><p class="q-subt" data-sub>질문을 불러오는 중…</p></div><button type="button" class="q-link" data-act="post">Q&amp;A 올리기</button><button type="button" class="q-link" data-act="reload">새로고침</button></header>' +
       '<div class="q-toast" role="status" aria-live="polite" hidden></div>' +
       '<div class="q-fbar"><div class="q-seg" role="tablist" aria-label="상태"><button type="button" role="tab" data-st="대기">대기 <em></em></button><button type="button" role="tab" data-st="답변">답변 <em></em></button><button type="button" role="tab" data-st="">전체 <em></em></button></div>' +
       '<div class="q-chips" data-chips></div>' +
@@ -579,6 +636,7 @@
     if (t.hasAttribute('data-st')) { I.st = t.getAttribute('data-st'); adRender(I); return; }
     if (t.hasAttribute('data-sj')) { I.sj = t.getAttribute('data-sj'); adRender(I); return; }
     if (act === 'reload') { adLoad(I, false); return; }
+    if (act === 'post') { adSheet(I); return; }
     var card = t.closest('.q-card'); if (!card) return;
     var id = card.getAttribute('data-id'), C = I.cards[id], q = adById(I, id); if (!C || !q) return;
     if (t.classList.contains('q-ch')) {
@@ -623,6 +681,6 @@
       });
     }
   };
-  window.HubQna = { mount: stuMount, unmount: stuUnmount, refresh: function () { return ST ? stuLoad(ST, true) : Promise.resolve(); } };
+  window.HubQna = { mount: stuMount, unmount: stuUnmount, ask: ask, seen: seenIds, refresh: function () { return ST ? stuLoad(ST, true) : Promise.resolve(); } };
   window.HubQnaAdmin = API_ADMIN;
 })();

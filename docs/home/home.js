@@ -155,6 +155,26 @@
     }).catch(function () {});
   }
 
+  /** 질문 게시판 (2026-12-23 선생님): 아직 안 본 내 답변, 없으면 최근 7일의 새 공개 답변. 본 것은 「질문」 탭이 기기에 적어 둠(qna.js markSeen) */
+  function qaCard() {
+    var qa = DATA.qa, env = O.session && O.session.env, code = O.session && O.session.code;
+    if (!qa) return '';
+    var seen = []; try { seen = JSON.parse(localStorage.getItem((env === 'prod' ? 'hub.' : 'hub-dev.') + 'qnaSeen.' + code) || '[]'); } catch (e) {}
+    var fresh = function (q) { return q.status === '답변' && seen.indexOf(String(q.id)) < 0; };
+    var mine = qa.mine.filter(fresh).length, week = ymd(new Date(Date.now() - 7 * 864e5));
+    var pub = qa.pub.filter(function (q) { return fresh(q) && String(q.answerAt || '').slice(0, 10) >= week; }).length;
+    if (!mine && !pub) return '';
+    return '<div class="card hm-mission hm-review hm-qa"><div class="tile"><i class="ic">' + ic('check') + '</i></div><div class="tx"><small>' + (mine ? '내 질문 ' + mine + '개' : '모두의 질문 ' + pub + '개') +
+      '</small><strong>' + (mine ? '답변이 도착했어요' : '새 답변이 올라왔어요') + '</strong></div><button class="go" type="button" data-go="qna">보기</button></div>';
+  }
+  function qaLoad(S, g) {
+    if (!S || !S.call) return;
+    S.call('qnaList', {}).then(function (r) {
+      if (g !== gen || !r || !r.ok || !r.data) return;
+      DATA.qa = { mine: r.data.mine || [], pub: r.data.pub || [] }; render();
+    }).catch(function () {});
+  }
+
   function render() {
     if (!root) return;
     var view = DATA.view || {}, ch = DATA.ch, name = view.name || O.name || '';   // 인사는 로그인 응답의 내 이름으로(번호 확인 단계의 이름은 「홍○동」처럼 가려져 있음)
@@ -219,7 +239,7 @@
     }).join('');
 
     root.innerHTML = '<div class="hm-in">' + bar +
-      '<div class="hm-cols"><div class="hm-a">' + hero + ddayCard() + mission + reviewCard() + next + stats + '</div>' +
+      '<div class="hm-cols"><div class="hm-a">' + hero + ddayCard() + qaCard() + mission + reviewCard() + next + stats + '</div>' +
       '<div class="hm-b"><div class="hm-rk-slot">' + rankCard() + '</div>' +
         '<section class="card hm-list"><div class="hd"><strong>숙제</strong>' + (overdue ? '<span class="bdg no">마감 지남 ' + overdue + '</span>' : '') + '<button class="more" data-go="grades" type="button">더 보기</button></div>' + hwHtml + '</section>' +
         '<section class="card hm-list"><div class="hd"><strong>최근 테스트</strong><button class="more" data-go="grades" type="button">더 보기</button></div>' + tHtml + '</section>' +
@@ -247,7 +267,7 @@
       if (g !== gen) return;
       var r = rs[0];
       if (!r.ok) { root.innerHTML = '<div class="hm-err"><p>' + esc(r.error || '불러오지 못했어요.') + '</p><button class="go" type="button" data-retry>다시 불러오기</button></div>'; var b = root.querySelector('[data-retry]'); if (b) b.onclick = function () { mount(rootEl, o); }; return; }
-      DATA.view = r.data; DATA.ch = rs[1] && rs[1].data || null; render(); reviewLoad(S, g);
+      DATA.view = r.data; DATA.ch = rs[1] && rs[1].data || null; render(); reviewLoad(S, g); qaLoad(S, g);
       rankLoad(S.apiUrl).then(function (d) { if (g !== gen) return; DATA.rk = d; var s = root.querySelector('.hm-rk-slot'); if (s) s.innerHTML = rankCard(); });
     });
   }
