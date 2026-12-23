@@ -27,6 +27,10 @@
       { n: '계산', book: ['WON WAY', '계산 파트', ['way-calc']], lang: [['ja', '일본어']] },
       { n: '도표', book: ['WON WAY', '도표 파트', ['way-graph']], lang: [['ja', '일본어']] },
       { n: '연도', book: ['WON WAY', '연도나열 파트', ['way-year']], lang: [['ja', '일본어']] }
+    ],
+    extra: [   // 그 외 추가 자료 — 표지·미리보기 없이 이름만 (2026-12-23 선생님)
+      ['WON SHOT', '필수요약집 · 6월·11월 시험판'],
+      ['WON WORD', '종합과목 시험지에 나오는 일본어 단어집']
     ]
   };
   var ROWS = [
@@ -91,6 +95,9 @@
       return '<div><h3>' + esc(x.n) + '<em>特講</em></h3>' + lang(x.lang) + bk(x.book) + '</div>';
     }).join('') + '</div>';
   }
+  function extra() {
+    return '<div class="crs-sp-t"><h2>그 외 자료</h2></div><div class="crs-sp crs-ex">' + D.extra.map(function (b) { return '<div>' + bk(b) + '</div>'; }).join('') + '</div>';
+  }
   /* 교재 구매 문의 (2026-11-30 선생님): 현채원T 카카오톡 오픈프로필 — 퇴근 미션 「수업 문의하기」와 같은 주소 */
   var KAKAO = 'https://open.kakao.com/o/sFh5or9h';
   function buy() {
@@ -102,7 +109,7 @@
     return (BACKBAR ? '<div class="crs-bar"><button type="button" class="crs-back" data-back aria-label="수업으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>수업</span></div>' : '') +
       '<article class="crs-sheet"><header class="crs-top"><div><small>WON SOGO · 종합과목</small><h1>현채원T 전체 커리큘럼</h1></div>' +
       '<div class="crs-subj"><span>정치</span><span>경제</span><span>현대사회</span><span>역사</span><span>지리</span></div></header>' +
-      table() + cards() + special() + buy() +
+      table() + cards() + special() + extra() + buy() +
       '</article>';
   }
   function mount(rootEl, o) {
