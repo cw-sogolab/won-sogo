@@ -24,6 +24,15 @@
   function $(s, r) { return r.querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call(r.querySelectorAll(s)); }
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /** 선생님 답변 속 https 주소를 눌리는 링크로 (2026-12-23). 이 사이트 화면 주소(…#course)는 그 자리에서 이동, 나머지는 새 창. 학생이 쓴 글에는 쓰지 않음 */
+  function linked(t) {
+    return String(t === null || t === undefined ? '' : t).split(/(https?:\/\/[!#-;=?-~]+)/).map(function (x, i) {
+      if (i % 2 === 0) return esc(x);
+      var tail = (/[.,!?:;'")\]*]+$/.exec(x) || [''])[0], u = x.slice(0, x.length - tail.length), to = u, inApp = false;
+      try { var o = new URL(u); inApp = o.origin === location.origin && o.pathname === location.pathname && /^#[a-z]+$/.test(o.hash); if (inApp) to = o.hash; } catch (e) { return esc(x); }
+      return '<a class="q-a" href="' + esc(to) + '"' + (inApp ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + esc(u) + '</a>' + esc(tail);
+    }).join('');
+  }
   /** 'YYYY-MM-DD HH:MM' → 「11/24 15:30」 */
   function fmtAt(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/.exec(String(s || ''));
@@ -320,7 +329,7 @@
     else top += '<span class="q-who">' + esc(q.mine ? '내 질문' : (q.who || '친구')) + '</span>';
     var meta = kind === 'mine' ? esc(fmtAt(q.at)) : esc(fmtDay(q.answerAt || q.at)) + ' 답변';
     var ans = answered
-      ? '<div class="q-ans"><span class="q-ansl"><i class="q-ansi">' + IC.check + '</i>선생님 답변' + (q.answerAt ? '<small>' + esc(fmtAt(q.answerAt)) + '</small>' : '') + '</span><p class="q-text">' + esc(q.answer) + '</p><div class="q-phs-row" data-ph="a"></div></div>'
+      ? '<div class="q-ans"><span class="q-ansl"><i class="q-ansi">' + IC.check + '</i>선생님 답변' + (q.answerAt ? '<small>' + esc(fmtAt(q.answerAt)) + '</small>' : '') + '</span><p class="q-text">' + linked(q.answer) + '</p><div class="q-phs-row" data-ph="a"></div></div>'
       : '<div class="q-ans wait"><p><i class="q-dots" aria-hidden="true"><b></b><b></b><b></b></i>선생님이 확인하는 중이에요. 답변이 달리면 여기에 보여요.</p></div>';
     return '<article class="q-card' + (open ? ' open' : '') + '" data-key="' + esc(key) + '">' +
       '<button type="button" class="q-ch" aria-expanded="' + open + '"><span class="q-top">' + top + '</span><b class="q-t">' + esc(q.title) + '</b><span class="q-m">' + meta + '</span>' + CHEV + '</button>' +
