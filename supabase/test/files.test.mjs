@@ -86,5 +86,18 @@ assert.ok(!sizes[all + '.pdf'], '파일도 지움');
   assert.ok(!(await h('docUrl', { tok, id: u.data.id })).ok, '받기도 안 됨');
   assert.ok((await h('docAdminList', { token: 'T' })).data.docs.some((d) => d.id === u.data.id));
 }
+// 분류 여러 개 (2026-12-23). 옛 자료(cat 하나)와 옛 화면의 요청도 그대로 됨
+{
+  const u = await h('docUpload', { token: 'T', name: 'm.pdf', size: 10 }), id = u.data.id;
+  sizes[id + '.pdf'] = 10;
+  const base = { token: 'T', id, title: '지도', classes: [], month: '' }, seen = async () => (await h('docList', { tok: 'c' })).data.find((d) => d.id === id);
+  for (const cats of [[], ['지리', '단어'], undefined]) assert.ok(!(await h('docSave', { ...base, cats })).ok, '없거나 모르는 분류는 거절');
+  assert.ok((await h('docSave', { ...base, cats: ['역사', '지리', '역사'] })).ok);
+  assert.deepStrictEqual((await seen()).cats, ['지리', '역사']); assert.strictEqual((await seen()).cat, '지리 · 역사');
+  assert.deepStrictEqual((await h('docAdminList', { token: 'T' })).data.docs.find((d) => d.id === id).cats, ['지리', '역사']);
+  assert.ok((await h('docSave', { ...base, cat: '경제' })).ok); assert.deepStrictEqual((await seen()).cats, ['경제']);
+  const raw = JSON.parse(kv.DOCS), old = raw.find((d) => d.id === id); delete old.cats; old.cat = '단어'; kv.DOCS = JSON.stringify(raw);
+  assert.deepStrictEqual((await seen()).cats, ['공통']);
+}
 
 console.log('files.test 통과');

@@ -418,7 +418,7 @@ t('강사 경고: 달력에 없는 달, 요일 모르는 반, 시트에 없는 �
 t('모든 응답에 서버 버전(ver)이 붙고, supabase/sync-engine.sh 가 넣은 값과 같음', () => {
   assert.strictEqual(Logic.handle(Mock.createEnv(), 'ping', {}).ver, Logic.VERSION);
   const strip = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/var VERSION = '[^']*';/, "var VERSION = '';");
-  const h = require('crypto').createHash('sha1').update(strip('docs/dev/assets/core.js') + strip('docs/dev/assets/logic.js')).digest('hex').slice(0, 10);
+  const h = require('crypto').createHash('sha1').update(strip('docs/dev/assets/core.js') + strip('docs/dev/assets/plan.js') + strip('docs/dev/assets/logic.js')).digest('hex').slice(0, 10);
   assert.strictEqual(Logic.VERSION, h, 'sh supabase/sync-engine.sh 를 실행하세요');
 });
 t('관리자 비밀번호를 바꾸면(ADMIN_GEN) 예전 로그인은 무효', () => {
@@ -675,7 +675,7 @@ t('curriculum: 내가 듣는 반만, 최근 달 먼저, 계획서 줄·머리말
   assert.strictEqual(gn.months[1].head && gn.months[1].rows.length, 0, '머리말만 있는 달(9월)'); assert.strictEqual(gn.months[2].head, null, '머리말 없는 달은 null');
   assert.strictEqual(gn.months[2].rows.length, 8);
   const dp = r.data.classes[1]; assert.strictEqual(dp.kind, '단풀');
-  assert.deepStrictEqual(dp.months.map(m => m.month), ['2026-10', '2026-08'], '이번 달은 달력으로 만든 날짜 + 8월 단풀 경제'); assert.ok(dp.months[0].rows.every(r => !r.content));
+  assert.deepStrictEqual(dp.months.map(m => m.month), ['2026-10', '2026-08'], '이번 달은 달력으로 만든 날짜 + 8월 단풀 경제'); assert.strictEqual(dp.months[0].subj, '경제'); assert.strictEqual(dp.months[0].rows[dp.months[0].rows.length - 1].content, '월말테스트'); assert.ok(dp.months[0].rows.every(r => r.content && !r.range), '이번 달 내용은 지난 계획서에서');
   assert.ok(!JSON.stringify(r.data).includes('정치'), '다른 과목 계획서는 안 섞임');
 });
 t('curriculum: 이번 달 계획서가 없으면 달력과 요일로 회차를 만들고, 개념반은 낸 것 표시', () => {
@@ -699,6 +699,24 @@ t('curriculum: 이번 달 계획서가 없으면 달력과 요일로 회차를 �
   m = get(); assert.deepStrictEqual(m.miss, { hw: 0, test: 0 }); assert.strictEqual(m.rows[0].sub, 'yes'); assert.strictEqual(m.rows[1].sub, 'yes');
 });
 
+t('curriculum: 계획서가 없는 달(11월~)은 지난 계획서를 횟수에 맞춰 매달 자동으로 채움', () => {
+  let now = '2026-12-23T12:00:00+09:00';
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date(now) })), T = e._tables, R = (a, p) => Logic.handle(e, a, p);
+  const tok = R('login', { code: 'KM482919', dev: 'dA' }).data.tok;
+  const row = (kind, m, i, txt) => ({ '월': m, '반종류': kind, '과목': kind === '개념' ? '세계사' : '현사', '반': '', '회차': String(i + 1), '날짜': '5월' + (i + 1) + '일', '내용': txt, '범위': 'p.1-9', '과제': '' });
+  T['계획서'] = [].concat(['1강', '2강', '3강', '4강', '5강', '6강', '7강', '월말테스트'].map((x, i) => row('개념', '2026-05', i, x + ' 가')), ['1강 가', '2강 나\n3강 다', '월말테스트'].map((x, i) => row('단풀', '2026-06', i, x)));
+  T['계획서'].forEach(r => { r['내용'] = r['내용'].replace('월말테스트 가', '월말테스트'); });
+  ['시험', '숙제', '계획서머리'].forEach(t => { T[t] = []; });
+  T['시험'].push({ '시험ID': 'A1', '반코드': 'GN-HM', '월': '2026-12', '종류': '소테스트', '이름': '역사 1주차', '문항수': '10' }, { '시험ID': 'A2', '반코드': 'DP-SS', '월': '2026-11', '종류': '소테스트', '이름': '현사 1회', '문항수': '10' });
+  const cls = () => R('curriculum', { tok }).data.classes, [gn, dp] = cls();
+  const dec = gn.months[0]; assert.strictEqual(dec.subj, '역사'); assert.strictEqual(dec.rows.length, 8);
+  assert.deepStrictEqual(dec.rows.map(r => r.content), ['1강 가', '2강 가', '3강 가', '4강 가', '5강 가', '6강 가', '7강 가', '월말테스트']);
+  assert.deepStrictEqual(dec.rows.map(r => r.homework), ['', '주간 숙제', '', '주간 숙제', '', '주간 숙제', '', '']); assert.ok(dec.rows.every(r => !r.range), '옛 쪽수는 안 씀');
+  const nov = dp.months.find(m => m.month === '2026-11'); assert.strictEqual(nov.subj, '현대사회'); assert.deepStrictEqual(nov.rows.map(r => r.date), Core.lessons('2026-11', [6, 0], CAL26[1]));
+  assert.strictEqual(nov.rows[nov.rows.length - 1].content, '월말테스트'); assert.strictEqual(nov.rows[1].content, '2강 나', '줄 수에 맞춰 나눔');
+  assert.ok(dp.months.find(m => m.month === '2026-12').rows.every(r => !r.content), '과목을 모르는 이번 달은 날짜만');
+  assert.ok(!gn.months.some(m => m.month === '2026-11'), '과목을 모르는 지난 달은 안 만듦');
+});
 t('curriculum: 실전반은 반(D/E)으로 연결, 안 듣는 반·비활성 반은 안 나옴, 열쇠 없으면 거절', () => {
   const { R, T, tokOf } = qEnv();
   const r = R('curriculum', { tok: tokOf('CZ297510') });   // SJ-D
@@ -706,7 +724,7 @@ t('curriculum: 실전반은 반(D/E)으로 연결, 안 듣는 반·비활성 반
   const m = r.data.classes[0].months; assert.deepStrictEqual(m.map(x => x.month), ['2026-10']); assert.strictEqual(m[0].rows.length, 10); assert.strictEqual(m[0].subj, '');
   // 실전E 학생: D 계획서는 안 보임
   const env2 = qEnv(); env2.R('setClasses', { token: env2.adm, code: 'JS603412', classes: ['SJ-E'] });
-  assert.ok(env2.R('curriculum', { tok: env2.tokOf('JS603412') }).data.classes[0].months.every(m => !m.head && m.rows.every(r => !r.content && !r.range)), 'E 반에는 D 계획서가 안 붙음 (달력으로 만든 날짜만)');
+  assert.ok(env2.R('curriculum', { tok: env2.tokOf('JS603412') }).data.classes[0].months.every(m => !m.head && m.rows.every(r => r.content === '실전 문제 풀이 및 해설' && !r.range)), 'E 반에는 D 계획서가 안 붙음 (달력으로 만든 날짜만)');
   // 반이 비활성이면 빠짐
   T['반'].find(c => c['반코드'] === 'SJ-D')['활성'] = 'N';
   assert.deepStrictEqual(R('curriculum', { tok: tokOf('BD774119') }).data.classes.map(c => c.code), ['GN-HM']);

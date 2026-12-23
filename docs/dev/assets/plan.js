@@ -97,6 +97,28 @@ var Plan = (function () {
     return items;
   }
 
+  function blank(n) { var a = []; while (a.length < n) a.push(0); return a; }
+  /** 개념·단풀: 수업 n 번에 맞춘 내용 줄 (마지막은 월말테스트) */
+  function fillRows(bank, kind, subj, ban, n, warn) {
+    var from = '';
+    var gs = groups(bank, kind, subj, ban);
+    // 같은 수업 수의 가장 최근 계획서 → 없으면 가장 최근 계획서를 맞춰서
+    gs.sort(function (a, b) { return ((b.rows.length === n) - (a.rows.length === n)) || b.m.localeCompare(a.m); });
+    var g = gs[0];
+    if (!g) warn.push('「계획서」 탭에 ' + kind + ' ' + subj + ' 지난 계획서가 없어서 내용을 비워 뒀어요.');
+    else from = g.m;
+    var content = g ? g.rows.filter(function (r) { return S(r['내용']) !== FINAL; }).map(function (r) { return { content: S(r['내용']), range: S(r['범위']) }; }) : [];
+    var need = Math.max(n - 1, 0);
+    if (g && g.rows.length !== n) warn.push(g.m.slice(5).replace(/^0/, '') + '월 계획서는 수업이 ' + g.rows.length + '번, 이번 달은 ' + n + '번이라 줄을 맞췄어요. 내용을 확인해 주세요.');
+    content = g ? fit(content, need, warn) : blank(need).map(function () { return { content: '', range: '' }; });
+    var rows = content.slice(0, need).map(function (x) { return { content: x.content, range: x.range, hw: '' }; });
+    if (n) rows.push({ content: FINAL, range: '', hw: '' });
+    if (kind === '개념') rows.forEach(function (r, i) { if (i % 2 === 1 && r.content !== FINAL) r.hw = HW; });   // 2번 수업마다 숙제 (숙제 마감 계산과 같은 규칙). 월말테스트 날은 숙제 없음
+    return { rows: rows, from: from };
+  }
+  /** 수업 맵용 (logic.js autoMonths): 줄 [{content, hw}] 만 */
+  function lines(rows, kind, subj, n) { return fillRows({ rows: rows }, kind, subj, '', n, []).rows; }
+
   function build(spec) {
     var warn = [], kind = spec.kind, subj = kind === '실전' ? '실전' : spec.subj, ban = S(spec.ban);
     var y = spec.ym.slice(0, 4), m = +spec.ym.slice(5);
@@ -114,19 +136,8 @@ var Plan = (function () {
       rows = dates.map(function () { return { content: MOCK, range: '', hw: '' }; });
       var gs0 = groups(spec.bank || {}, kind, subj, ban); if (gs0.length) from = gs0.sort(function (a, b) { return b.m.localeCompare(a.m); })[0].m;
     } else {
-      var gs = groups(spec.bank || {}, kind, subj, ban);
-      // 같은 수업 수의 가장 최근 계획서 → 없으면 가장 최근 계획서를 맞춰서
-      gs.sort(function (a, b) { return ((b.rows.length === n) - (a.rows.length === n)) || b.m.localeCompare(a.m); });
-      var g = gs[0];
-      if (!g) warn.push('「계획서」 탭에 ' + kind + ' ' + subj + ' 지난 계획서가 없어서 내용을 비워 뒀어요.');
-      else from = g.m;
-      var content = g ? g.rows.filter(function (r) { return S(r['내용']) !== FINAL; }).map(function (r) { return { content: S(r['내용']), range: S(r['범위']) }; }) : [];
-      var need = Math.max(n - 1, 0);
-      if (g && g.rows.length !== n) warn.push(g.m.slice(5).replace(/^0/, '') + '월 계획서는 수업이 ' + g.rows.length + '번, 이번 달은 ' + n + '번이라 줄을 맞췄어요. 내용을 확인해 주세요.');
-      content = g ? fit(content, need, warn) : dates.slice(1).map(function () { return { content: '', range: '' }; });
-      rows = content.slice(0, need).map(function (x) { return { content: x.content, range: x.range, hw: '' }; });
-      if (n) rows.push({ content: FINAL, range: '', hw: '' });
-      if (kind === '개념') rows.forEach(function (r, i) { if (i % 2 === 1 && r.content !== FINAL) r.hw = HW; });   // 2번 수업마다 숙제 (숙제 마감 계산과 같은 규칙). 월말테스트 날은 숙제 없음
+      var got = fillRows(spec.bank || {}, kind, subj, ban, n, warn);
+      rows = got.rows; from = got.from;
     }
     rows.forEach(function (r, i) { r.no = ('0' + (i + 1)).slice(-2); r.date = dates[i] ? dateLabel(dates[i]) : ''; });
     if (n > MAX_ROWS) warn.push('수업이 ' + n + '번이라 표 줄을 ' + n + '줄로 늘렸어요.');
@@ -316,6 +327,6 @@ var Plan = (function () {
   }
   function docName(p) { return p.sheet + '.docx'; }
 
-  return { build: build, xlsx: xlsx, docx: docx, docName: docName, fit: fit, parseDate: parseDate, MAX_ROWS: MAX_ROWS };
+  return { build: build, xlsx: xlsx, docx: docx, docName: docName, fit: fit, lines: lines, parseDate: parseDate, MAX_ROWS: MAX_ROWS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Plan;

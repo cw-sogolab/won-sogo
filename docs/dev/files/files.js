@@ -58,6 +58,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
 
+  function catsOf(d) { return d.cats || (d.cat ? [d.cat] : []); }
   function md(s) { return Number(s.slice(5, 7)) + '/' + Number(s.slice(8, 10)); }
   function row(d, buttons, sub) {
     return '<li class="dc-row" data-id="' + esc(d.id) + '"><span class="dc-pdf" aria-hidden="true">PDF</span><span class="dc-tx"><b>' + esc(d.title) + '</b><small>' +
@@ -83,8 +84,8 @@
       if (err) { body.innerHTML = '<div class="dc-empty">' + esc(err) + '<br><button type="button" class="dc-btn ghost" data-act="reload">다시 시도</button></div>'; return; }
       if (!docs) { body.innerHTML = '<div class="dc-empty">불러오는 중…</div>'; return; }
       if (!docs.length) { body.innerHTML = '<div class="dc-empty">아직 올라온 자료가 없어요.</div>'; return; }
-      var cats = docs.map(function (d) { return d.cat; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
-      var list = docs.filter(function (d) { return !cat || d.cat === cat; });
+      var cats = docs.reduce(function (a, d) { return a.concat(catsOf(d)); }, []).filter(function (c, i, a) { return a.indexOf(c) === i; });
+      var list = docs.filter(function (d) { return !cat || catsOf(d).indexOf(cat) >= 0; });
       body.innerHTML = (cats.length > 1 ? '<div class="dc-chips">' + [''].concat(cats).map(function (c) {
         return '<button type="button" class="dc-chip" data-cat="' + esc(c) + '" aria-pressed="' + (c === cat) + '">' + esc(c || '전체') + '</button>';
       }).join('') + '</div>' : '') + list.map(function (d) { return d.month; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort().reverse().map(function (m) {
@@ -159,11 +160,11 @@
         '<p class="dc-msg" role="status"></p></form>';
     }
     function drawForm() {
-      var d = edit || { title: '', cat: '', classes: [] };
+      var d = edit || { title: '', cats: [], classes: [] };
       form.innerHTML = '<form class="dc-form">' +
         (edit ? '<p class="dc-lb">「' + esc(edit.title) + '」 고치기</p><label class="dc-lb" for="dc-title">제목</label><input class="dc-in" id="dc-title" maxlength="80" value="' + esc(d.title) + '">'
           : '<p class="dc-lb">' + esc(monthName(month)) + '에 올리기</p><label class="dc-lb" for="dc-file">PDF 파일 (여러 개 가능, 한 개 50MB까지)</label><input class="dc-in" id="dc-file" type="file" accept="application/pdf,.pdf" multiple><p class="dc-note">제목은 파일 이름으로 들어갑니다. 올린 뒤 「고치기」에서 바꿀 수 있어요.</p>') +
-        '<span class="dc-lb">분류</span><div class="dc-chips">' + data.cats.map(function (c) { return '<label class="dc-check"><input type="radio" name="cat" value="' + esc(c) + '"' + (d.cat === c ? ' checked' : '') + '><span>' + esc(c) + '</span></label>'; }).join('') + '</div>' +
+        '<span class="dc-lb">분류 <em>(여러 개 고를 수 있습니다)</em></span><div class="dc-chips">' + data.cats.map(function (c) { return '<label class="dc-check"><input type="checkbox" name="cat" value="' + esc(c) + '"' + (catsOf(d).indexOf(c) >= 0 ? ' checked' : '') + '><span>' + esc(c) + '</span></label>'; }).join('') + '</div>' +
         '<span class="dc-lb">볼 수 있는 반 <em>(아무것도 안 고르면 모든 원생)</em></span><div class="dc-chips">' + data.classes.map(function (c) { return '<label class="dc-check"><input type="checkbox" name="cls" value="' + esc(c.code) + '"' + ((d.classes || []).indexOf(c.code) >= 0 ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>'; }).join('') + '</div>' +
         '<label class="dc-lb" for="dc-until">받을 수 있는 기한 <em>(비우면 계속)</em></label><input class="dc-in" id="dc-until" type="date" value="' + esc(d.until || '') + '">' +
         '<p class="dc-msg" role="status"></p><div class="dc-foot"><button type="submit" class="dc-btn">' + (edit ? '저장' : '올리기') + '</button>' + (edit ? '<button type="button" class="dc-btn ghost" data-act="cancel">취소</button>' : '') + '</div></form>';
@@ -183,21 +184,21 @@
         data = r.data; drawMonths(); if (!keepForm) drawForm(); drawList();
       });
     }
-    function send(file, cat, classes, until, say) {
+    function send(file, cats, classes, until, say) {
       return call('docUpload', { name: file.name, size: file.size }).then(function (u) {
         if (!u.ok) return u;
         say('올리는 중');
         return fetch(u.data.url, { method: 'PUT', headers: { 'content-type': 'application/pdf' }, body: file }).then(function (res) {
           if (!res.ok) return { ok: false, error: '파일을 올리지 못했어요 (' + res.status + ').' };
-          return call('docSave', { id: u.data.id, title: file.name.replace(/\.pdf$/i, '').normalize('NFC').slice(0, 80), cat: cat, classes: classes, month: month, until: until });
+          return call('docSave', { id: u.data.id, title: file.name.replace(/\.pdf$/i, '').normalize('NFC').slice(0, 80), cats: cats, classes: classes, month: month, until: until });
         }, function () { return { ok: false, error: '인터넷 연결을 확인해 주세요.' }; });
       });
     }
     function submit(f) {
-      var msg = f.querySelector('.dc-msg'), cat = (f.querySelector('[name=cat]:checked') || {}).value || '';
+      var msg = f.querySelector('.dc-msg'), cats = Array.prototype.map.call(f.querySelectorAll('[name=cat]:checked'), function (x) { return x.value; });
       var classes = [].map.call(f.querySelectorAll('[name=cls]:checked'), function (x) { return x.value; }), until = f.querySelector('#dc-until').value;
       var say = function (t, bad) { msg.className = 'dc-msg' + (bad ? ' err' : ''); msg.textContent = t; };
-      if (!cat) return say('분류를 골라 주세요.', true);
+      if (!cats.length) return say('분류를 골라 주세요.', true);
       var files = edit ? [] : [].slice.call(f.querySelector('#dc-file').files);
       if (!edit && !files.length) return say('PDF 파일을 골라 주세요.', true);
       var big = files.filter(function (x) { return x.size > MAX; })[0];
@@ -205,7 +206,7 @@
       var btn = f.querySelector('[type=submit]'); busy = true; btn.disabled = true;
       var done = function (bad) { busy = false; btn.disabled = false; if (bad) say(bad, true); };
       if (edit) {
-        return void call('docSave', { id: edit.id, title: f.querySelector('#dc-title').value, cat: cat, classes: classes, month: month, until: until }).then(function (r) {
+        return void call('docSave', { id: edit.id, title: f.querySelector('#dc-title').value, cats: cats, classes: classes, month: month, until: until }).then(function (r) {
           if (!r.ok) return done(errText(r));
           busy = false; edit = null; load();
         });
@@ -215,7 +216,7 @@
         if (i >= files.length) { busy = false; load().then(function () { var m = form.querySelector('.dc-msg'); if (m) m.textContent = files.length + '개를 올렸어요.'; }); return; }
         var file = files[i], head = (i + 1) + '/' + files.length + ' ' + file.name;
         say(head + ' — 준비 중');
-        send(file, cat, classes, until, function (t) { say(head + ' — ' + t); }).then(function (r) {
+        send(file, cats, classes, until, function (t) { say(head + ' — ' + t); }).then(function (r) {
           if (!r.ok) { done(head + ': ' + errText(r) + (i ? ' (앞의 ' + i + '개는 올라갔어요)' : '')); load(true); return; }
           i++; next();
         });
