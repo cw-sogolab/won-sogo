@@ -83,7 +83,7 @@
     var w0 = ymd(days[0]), w6 = ymd(days[6]);
     cls.forEach(function (c) {
       (c.hw || []).forEach(function (h) {
-        if (h.practice || h.done) return;
+        if (h.done) return;
         var d = String(h.due || '').slice(0, 10); if (!d || d < w0 || d > w6) return;
         var dd = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
         out.push({ label: '숙제 · ' + h.label, sub: h.overdue ? '마감 지남' : d === t ? '오늘까지' : md(dd) + '까지', done: false, late: !!h.overdue, go: 'grades', at: d + ' ' + String(h.due || '').slice(11, 16) });
@@ -186,7 +186,7 @@
     var cls = (view.classes || []).filter(function (c) { return c.current; });
     var hw = [], tests = [];
     cls.forEach(function (c) {
-      (c.hw || []).forEach(function (h) { if (!h.practice && !h.done) hw.push({ h: h, c: c }); });
+      (c.hw || []).forEach(function (h) { if (!h.done) hw.push({ h: h, c: c }); });   // EJU 기출(답안 입력) 숙제도 (2026-12-23 선생님)
       (c.tests || []).forEach(function (t) { if (!(c.kind === '단풀' && /EJU 기출/.test(t.label))) tests.push({ t: t, c: c }); });   // 단풀반 EJU 기출은 숙제
     });
     hw.sort(function (a, b) { return String(a.h.due || '9').localeCompare(String(b.h.due || '9')); });
