@@ -597,6 +597,23 @@ t('이 반 정답률·누적 정답률(같은 이름·같은 정답의 다른 �
   assert.strictEqual(Logic.itemStats(B, 'E6').cum.n, 2, '다른 시험은 따로');
   assert.strictEqual(Logic.itemStats(B, 'nope'), null);
 });
+t('이번 달 문항 분석: 지금 반에 없는 학생은 「이 반」에서 빠지고 누적에는 남음 · 지난달은 그대로', () => {
+  const e = Mock.seed(Mock.createEnv()), B = Logic.handle(e, 'adminLogin', { password: 'demo', dev: 'left' }).data.boot;
+  const ex = B.exams.find(x => x.id === 'E5'), who = B.results.filter(r => r.exam === 'E5').map(r => r.code);
+  const run = (today, classes, only, active) => Logic.itemStats(Object.assign({}, B, { today,
+    students: B.students.map(s => who.includes(s.code) ? Object.assign({}, s, s.code === who[0] ? { classes, active: active !== false } : { classes: ['SJ-D'] }) : s) }), 'E5', only);
+  const now = ex.month + '-28', n = who.length, cum = run(now, ['SJ-D']).cum.n;
+  assert.strictEqual(run(now, ['SJ-D']).here.n, n, '모두 반에 있음');
+  const out = run(now, []); assert.strictEqual(out.here.n, n - 1); assert.strictEqual(out.items[0].here.t, n - 1); assert.strictEqual(out.cum.n, cum, '누적은 그대로');
+  assert.strictEqual(run(now, ['SJ-D'], '', false).here.n, n - 1, '차단된 학생도 빠짐');
+  assert.strictEqual(run(now, ['GN-HM']).here.n, n - 1, '다른 종류 반으로 옮김');
+  assert.strictEqual(run(now, ['SJ-E']).here.n, n, '실전반끼리 옮기면 통합에는 남음');
+  assert.strictEqual(run(now, ['SJ-E'], 'SJ-D').here.n, n - 1, '한 반만 볼 때는 빠짐');
+  assert.strictEqual(run('2099-01-05', []).here.n, n, '지난달은 그때 기록 그대로');
+  const H = Object.assign({}, B, { today: now, homework: [{ id: 'HL', cls: 'SJ-D', month: ex.month, label: '숙제', total: 10 }],
+    hwSubs: who.map(c => ({ hw: 'HL', code: c, count: 8, wrong: [], answers: '' })), students: B.students.map(s => who.includes(s.code) ? Object.assign({}, s, { classes: s.code === who[0] ? [] : ['SJ-D'] }) : s) });
+  const h = Logic.itemStats(H, 'hw:HL'); assert.deepStrictEqual([h.here.n, h.cum.n], [n - 1, n], '숙제도 같은 기준');
+});
 console.log('단풀반 EJU 기출 입력');
 t('단풀반 학생만, 정답은 안 보냄, 선생님 입력과 같은 시험결과에 저장, 시험 자동 등록, 한 번만 냄(두 번째는 막힘), 사진·개수로는 못 냄', () => {
   const e = Mock.seed(Mock.createEnv()), T = e._tables, R = (a, p) => Logic.handle(e, a, p);
