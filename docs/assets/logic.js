@@ -17,6 +17,7 @@ var Logic = (function () {
   var C = null;
   function S(v) { return v === null || v === undefined ? '' : String(v); }
   function loadCore() { if (!C) C = (typeof Core !== 'undefined') ? Core : require('./core.js'); }
+  function loadPlan() { return typeof Plan !== 'undefined' ? Plan : typeof require === 'function' ? require('./plan.js') : null; }   // 강의계획서 계산 (서버는 engine.js 에 같이 들어 있음)
 
   /** 시트(탭) 이름과 열 — Code.gs 초기 설정이 이대로 만듭니다. 열 이름을 바꾸면 기존 시트도 같이 바꿔야 합니다. */
   var TABLES = {
@@ -59,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'd90b49b381';
+  var VERSION = '859647cc5d';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1246,7 +1247,8 @@ var Logic = (function () {
   function classMonths(env, cc) {
     return memo('classMonths:' + cc, function () {
       var c = classes(env).filter(function (x) { return x.code === cc; })[0];
-      return c ? curriculumOf(env, c, planBank(env), calendar(env)) : [];
+      var bank = planBank(env), cal = calendar(env);
+      return c ? autoMonths(env, c, curriculumOf(env, c, bank, cal), cal, bank) : [];
     });
   }
   /** 오늘 내 반에 수업이 있는지: 이번 달 수업계획서의 수업 날짜(휴강 뺌). 계획서가 없는 반은 반의 요일(「화목 20:20」)로 */
@@ -1261,15 +1263,28 @@ var Logic = (function () {
     });
   }
   function isEju(label) { return /EJU 기출/.test(S(label)); }
-  /** 이번 달 수업계획서가 없으면 연간 계획표(달력)와 반의 요일로 회차 날짜만 만듦 (2026-12-23 선생님) */
-  function calendarMonth(env, c, months, cal) {
-    var cur = courseMonth(env);
-    if (!cal[cur] || months.some(function (m) { return m.month === cur && m.rows.length; })) return months;
-    var days = C.lessons(cur, C.classDays(c.time).days, cal);
-    if (!days.length) return months;
-    var made = { month: cur, subj: subjShow(subjInClass(env, c.code, cur)), head: null, cal: { start: cal[cur].start, end: cal[cur].end, off: cal[cur].off.slice() },
-      rows: days.map(function (d, i) { return { round: String(i + 1), date: d, content: '', range: '', homework: '' }; }) };
-    return months.filter(function (m) { return m.month !== cur; }).concat(made).sort(function (a, b) { return b.month.localeCompare(a.month); });
+  /** 수업계획서가 없는 달은 연간 계획표(달력)와 반의 요일로 회차를 만들고, 내용은 같은 과목의 지난 계획서를 그 달 횟수에 맞춰 채움 (2026-12-23 선생님: 이제 계획서를 따로 안 올림 — Plan.build 와 같은 계산).
+   *  2026-11 부터 이번 달까지. 지난 달은 과목을 알 때(실전은 그 달 시험·숙제가 있을 때)만. 쪽수는 옛 교재 것이라 비움 */
+  var AUTO_FROM = '2026-11';
+  function autoMonths(env, c, months, cal, bank) {
+    var cur = courseMonth(env), out = months;
+    Object.keys(cal).forEach(function (ym) {
+      if (!/^\d{4}-\d{2}$/.test(ym) || ym > cur || (ym < AUTO_FROM && ym !== cur)) return;
+      if (months.some(function (m) { return m.month === ym && m.rows.length; })) return;
+      var days = C.lessons(ym, C.classDays(c.time).days, cal); if (!days.length) return;
+      var subj = c.kind === '실전' ? '' : subjInClass(env, c.code, ym);
+      if (ym !== cur && !subj && !(c.kind === '실전' && exams(env).concat(homework(env)).some(function (x) { return x.cls === c.code && x.month === ym; }))) return;
+      var txt = [], P = loadPlan();
+      if (c.kind === '실전') txt = days.map(function () { return { content: '실전 문제 풀이 및 해설' }; });
+      else if (subj && P) {
+        var same = bank.rows.filter(function (r) { return r['월'] < ym && subjNorm(r['과목']) === subj; }).map(function (r) { var o = {}; for (var k in r) o[k] = r[k]; o['과목'] = subj; return o; });
+        if (same.some(function (r) { return r['반종류'] === c.kind; })) txt = P.lines(same, c.kind, subj, days.length);
+      }
+      var made = { month: ym, subj: subjShow(subj), head: null, cal: { start: cal[ym].start, end: cal[ym].end, off: cal[ym].off.slice() },
+        rows: days.map(function (d, i) { var x = txt[i] || {}; return { round: ('0' + (i + 1)).slice(-2), date: d, content: S(x.content), range: '', homework: S(x.hw) }; }) };
+      out = out.filter(function (m) { return m.month !== ym; }).concat(made);
+    });
+    return out === months ? months : out.sort(function (a, b) { return b.month.localeCompare(a.month); });
   }
   /** 개념반 수업 맵: 지난 회차마다 그 주차의 숙제·소테스트를 냈는지(sub 'yes'|'no'|''), 달마다 안 낸 개수(miss). 주 2회 = 1·2회가 1주차, 4주차에 월말 포함.
    *  숙제는 마감이 지나야, 시험은 반에 점수가 들어온 뒤에야 「안 냄」 */
@@ -1350,7 +1365,7 @@ var Logic = (function () {
     stu.classes.forEach(function (code) {
       var c = classes(env).filter(function (x) { return x.code === code; })[0];
       if (!c || !c.active) return;
-      var months = calendarMonth(env, c, curriculumOf(env, c, bank, cal), cal), done = {};
+      var months = autoMonths(env, c, curriculumOf(env, c, bank, cal), cal, bank), done = {};
       completions(env, stu).forEach(function (x) { done[x.cls + '|' + x.month] = 1; });
       months.forEach(function (m) {
         m.full = !!done[c.code + '|' + m.month];   // 완강 여부는 서버가 판정(화면은 그대로 보여 줌)
