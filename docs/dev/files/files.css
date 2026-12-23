@@ -33,4 +33,11 @@
 .dc-msg{margin:4px 0;min-height:20px;font-size:13.5px;color:var(--pt-d)}
 .dc-msg.err{color:var(--warn)}
 .dc-foot{display:flex;gap:8px}
+.dc-month{margin:18px 0 8px;font-size:17px;font-weight:800}
+.dc-pw{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.dc-pw .dc-in{flex:1;min-width:0}
+.dc-pw .dc-msg{width:100%;margin:0}
+.dc-line{display:flex;gap:6px}
+.dc-line .dc-in{flex:1;min-width:0}
+.dc-line .dc-btn{height:44px}
 .dc-admin{max-width:900px}

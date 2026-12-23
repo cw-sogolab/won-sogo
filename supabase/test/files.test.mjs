@@ -2,40 +2,73 @@
 import assert from 'node:assert';
 import * as files from '../functions/api-dev/files.js';
 
-let kv = '', sizes = {}, n = 0;
+const kv = {}, sizes = {}, tried = {};
+let n = 0, month = '2026-12';
+let rows = [{ code: 'AA000111', cls: 'A' }, { code: 'BB000222', cls: 'B' }];
 const q = async (sql, params) => {
-  if (sql.startsWith('select v')) return kv ? [{ v: kv }] : [];
-  if (sql.startsWith('insert')) { kv = params[0]; return []; }
+  if (sql.startsWith('select v')) return kv[params[0]] ? [{ v: kv[params[0]] }] : [];
+  if (sql.startsWith('insert')) { kv[params[0]] = params[1]; return []; }
+  if (sql.includes('"수강"')) return rows;
   return [{ code: 'A', name: '개념반', active: 'Y' }, { code: 'X', name: '옛 반', active: 'N' }];
 };
 const blobs = { ensure: async () => {}, uploadUrl: async (p) => 'up:' + p, size: async (p) => sizes[p] || 0, url: async (p) => 'get:' + p, remove: async (p) => { delete sizes[p]; } };
-const who = async (tok) => tok === 'a' ? { ok: true, data: { classes: ['A'] } } : tok === 'b' ? { ok: true, data: { classes: ['B'] } } : { ok: false, error: '다시 로그인해 주세요.', needLogin: true };
-const h = (a, p) => files.handle(a, p, { q, blobs, who, isAdmin: async (t) => t === 'T', now: () => '2026-12-23 10:00', uuid: () => 'abcdef000' + (++n) + '-1111-2222-3333-444444444444' });
+const who = async (tok) => {
+  const code = { a: 'AA000111', b: 'BB000222', c: 'CC000333' }[tok], r = rows.find((x) => x.code === code);
+  return code ? { ok: true, data: { code, classes: r ? r.cls.split(',') : [], month } } : { ok: false, error: '다시 로그인해 주세요.', needLogin: true };
+};
+const h = (a, p) => files.handle(a, p, { q, blobs, who, isAdmin: async (t) => t === 'T', month: async () => month, tries: async (c) => (tried[c] = (tried[c] || 0) + 1), now: () => '2026-12-23 10:00', uuid: () => 'abcdef000' + (++n) + '-1111-2222-3333-444444444444' });
+const ids = async (tok) => (await h('docList', { tok })).data.map((d) => d.id);
 
-const up = async (title, classes) => {
+const up = async (title, classes, m) => {
   const u = await h('docUpload', { token: 'T', name: title + '.pdf', size: 1000 });
   assert.ok(u.ok, u.error);
-  assert.ok(!(await h('docSave', { token: 'T', id: u.data.id, title, cat: '지리', classes })).ok, '올라가기 전에는 저장 안 됨');
+  assert.ok(!(await h('docSave', { token: 'T', id: u.data.id, title, cat: '지리', classes, month: m })).ok, '올라가기 전에는 저장 안 됨');
   sizes[u.data.id + '.pdf'] = 1000;
-  assert.ok((await h('docSave', { token: 'T', id: u.data.id, title, cat: '지리', classes })).ok);
+  const r = await h('docSave', { token: 'T', id: u.data.id, title, cat: '지리', classes, month: m });
+  assert.ok(r.ok, r.error);
   return u.data.id;
 };
-const all = await up('세계지리', []), onlyB = await up('B반 자료', ['B']);
-assert.deepStrictEqual((await h('docList', { tok: 'a' })).data.map((d) => d.id), [all], '반이 다르면 안 보임');
-assert.strictEqual((await h('docList', { tok: 'b' })).data.length, 2);
-assert.ok(!('classes' in (await h('docList', { tok: 'b' })).data[0]), '학생 응답에 반 목록 없음');
+assert.ok(!(await h('docPassword', { token: 'T', month: '2026-12', pw: '한글비번' })).ok);
+assert.ok(!(await h('docPassword', { token: 'T', month: '2026-12', pw: 'ab' })).ok);
+const u0 = await h('docUpload', { token: 'T', name: 'x.pdf', size: 1 });
+sizes[u0.data.id + '.pdf'] = 1;
+assert.ok(!(await h('docSave', { token: 'T', id: u0.data.id, title: 'x', cat: '지리', month: '2026-12' })).ok, '비밀번호 없는 달에는 못 올림');
+assert.ok((await h('docPassword', { token: 'T', month: '2026-12', pw: 'dec1234' })).ok);
+assert.ok((await h('docPassword', { token: 'T', month: '2027-01', pw: 'jan1234' })).ok);
+
+const all = await up('상시 자료', [], ''), onlyB = await up('B반 자료', ['B'], ''), dec = await up('12월', [], '2026-12'), jan = await up('1월', [], '2027-01');
+assert.deepStrictEqual(await ids('a'), [dec, all], '12월 수강생: 상시 + 12월 (다른 반·다음 달은 안 보임)');
+assert.deepStrictEqual(await ids('b'), [dec, onlyB, all]);
+assert.deepStrictEqual(await ids('c'), [], '지금 반이 없으면 아무것도 안 보임');
 assert.strictEqual((await h('docList', { tok: 'x' })).needLogin, true);
-assert.ok(!(await h('docUrl', { tok: 'a', id: onlyB })).ok, '다른 반 자료는 못 받음');
-assert.strictEqual((await h('docUrl', { tok: 'a', id: all })).data.url, 'get:' + all + '.pdf');
-assert.strictEqual((await h('docUrl', { token: 'T', id: onlyB })).data.url, 'get:' + onlyB + '.pdf');
+
+assert.strictEqual((await h('docUrl', { tok: 'a', id: dec, pw: 'no' })).badPw, true);
+const got = (await h('docUrl', { tok: 'a', id: dec, pw: 'dec1234' })).data;
+assert.deepStrictEqual(got, { url: 'get:' + dec + '.pdf', name: '12월.pdf', stamp: 'AA000***' });
+assert.ok((await h('docUrl', { tok: 'a', id: all })).ok, '상시 비밀번호가 없으면 바로');
+assert.ok(!(await h('docUrl', { tok: 'a', id: jan, pw: 'jan1234' })).ok, '등록 안 한 달은 비밀번호를 알아도 못 받음');
+assert.ok(!(await h('docUrl', { tok: 'a', id: onlyB })).ok);
+for (let i = 0; i < 12; i++) await h('docUrl', { tok: 'a', id: dec, pw: 'no' });
+assert.ok(/10분/.test((await h('docUrl', { tok: 'a', id: dec, pw: 'dec1234' })).error), '너무 많이 틀리면 막힘');
+
+// 다음 달: A 는 그만두고, C 가 새로 등록
+month = '2027-01';
+rows = [{ code: 'BB000222', cls: 'B' }, { code: 'CC000333', cls: 'A' }];
+assert.deepStrictEqual(await ids('c'), [jan, all], '새 학생은 지난달 자료가 안 보임');
+assert.deepStrictEqual(await ids('b'), [jan, dec, onlyB, all], '계속 다닌 학생은 둘 다');
+assert.deepStrictEqual(await ids('a'), [dec], '그만둔 학생에게는 다녔던 달만 남음');
+// 강사가 지금 명단으로 다시 저장
+assert.strictEqual((await h('docEnroll', { token: 'T', month: '2026-12' })).data.count, 2);
+assert.deepStrictEqual(await ids('a'), []);
+
+for (const a of ['docAdminList', 'docUpload', 'docSave', 'docDelete', 'docPassword', 'docEnroll']) assert.strictEqual((await h(a, { tok: 'a' })).needLogin, true, a);
 assert.strictEqual((await h('docUrl', { token: 'bad', id: all, tok: 'a' })).needLogin, true);
-for (const a of ['docAdminList', 'docUpload', 'docSave', 'docDelete']) assert.strictEqual((await h(a, { tok: 'a' })).needLogin, true, a);
+assert.strictEqual((await h('docUrl', { token: 'T', id: jan })).data.url, 'get:' + jan + '.pdf');
 assert.ok(!(await h('docUpload', { token: 'T', name: 'a.exe', size: 1 })).ok);
 assert.ok(!(await h('docUpload', { token: 'T', name: 'a.pdf', size: files.MAX_BYTES + 1 })).ok);
-assert.deepStrictEqual((await h('docAdminList', { token: 'T' })).data.classes, [{ code: 'A', name: '개념반' }]);
-assert.ok((await h('docSave', { token: 'T', id: onlyB, title: '새 제목', cat: '기타', classes: [] })).ok);
-assert.strictEqual((await h('docList', { tok: 'a' })).data.length, 2);
+const adm = (await h('docAdminList', { token: 'T' })).data;
+assert.deepStrictEqual(adm.classes, [{ code: 'A', name: '개념반' }]);
+assert.strictEqual(adm.passwords['2027-01'], 'jan1234');
 assert.ok((await h('docDelete', { token: 'T', id: all })).ok);
-assert.strictEqual((await h('docList', { tok: 'a' })).data.length, 1);
 assert.ok(!sizes[all + '.pdf'], '파일도 지움');
 console.log('files.test 통과');

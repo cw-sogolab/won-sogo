@@ -1,39 +1,95 @@
 // 자료실 (2026-12-23 선생님): 수업 때 배부하는 PDF. 파일은 비공개 Storage 버킷 materials, 목록은 kv_props 'DOCS'(JSON).
 // 원생만 받음(원외생·퇴원 제외) · 반을 고른 자료는 그 반만. 받기 주소는 잠깐(5분) 쓰는 서명 주소. 저장소(GitHub)는 공개라 파일을 거기 두지 않음.
+// 달이 있는 자료: 그 달에 수강한 학생만 보고, 그 달 비밀번호를 맞혀야 받음. 화면이 받은 PDF 에 번호를 찍고 그 비밀번호로 잠금.
+// 달별 수강생(kv_props 'DOC_ENROLL')은 그 달에 누가 자료실을 열 때마다 「수강」 표를 보태 적어 둠(수강 표는 지금 반만 남아서). 강사가 지금 명단으로 다시 저장할 수 있음.
 export const CATS = ['지리', '역사', '정치', '경제', '현대사회', '단어', '기타'];
 export const MAX_BYTES = 50 * 1024 * 1024;
-export const ACTIONS = ['docList', 'docUrl', 'docAdminList', 'docUpload', 'docSave', 'docDelete'];
+export const ACTIONS = ['docList', 'docUrl', 'docAdminList', 'docUpload', 'docSave', 'docDelete', 'docPassword', 'docEnroll'];
 const fail = (error, more) => Object.assign({ ok: false, error }, more);
 const ok = (data) => ({ ok: true, data });
 const S = (v) => String(v == null ? '' : v);
 
-async function load(q) {
-  const r = await q("select v from public.kv_props where k='DOCS'");
-  try { const a = JSON.parse(r.length ? r[0].v : '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+async function prop(q, k, empty) {
+  const r = await q('select v from public.kv_props where k=$1', [k]);
+  try { const v = JSON.parse(r.length ? r[0].v : ''); return v && typeof v === 'object' ? v : empty; } catch { return empty; }
 }
-const store = (q, list) => q("insert into public.kv_props(k,v) values('DOCS',$1) on conflict(k) do update set v=excluded.v", [JSON.stringify(list)]);
+const setProp = (q, k, v) => q('insert into public.kv_props(k,v) values($1,$2) on conflict(k) do update set v=excluded.v', [k, JSON.stringify(v)]);
+const load = async (q) => { const a = await prop(q, 'DOCS', []); return Array.isArray(a) ? a : []; };
+const store = (q, list) => setProp(q, 'DOCS', list);
 const pathOf = (id) => id + '.pdf';
-const pub = (d) => ({ id: d.id, title: d.title, cat: d.cat, size: d.size, at: d.at });
-const sees = (d, classes) => !d.classes.length || d.classes.some((c) => classes.indexOf(c) >= 0);
+const pub = (d, pws) => ({ id: d.id, title: d.title, cat: d.cat, size: d.size, at: d.at, month: d.month || '', lock: !!pws[d.month || 'all'] });
+const fits = (d, classes) => classes.length > 0 && (!d.classes.length || d.classes.some((c) => classes.indexOf(c) >= 0));
+const MONTH = /^20\d\d-(0[1-9]|1[0-2])$/;
+export const PW = /^[A-Za-z0-9!@#$%^&*._-]{4,20}$/;   // PDF 암호는 영문·숫자만 (한글은 일부 앱에서 안 열림)
 
-/** deps: q(SQL) · blobs{ensure,uploadUrl,size,url,remove} · isAdmin(token) · who(tok) = 엔진 docWho 응답 · now() 'YYYY-MM-DD HH:MM' · uuid() */
-export async function handle(action, p, { q, blobs, isAdmin, who, now, uuid }) {
+/** 「수강」 표 → {번호: [반]} */
+async function roster(q) {
+  const out = {};
+  (await q('select "번호" as code, "반코드" as cls from public."수강" order by id')).forEach((r) => {
+    const code = S(r.code).toUpperCase().replace(/[^A-Z0-9]/g, ''), cls = S(r.cls).split(',').map((x) => x.trim()).filter(Boolean);
+    if (code && cls.length) out[code] = cls;
+  });
+  return out;
+}
+/** 이번 달 수강생을 보태 적음 (반이 바뀐 학생은 옛 반도 남김) */
+async function remember(q, month) {
+  const all = await prop(q, 'DOC_ENROLL', {}), cur = all[month] || {}, now = await roster(q);
+  let changed = false;
+  for (const code in now) {
+    const merged = [...new Set([...(cur[code] || []), ...now[code]])];
+    if (merged.length !== (cur[code] || []).length) { cur[code] = merged; changed = true; }
+  }
+  if (changed) { all[month] = cur; await setProp(q, 'DOC_ENROLL', all); }
+  return all;
+}
+
+/** deps: q(SQL) · blobs{ensure,uploadUrl,size,url,remove} · isAdmin(token) · who(tok) = 엔진 docWho · month() 수업 기준 이번 달 · tries(번호) 비밀번호 시도 횟수 · now() · uuid() */
+export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, now, uuid }) {
   p = p || {};
   const admin = !!S(p.token) && await isAdmin(S(p.token));
   if (action === 'docList' || (action === 'docUrl' && !admin)) {
     if (action === 'docUrl' && p.token) return fail('관리자 로그인이 필요해요.', { needLogin: true });
     const w = await who(S(p.tok));
     if (!w.ok) return w;
-    const mine = (await load(q)).filter((d) => sees(d, w.data.classes));
-    if (action === 'docList') return ok(mine.map(pub).reverse());
+    const { code, classes } = w.data, thisMonth = w.data.month, enroll = await remember(q, thisMonth), pws = await prop(q, 'DOC_PW', {});
+    const sees = (d) => !d.month ? fits(d, classes) : fits(d, (enroll[d.month] || {})[code] || []) || (d.month === thisMonth && fits(d, classes));
+    const mine = (await load(q)).filter(sees);
+    if (action === 'docList') return ok(mine.map((d) => pub(d, pws)).reverse());
     const d = mine.find((x) => x.id === S(p.id));
-    return d ? ok({ url: await blobs.url(pathOf(d.id), d.title + '.pdf') }) : fail('이 자료를 찾지 못했어요.');
+    if (!d) return fail('이 자료를 찾지 못했어요.');
+    const pw = pws[d.month || 'all'] || '';
+    if (pw) {
+      if (await tries(code) > 10) return fail('비밀번호를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.');
+      if (S(p.pw) !== pw) return fail('비밀번호가 달라요.', { badPw: true });
+    } else if (d.month) return fail('이 달 비밀번호가 아직 정해지지 않았어요. 선생님께 말해 주세요.');
+    // 번호는 로그인 열쇠이기도 해서 뒤 3자리는 가려 찍음
+    return ok({ url: await blobs.url(pathOf(d.id), d.title + '.pdf'), name: d.title + '.pdf', stamp: code.slice(0, -3) + '***' });
   }
   if (!admin) return fail('관리자 로그인이 필요해요.', { needLogin: true });
   const list = await load(q);
   if (action === 'docAdminList') {
+    const thisMonth = await month(), enroll = await remember(q, thisMonth), pws = await prop(q, 'DOC_PW', {});
     const cls = await q('select "반코드" as code, "반이름" as name, "활성" as active from public."반" order by id');
-    return ok({ docs: list.slice().reverse(), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name) })), cats: CATS });
+    const counts = {};
+    for (const m in enroll) counts[m] = Object.keys(enroll[m]).length;
+    return ok({ docs: list.slice().reverse(), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name) })), cats: CATS, month: thisMonth, passwords: pws, counts });
+  }
+  if (action === 'docPassword') {
+    const m = S(p.month), pw = S(p.pw).trim();
+    if (m !== 'all' && !MONTH.test(m)) return fail('달을 골라 주세요.');
+    if (pw && !PW.test(pw)) return fail('비밀번호는 영문·숫자 4~20자로 정해 주세요.');
+    const pws = await prop(q, 'DOC_PW', {});
+    if (pw) pws[m] = pw; else delete pws[m];
+    await setProp(q, 'DOC_PW', pws);
+    return ok({});
+  }
+  if (action === 'docEnroll') {
+    const m = S(p.month);
+    if (!MONTH.test(m)) return fail('달을 골라 주세요.');
+    const all = await prop(q, 'DOC_ENROLL', {});
+    all[m] = await roster(q);
+    await setProp(q, 'DOC_ENROLL', all);
+    return ok({ count: Object.keys(all[m]).length });
   }
   if (action === 'docUrl') {
     const d = list.find((x) => x.id === S(p.id));
@@ -48,16 +104,18 @@ export async function handle(action, p, { q, blobs, isAdmin, who, now, uuid }) {
     return ok({ id, url: await blobs.uploadUrl(pathOf(id)) });
   }
   if (action === 'docSave') {
-    const id = S(p.id), title = S(p.title).trim(), cat = S(p.cat), classes = Array.isArray(p.classes) ? p.classes.map(S).filter(Boolean).slice(0, 50) : [];
+    const id = S(p.id), title = S(p.title).trim(), cat = S(p.cat), classes = Array.isArray(p.classes) ? p.classes.map(S).filter(Boolean).slice(0, 50) : [], m = S(p.month);
     if (!/^D[0-9a-zA-Z]{6,40}$/.test(id)) return fail('파일을 다시 골라 주세요.');
     if (!title || title.length > 80) return fail('제목은 1~80자로 적어 주세요.');
     if (CATS.indexOf(cat) < 0) return fail('분류를 골라 주세요.');
+    if (m && !MONTH.test(m)) return fail('달을 다시 골라 주세요.');
+    if (m && !(await prop(q, 'DOC_PW', {}))[m]) return fail('이 달 비밀번호를 먼저 정해 주세요.');
     const old = list.find((x) => x.id === id);
-    if (old) Object.assign(old, { title, cat, classes });
+    if (old) Object.assign(old, { title, cat, classes, month: m });
     else {
       const size = await blobs.size(pathOf(id));
       if (!size) return fail('파일이 다 올라가지 않았어요. 다시 올려 주세요.');
-      list.push({ id, title, cat, classes, size, at: now() });
+      list.push({ id, title, cat, classes, month: m, size, at: now() });
     }
     await store(q, list);
     return ok({ id });

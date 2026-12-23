@@ -143,6 +143,10 @@ Deno.serve(async (req) => {
   try {
     if (files.ACTIONS.includes(action)) return json(await files.handle(action, payload, {
       q, blobs, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
+      month: async () => ((await run("docMonth", { token: (payload as { token?: string }).token })) as { data: { month: string } }).data.month,
+      tries: async (code: string) => Number((await q(`insert into public.kv_cache(k,v,exp) values($1,'1',now()+interval '10 minutes')
+        on conflict(k) do update set v=case when public.kv_cache.exp>now() then (public.kv_cache.v::int+1)::text else '1' end,
+        exp=case when public.kv_cache.exp>now() then public.kv_cache.exp else excluded.exp end returning v`, ["docpw:" + code]))[0].v),
       now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
     }));
     return json(await run(action, payload, { write: WRITES.has(action) }));

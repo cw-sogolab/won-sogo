@@ -9,8 +9,47 @@
   function day(at) { var m = /^\d{4}-(\d\d)-(\d\d)/.exec(at || ''); return m ? Number(m[1]) + '/' + Number(m[2]) : ''; }
   function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
   if (!document.querySelector('link[data-dc]')) {
-    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20261223p'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20261223q'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
   }
+  function monthName(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5)) + '월' : '상시 자료'; }
+  /* 받은 PDF 에 번호를 찍고(연한 대각선 + 아래 한 줄), 비밀번호가 있으면 그 비밀번호로 잠금. 라이브러리는 받을 때만 불러옴 */
+  var LIB = { src: 'https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js', sri: 'sha384-BcRbGROz3cx4LSKcOw2L5YxAxiJPWIEmXRMrYbXu87aSiU5uMQ4qB9v8FEjrBhhq' }, libP = null;
+  function lib() {
+    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+    return libP || (libP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = LIB.src; s.integrity = LIB.sri; s.crossOrigin = 'anonymous';
+      s.onload = function () { res(window.PDFLib); }; s.onerror = function () { libP = null; s.remove(); rej(new Error('lib')); }; document.head.appendChild(s);
+    }));
+  }
+  function stampPdf(bytes, text, pw) {
+    return lib().then(function (L) {
+      return L.PDFDocument.load(bytes).then(function (doc) {
+        return doc.embedFont(L.StandardFonts.HelveticaBold).then(function (font) {
+          doc.getPages().forEach(function (page) {
+            var box = page.getCropBox(), w = box.width, h = box.height, turn = ((page.getRotation().angle % 360) + 360) % 360;
+            var vw = turn % 180 ? h : w, vh = turn % 180 ? w : h;   // 화면에 보이는 가로·세로
+            // (u,v) = 보이는 화면의 왼쪽 아래 기준 → PDF 좌표
+            var at = function (u, v) { return turn === 90 ? [box.x + w - v, box.y + u] : turn === 180 ? [box.x + w - u, box.y + h - v] : turn === 270 ? [box.x + v, box.y + h - u] : [box.x + u, box.y + v]; };
+            var write = function (u, v, size, deg, opacity) {
+              var p = at(u, v);
+              page.drawText(text, { x: p[0], y: p[1], size: size, font: font, color: L.rgb(0.35, 0.35, 0.4), rotate: L.degrees(deg + turn), opacity: opacity });
+            };
+            var big = Math.min(vw, vh) / 9, len = font.widthOfTextAtSize(text, big), c = Math.cos(Math.PI / 4);
+            [0.3, 0.7].forEach(function (f) { write(vw / 2 - len * c / 2, vh * f - len * c / 2, big, 45, 0.13); });
+            write(14, 10, 9, 0, 0.6);
+          });
+          if (pw) doc.encrypt({ userPassword: pw, ownerPassword: Math.random().toString(36).slice(2) + Date.now(), permissions: { printing: 'highResolution', modifying: false, copying: false } });
+          return doc.save();
+        });
+      });
+    });
+  }
+  function save(blob, name) {
+    var a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
   function row(d, buttons, sub) {
     return '<li class="dc-row" data-id="' + esc(d.id) + '"><span class="dc-pdf" aria-hidden="true">PDF</span><span class="dc-tx"><b>' + esc(d.title) + '</b><small>' +
       esc(d.cat) + ' · ' + day(d.at) + ' · ' + sizeText(d.size) + (sub ? ' · ' + esc(sub) : '') + '</small></span>' + buttons + '</li>';
@@ -27,9 +66,9 @@
 
   /* ── 학생 ── */
   function mount(root, o) {
-    var docs = null, cat = '', err = '';
+    var docs = null, cat = '', err = '', pws = {}, asking = '';
     var call = function (a, p) { return o.session.call(a, p); };
-    root.innerHTML = '<div class="dc"><h1>자료실</h1><p class="dc-sub">수업 때 나눠 준 자료를 다시 받을 수 있어요.</p><div data-body></div></div>';
+    root.innerHTML = '<div class="dc"><h1>자료실</h1><p class="dc-sub">수강한 달의 자료를 받을 수 있어요. 비밀번호는 수업에서 알려 드려요. 받은 파일에는 내 번호가 찍혀요.</p><div data-body></div></div>';
     var body = root.querySelector('[data-body]');
     function draw() {
       if (err) { body.innerHTML = '<div class="dc-empty">' + esc(err) + '<br><button type="button" class="dc-btn ghost" data-act="reload">다시 시도</button></div>'; return; }
@@ -39,32 +78,82 @@
       var list = docs.filter(function (d) { return !cat || d.cat === cat; });
       body.innerHTML = (cats.length > 1 ? '<div class="dc-chips">' + [''].concat(cats).map(function (c) {
         return '<button type="button" class="dc-chip" data-cat="' + esc(c) + '" aria-pressed="' + (c === cat) + '">' + esc(c || '전체') + '</button>';
-      }).join('') + '</div>' : '') + '<ul class="dc-list">' + list.map(function (d) { return row(d, '<button type="button" class="dc-btn" data-act="get">받기</button>'); }).join('') + '</ul>';
+      }).join('') + '</div>' : '') + list.map(function (d) { return d.month; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort().reverse().map(function (m) {
+        return '<h2 class="dc-month">' + esc(monthName(m)) + '</h2><ul class="dc-list">' + list.filter(function (d) { return d.month === m; }).map(function (d) {
+          var form = asking === d.id ? '<form class="dc-pw" data-pw><input class="dc-in" type="password" autocomplete="off" maxlength="20" aria-label="비밀번호" placeholder="' + esc(monthName(d.month)) + ' 비밀번호"><button type="submit" class="dc-btn">확인</button><p class="dc-msg err" role="alert"></p></form>' : '';
+          return row(d, '<button type="button" class="dc-btn" data-act="get">' + (d.lock ? '🔒 ' : '') + '받기</button>' + form);
+        }).join('') + '</ul>';
+      }).join('');
+      var input = body.querySelector('[data-pw] input'); if (input) input.focus();
+    }
+    function take(d, li) {
+      var btn = li.querySelector('[data-act=get]'), label = btn.textContent, pw = d.lock ? pws[d.month] : '';
+      var back = function () { btn.disabled = false; btn.textContent = label; };
+      var no = function (t) { back(); window.alert(t); };
+      btn.disabled = true; btn.textContent = '만드는 중';
+      call('docUrl', { id: d.id, pw: pw }).then(function (r) {
+        if (!r.ok) {
+          if (!r.badPw) return no(errText(r));
+          delete pws[d.month]; asking = d.id; draw();
+          var m = body.querySelector('[data-pw] .dc-msg'); if (m) m.textContent = errText(r);
+          return;
+        }
+        fetch(r.data.url).then(function (res) { if (!res.ok) throw new Error('net'); return res.arrayBuffer(); })
+          .then(function (buf) { return stampPdf(buf, r.data.stamp, pw); })
+          .then(function (out) { save(new Blob([out], { type: 'application/pdf' }), r.data.name); back(); })
+          .catch(function () { no('파일을 만들지 못했어요. 잠시 뒤에 다시 해 주세요.'); });
+      });
     }
     function load() {
       err = ''; draw();
       call('docList', {}).then(function (r) { if (r.ok) docs = r.data; else err = errText(r); draw(); });
     }
+    root.onsubmit = function (e) {
+      e.preventDefault();
+      var li = e.target.closest('[data-id]'), d = li && docs.filter(function (x) { return x.id === li.getAttribute('data-id'); })[0], v = e.target.querySelector('input').value.trim();
+      if (!d || !v) return;
+      pws[d.month] = v; asking = ''; draw();
+      take(d, body.querySelector('[data-id="' + d.id + '"]'));
+    };
     root.onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return;
+      var b = e.target.closest('button'); if (!b || b.type === 'submit') return;
       if (b.hasAttribute('data-cat')) { cat = b.getAttribute('data-cat'); draw(); }
       else if (b.getAttribute('data-act') === 'reload') load();
-      else if (b.getAttribute('data-act') === 'get') get(call, b.closest('[data-id]').getAttribute('data-id'), b);
+      else if (b.getAttribute('data-act') === 'get') {
+        var li = b.closest('[data-id]'), d = docs.filter(function (x) { return x.id === li.getAttribute('data-id'); })[0];
+        if (d.lock && !pws[d.month]) { asking = d.id; draw(); } else take(d, li);
+      }
     };
     load();
   }
 
   /* ── 강사 ── */
   function mountAdmin(root, o) {
-    var data = null, edit = null, busy = false;
+    var data = null, edit = null, busy = false, month = '';
     var call = function (a, p) { return o.session.adminCall(a, p).then(function (r) { if (!r.ok && r.needLogin && o.onAuthError) o.onAuthError(); return r; }); };
-    root.innerHTML = '<div class="dc dc-admin"><h1>자료실 관리</h1><p class="dc-sub">수업에서 배부하는 PDF를 올려 두면 원생이 받아 갑니다. 원외생에게는 보이지 않습니다.</p><div data-form></div><div data-list class="dc-empty">불러오는 중…</div></div>';
-    var form = root.querySelector('[data-form]'), list = root.querySelector('[data-list]');
+    root.innerHTML = '<div class="dc dc-admin"><h1>자료실 관리</h1><p class="dc-sub">수업에서 배부하는 PDF를 올려 두면 원생이 받아 갑니다. 원외생에게는 보이지 않습니다.</p><div data-months></div><div data-form></div><div data-list class="dc-empty">불러오는 중…</div></div>';
+    var form = root.querySelector('[data-form]'), list = root.querySelector('[data-list]'), months = root.querySelector('[data-months]');
+    function monthList() {
+      var y = Number(data.month.slice(0, 4)), m = Number(data.month.slice(5)), out = [];
+      for (var i = -1; i <= 3; i++) { var d = new Date(y, m - 1 + i, 1); out.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)); }
+      data.docs.forEach(function (x) { if (x.month && out.indexOf(x.month) < 0) out.push(x.month); });
+      return out.sort();
+    }
+    function drawMonths() {
+      var key = month || 'all';
+      months.innerHTML = '<form class="dc-form" data-month><label class="dc-lb" for="dc-month">달</label><select class="dc-in" id="dc-month">' +
+        monthList().map(function (m) { return '<option value="' + m + '"' + (m === month ? ' selected' : '') + '>' + monthName(m) + (m === data.month ? ' (이번 달)' : '') + '</option>'; }).join('') +
+        '<option value=""' + (month ? '' : ' selected') + '>상시 자료 (달 없음)</option></select>' +
+        '<label class="dc-lb" for="dc-pass">이 ' + (month ? '달' : '묶음') + ' 비밀번호 <em>(영문·숫자 4~20자' + (month ? '' : ', 비워 두면 잠그지 않음') + ')</em></label>' +
+        '<div class="dc-line"><input class="dc-in" id="dc-pass" autocomplete="off" maxlength="20" value="' + esc(data.passwords[key] || '') + '"><button type="submit" class="dc-btn">저장</button></div>' +
+        (month ? '<p class="dc-note">이 달 수강생 ' + (data.counts[month] ? data.counts[month] + '명 기록됨' : '기록 없음') + '</p><button type="button" class="dc-btn ghost" data-act="enroll">지금 명단을 이 달 수강생으로 저장</button>' : '') +
+        '<p class="dc-msg" role="status"></p></form>';
+    }
     function drawForm() {
       var d = edit || { title: '', cat: '', classes: [] };
       form.innerHTML = '<form class="dc-form">' +
         (edit ? '<p class="dc-lb">「' + esc(edit.title) + '」 고치기</p><label class="dc-lb" for="dc-title">제목</label><input class="dc-in" id="dc-title" maxlength="80" value="' + esc(d.title) + '">'
-          : '<label class="dc-lb" for="dc-file">PDF 파일 (여러 개 가능, 한 개 50MB까지)</label><input class="dc-in" id="dc-file" type="file" accept="application/pdf,.pdf" multiple><p class="dc-note">제목은 파일 이름으로 들어갑니다. 올린 뒤 「고치기」에서 바꿀 수 있어요.</p>') +
+          : '<p class="dc-lb">' + esc(monthName(month)) + '에 올리기</p><label class="dc-lb" for="dc-file">PDF 파일 (여러 개 가능, 한 개 50MB까지)</label><input class="dc-in" id="dc-file" type="file" accept="application/pdf,.pdf" multiple><p class="dc-note">제목은 파일 이름으로 들어갑니다. 올린 뒤 「고치기」에서 바꿀 수 있어요.</p>') +
         '<span class="dc-lb">분류</span><div class="dc-chips">' + data.cats.map(function (c) { return '<label class="dc-check"><input type="radio" name="cat" value="' + esc(c) + '"' + (d.cat === c ? ' checked' : '') + '><span>' + esc(c) + '</span></label>'; }).join('') + '</div>' +
         '<span class="dc-lb">볼 수 있는 반 <em>(아무것도 안 고르면 모든 원생)</em></span><div class="dc-chips">' + data.classes.map(function (c) { return '<label class="dc-check"><input type="checkbox" name="cls" value="' + esc(c.code) + '"' + ((d.classes || []).indexOf(c.code) >= 0 ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>'; }).join('') + '</div>' +
         '<p class="dc-msg" role="status"></p><div class="dc-foot"><button type="submit" class="dc-btn">' + (edit ? '저장' : '올리기') + '</button>' + (edit ? '<button type="button" class="dc-btn ghost" data-act="cancel">취소</button>' : '') + '</div></form>';
@@ -74,13 +163,14 @@
       list.className = data.docs.length ? '' : 'dc-empty';
       list.innerHTML = data.docs.length ? '<ul class="dc-list">' + data.docs.map(function (d) {
         return row(d, '<span class="dc-acts"><button type="button" class="dc-btn ghost" data-act="get">받기</button><button type="button" class="dc-btn ghost" data-act="edit">고치기</button><button type="button" class="dc-btn ghost warn" data-act="del">지우기</button></span>',
-          d.classes.length ? d.classes.map(function (c) { return name[c] || c; }).join(', ') : '모든 원생');
+          monthName(d.month || '') + ' · ' + (d.classes.length ? d.classes.map(function (c) { return name[c] || c; }).join(', ') : '모든 반'));
       }).join('') + '</ul>' : '아직 올린 자료가 없어요.';
     }
     function load(keepForm) {
       return call('docAdminList', {}).then(function (r) {
         if (!r.ok) { list.className = 'dc-empty'; list.textContent = errText(r); return; }
-        data = r.data; if (!keepForm) drawForm(); drawList();
+        if (!data) month = r.data.month;
+        data = r.data; drawMonths(); if (!keepForm) drawForm(); drawList();
       });
     }
     function send(file, cat, classes, say) {
@@ -89,7 +179,7 @@
         say('올리는 중');
         return fetch(u.data.url, { method: 'PUT', headers: { 'content-type': 'application/pdf' }, body: file }).then(function (res) {
           if (!res.ok) return { ok: false, error: '파일을 올리지 못했어요 (' + res.status + ').' };
-          return call('docSave', { id: u.data.id, title: file.name.replace(/\.pdf$/i, '').normalize('NFC').slice(0, 80), cat: cat, classes: classes });
+          return call('docSave', { id: u.data.id, title: file.name.replace(/\.pdf$/i, '').normalize('NFC').slice(0, 80), cat: cat, classes: classes, month: month });
         }, function () { return { ok: false, error: '인터넷 연결을 확인해 주세요.' }; });
       });
     }
@@ -105,7 +195,7 @@
       var btn = f.querySelector('[type=submit]'); busy = true; btn.disabled = true;
       var done = function (bad) { busy = false; btn.disabled = false; if (bad) say(bad, true); };
       if (edit) {
-        return void call('docSave', { id: edit.id, title: f.querySelector('#dc-title').value, cat: cat, classes: classes }).then(function (r) {
+        return void call('docSave', { id: edit.id, title: f.querySelector('#dc-title').value, cat: cat, classes: classes, month: month }).then(function (r) {
           if (!r.ok) return done(errText(r));
           busy = false; edit = null; load();
         });
@@ -121,15 +211,29 @@
         });
       })();
     }
-    root.onsubmit = function (e) { e.preventDefault(); if (!busy && data) submit(e.target); };
+    root.onsubmit = function (e) {
+      e.preventDefault(); if (busy || !data) return;
+      if (!e.target.hasAttribute('data-month')) return submit(e.target);
+      var msg = e.target.querySelector('.dc-msg');
+      call('docPassword', { month: month || 'all', pw: e.target.querySelector('#dc-pass').value }).then(function (r) {
+        if (!r.ok) { msg.className = 'dc-msg err'; msg.textContent = errText(r); return; }
+        load(true).then(function () { months.querySelector('.dc-msg').textContent = '저장했어요.'; });
+      });
+    };
+    root.onchange = function (e) { if (e.target.id === 'dc-month') { month = e.target.value; drawMonths(); if (!edit) drawForm(); } };
     root.onclick = function (e) {
       var b = e.target.closest('button[data-act]'); if (!b || busy) return;
       var act = b.getAttribute('data-act'), li = b.closest('[data-id]');
       if (act === 'cancel') { edit = null; drawForm(); return; }
+      if (act === 'enroll') {
+        if (!window.confirm(monthName(month) + ' 수강생을 지금 명단으로 바꿔 저장할까요?')) return;
+        call('docEnroll', { month: month }).then(function (r) { if (!r.ok) return window.alert(errText(r)); load(true); });
+        return;
+      }
       var d = li && data.docs.filter(function (x) { return x.id === li.getAttribute('data-id'); })[0];
       if (!d) return;
       if (act === 'get') get(call, d.id, b);
-      else if (act === 'edit') { edit = d; drawForm(); form.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      else if (act === 'edit') { edit = d; month = d.month || ''; drawMonths(); drawForm(); form.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
       else if (act === 'del' && window.confirm('「' + d.title + '」 파일을 지울까요? 되돌릴 수 없어요.')) {
         call('docDelete', { id: d.id }).then(function (r) { if (!r.ok) window.alert(errText(r)); if (edit && edit.id === d.id) edit = null; load(); });
       }
@@ -137,6 +241,6 @@
     load();
   }
 
-  window.HubFiles = { mount: mount };
+  window.HubFiles = { mount: mount, stamp: stampPdf };
   window.HubFilesAdmin = { mount: mountAdmin };
 })();
