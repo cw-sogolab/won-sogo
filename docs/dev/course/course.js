@@ -24,8 +24,8 @@
     special: [
       { n: '지도', book: ['WON PAGE', '세계지리 · 日本 자료집', ['page-geo', 'page-jp']], lang: [['ko', '한국어'], ['ja', '일본어']] },
       { n: '연표', book: ['WON PAGE', '세계연표 자료집', ['page-his']], lang: [['ko', '한국어'], ['ja', '일본어']] },
-      { n: '계산', book: ['WON WAY', '계산 파트'], lang: [['ja', '일본어']] },
-      { n: '도표', book: ['WON WAY', '도표 파트'], lang: [['ja', '일본어']] }
+      { n: '계산', book: ['WON WAY', '계산 파트', ['way-calc']], lang: [['ja', '일본어']] },
+      { n: '도표', book: ['WON WAY', '도표 파트', ['way-graph']], lang: [['ja', '일본어']] }
     ]
   };
   var ROWS = [
@@ -38,9 +38,15 @@
   var root = null, onClick = null;
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lang(list) { return '<div class="crs-langs">' + list.map(function (l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }).join('') + '</div>'; }
-  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/';
+  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PAGES = 3;   // 미리보기: 책마다 3쪽 (preview/{id}-1~3.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
   function covers(b) {   // 교재 앞표지 작은 그림 (누르면 크게). 표지가 아직 없는 책은 그림 없음
-    return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지 크게 보기"><img src="' + BASE + id + '.jpg" alt="" loading="lazy"></button>'; }).join('') + '</span>' : '';
+    return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지·미리보기"><img src="' + BASE + id + '.jpg" alt="" loading="lazy"></button>'; }).join('') + '<small>누르면 미리보기</small></span>' : '';
+  }
+  function viewer(id) {   // 표지 + 안쪽 3쪽을 옆으로 넘겨 봄
+    var imgs = [BASE + id + '-lg.jpg'];
+    for (var i = 1; i <= PAGES; i++) imgs.push(PREVIEW + id + '-' + i + '.jpg');
+    return '<div class="crs-big" role="dialog" aria-label="교재 미리보기"><button type="button" class="crs-x" data-close aria-label="닫기">✕</button><div class="crs-strip">' +
+      imgs.map(function (u, n) { return '<figure><img src="' + u + '" alt="' + (n ? '미리보기 ' + n + '쪽' : '교재 표지') + '"><figcaption>' + (n ? '미리보기 ' + n + ' / ' + PAGES : '표지 — 옆으로 넘겨 보세요 ›') + '</figcaption></figure>'; }).join('') + '</div></div>';
   }
   function bk(b) { return '<div class="crs-bk"><b><i aria-hidden="true">W</i>' + esc(b[0]) + '</b><span>' + esc(b[1]) + '</span>' + covers(b) + '</div>'; }
 
@@ -86,8 +92,8 @@
     root.innerHTML = html();
     onClick = function (e) {
       var c = e.target.closest && e.target.closest('[data-cover]');
-      if (c) { root.insertAdjacentHTML('beforeend', '<button type="button" class="crs-big" data-close aria-label="닫기"><img src="' + BASE + c.getAttribute('data-cover') + '-lg.jpg" alt="교재 표지"></button>'); return; }   // 크게 보기는 가로 900px 그림(-lg)
-      var x = e.target.closest && e.target.closest('[data-close]'); if (x) { x.remove(); return; }
+      if (c) { root.insertAdjacentHTML('beforeend', viewer(c.getAttribute('data-cover'))); return; }
+      var x = e.target.closest && e.target.closest('[data-close]'); if (x) { root.querySelector('.crs-big').remove(); return; }
       var b = e.target.closest && e.target.closest('[data-back]'); if (b && o.back) o.back(); };
     root.addEventListener('click', onClick);
     try { root.scrollTop = 0; window.scrollTo(0, 0); } catch (e) { /* */ }
