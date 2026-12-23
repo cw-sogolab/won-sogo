@@ -25,7 +25,8 @@
       { n: '지도', book: ['WON PAGE', '세계지리 · 日本 자료집', ['page-geo', 'page-jp']], lang: [['ko', '한국어'], ['ja', '일본어']] },
       { n: '연표', book: ['WON PAGE', '세계연표 자료집', ['page-his']], lang: [['ko', '한국어'], ['ja', '일본어']] },
       { n: '계산', book: ['WON WAY', '계산 파트', ['way-calc']], lang: [['ja', '일본어']] },
-      { n: '도표', book: ['WON WAY', '도표 파트', ['way-graph']], lang: [['ja', '일본어']] }
+      { n: '도표', book: ['WON WAY', '도표 파트', ['way-graph']], lang: [['ja', '일본어']] },
+      { n: '연도', book: ['WON WAY', '연도나열 파트', ['way-year']], lang: [['ja', '일본어']] }
     ]
   };
   var ROWS = [
@@ -38,7 +39,7 @@
   var root = null, onClick = null;
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lang(list) { return '<div class="crs-langs">' + list.map(function (l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }).join('') + '</div>'; }
-  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223j';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
+  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223k';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
   function pages(id) { return /^base-/.test(id) ? 5 : 3; }   // WON BASE 는 일문일답·확인문제 쪽까지
   function covers(b) {   // 교재 앞표지 작은 그림 (누르면 크게). 표지가 아직 없는 책은 그림 없음
     return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지·미리보기"><img src="' + BASE + id + '.jpg' + PV + '" alt="" loading="lazy"></button>'; }).join('') + '<small>누르면 미리보기</small></span>' : '';
@@ -86,7 +87,7 @@
     }).join('') + '</div>';
   }
   function special() {
-    return '<div class="crs-sp-t"><h2>특강</h2><span>단계와 따로 열리는 4개 특강</span></div><div class="crs-sp">' + D.special.map(function (x) {
+    return '<div class="crs-sp-t"><h2>특강</h2><span>단계와 따로 열리는 5개 특강</span></div><div class="crs-sp">' + D.special.map(function (x) {
       return '<div><h3>' + esc(x.n) + '<em>特講</em></h3>' + lang(x.lang) + bk(x.book) + '</div>';
     }).join('') + '</div>';
   }
