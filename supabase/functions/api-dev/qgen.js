@@ -171,6 +171,8 @@ if(!CONFIG.worldChrono){   // 세계 연표: 준비 중 — 범위 선택에서 
 }
 // 맞춤 범위 (2026-10-06): 강사가 여러 범위를 고르면 id를 쉼표로 이어 붙임 (예: "g-country,c-soc") → 같은 비율로 섞는 통합 세트를 그때그때 만든다
 const CUSTOM = {};
+// 선지가 일본 지명(지방·도시·강·해류·공업지대·구조선 등)인 개념 문항
+const JP_PLACE_Q = new Set("2017-1-Q01 2017-2-Q20 2018-1-Q02 2019-1-Q22 2020-2-Q22 2021-1-Q15 2021-2-Q03 2023-1-Q36 2023-2-Q37 2024-1-Q03 2024-2-Q05 2025-1-Q02 2025-1-Q21 2026-1-Q03 2026-2-Q23".split(" "));
 function customSet(ids){
   const subs = SETS.filter(x=>ids.includes(x.id) && !x.soon);   // 순서는 목록 순서로 고정 (암호·기록이 같은 세트로 묶이게)
   if(subs.length<=1) return subs[0] || SETS[0];
@@ -790,7 +792,9 @@ const BUILD = {
     const idx = [0,1,2,3]; const ord = shuffle(idx, r);
     const tr = isJa()? JA().c[x.src] : null;
     const src = tr || x;
-    const choices = ord.map(i=>({main:src.c[i], ja:!!tr}));
+    // 한국어 모드라도 선지가 일본 지명이면 일본어를 아래에 같이 (2026-12-23 선생님: 「일본 지명은 다 일본어로 나와야지」) — 지도·이름 문제의 koJa 와 같은 꼴
+    const sub = !tr && JP_PLACE_Q.has(x.src) && JA() && JA().c[x.src];
+    const choices = ord.map(i=>({main:src.c[i], ja:!!tr, ...(sub? {sub:sub.c[i]} : {})}));
     const cm = CMAP[x.src];
     return {tag:(tr? T(x.subj) : x.subj)+LX(" · 개념"," · 概念"), prompt:`<span class="qtext">${esc(src.q)}</span>`, choices, answer: ord.indexOf(x.a), svgAfter: cm? gmap(cm) : null,
       explain:`${esc(src.e)}<br><span class="muted">${LX("키워드","キーワード")}: ${src.kw.map(esc).join(" · ")}</span>`};
