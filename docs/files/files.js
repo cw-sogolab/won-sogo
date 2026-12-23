@@ -9,7 +9,7 @@
   function day(at) { var m = /^\d{4}-(\d\d)-(\d\d)/.exec(at || ''); return m ? Number(m[1]) + '/' + Number(m[2]) : ''; }
   function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
   if (!document.querySelector('link[data-dc]')) {
-    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20261223r'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20261223y'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
   }
   function monthName(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5)) + '월' : '상시 자료'; }
   /* 받은 PDF 에 이름·번호를 찍고(연한 대각선 + 아래 한 줄), 비밀번호가 있으면 그 비밀번호로 잠금. 라이브러리는 받을 때만 불러옴 */

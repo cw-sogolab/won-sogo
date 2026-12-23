@@ -473,6 +473,13 @@
   }
 
   /** Q&A 올리기 시트 (강사): 질문과 답을 함께 — 올리면 모든 학생의 「모두의 질문」에 보임 */
+  function openAlarm(I) {   // 텔레그램 알림 설정 (tg.js 는 누를 때만 불러옴)
+    if (window.HubTg) { HubTg.open(I.session); return; }
+    var s = document.createElement('script'); s.src = 'qna/tg.js?v=20261223y';
+    s.onload = function () { HubTg.open(I.session); };
+    s.onerror = function () { s.remove(); window.alert('알림 설정을 불러오지 못했어요.'); };
+    document.body.appendChild(s);
+  }
   function adSheet(I) {
     if (I.sheet) return;
     var ov = document.createElement('div'), F = { subject: '', busy: false }, pk;
@@ -511,7 +518,7 @@
   }
 
   function adShell() {
-    return '<header class="q-head"><div><h1 class="q-title">QnA 관리</h1><p class="q-subt" data-sub>질문을 불러오는 중…</p></div><div class="q-acts"><button type="button" class="q-link" data-act="post">Q&amp;A 올리기</button><button type="button" class="q-link" data-act="reload">새로고침</button></div></header>' +
+    return '<header class="q-head"><div><h1 class="q-title">QnA 관리</h1><p class="q-subt" data-sub>질문을 불러오는 중…</p></div><div class="q-acts"><button type="button" class="q-link" data-act="alarm">알림</button><button type="button" class="q-link" data-act="post">Q&amp;A 올리기</button><button type="button" class="q-link" data-act="reload">새로고침</button></div></header>' +
       '<div class="q-toast" role="status" aria-live="polite" hidden></div>' +
       '<div class="q-fbar"><div class="q-seg" role="tablist" aria-label="상태"><button type="button" role="tab" data-st="대기">대기 <em></em></button><button type="button" role="tab" data-st="답변">답변 <em></em></button><button type="button" role="tab" data-st="">전체 <em></em></button></div>' +
       '<div class="q-chips" data-chips></div>' +
@@ -636,6 +643,7 @@
     if (t.hasAttribute('data-sj')) { I.sj = t.getAttribute('data-sj'); adRender(I); return; }
     if (act === 'reload') { adLoad(I, false); return; }
     if (act === 'post') { adSheet(I); return; }
+    if (act === 'alarm') { openAlarm(I); return; }
     var card = t.closest('.q-card'); if (!card) return;
     var id = card.getAttribute('data-id'), C = I.cards[id], q = adById(I, id); if (!C || !q) return;
     if (t.classList.contains('q-ch')) {
