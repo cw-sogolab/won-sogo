@@ -17,7 +17,7 @@
         hw: 'EJU 기출문제',
         test: '월말테스트 (일본어)' },
       { k: 'k3', name: '실전반', sub: '실전 대비', lang: [['ja', '일본어']],
-        books: [['WON STEP', '전과목 한 권 · STEP 1-3 · Final', ['step']], ['I WON', '모의고사 10회'], ['WON PICK', '단원별 문제은행']],
+        books: [['WON STEP', '전과목 한 권 · STEP 1-3 · Final', ['step']], ['I WON', '모의고사 10회', ['iwon']], ['WON PICK', '단원별 문제은행', ['pick-pol', 'pick-eco', 'pick-soc', 'pick-geo', 'pick-his']]],
         hw: '수업 때 공지',
         test: '모의고사 · EJU 기출 — 환산점수 · 등수' }
     ],
@@ -43,16 +43,16 @@
   var root = null, onClick = null;
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lang(list) { return '<div class="crs-langs">' + list.map(function (l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }).join('') + '</div>'; }
-  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223l';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
-  function pages(id) { return /^base-/.test(id) ? 5 : 3; }   // WON BASE 는 일문일답·확인문제 쪽까지
+  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223n';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
+  function pages(id) { return /^(pick-|iwon)/.test(id) ? 0 : /^base-/.test(id) ? 5 : 3; }   // WON BASE 는 일문일답·확인문제 쪽까지, I WON·PICK 은 표지만
   function covers(b) {   // 교재 앞표지 작은 그림 (누르면 크게). 표지가 아직 없는 책은 그림 없음
-    return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지·미리보기"><img src="' + BASE + id + '.jpg' + PV + '" alt="" loading="lazy"></button>'; }).join('') + '<small>누르면 미리보기</small></span>' : '';
+    return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + (pages(id) ? ' 표지·미리보기' : ' 표지') + '"><img src="' + BASE + id + '.jpg' + PV + '" alt="" loading="lazy"></button>'; }).join('') + '<small>' + (pages(b[2][0]) ? '누르면 미리보기' : '누르면 크게') + '</small></span>' : '';
   }
   function viewer(id) {   // 표지 + 안쪽 3쪽을 옆으로 넘겨 봄
     var imgs = [BASE + id + '-lg.jpg' + PV];
     var N = pages(id); for (var i = 1; i <= N; i++) imgs.push(PREVIEW + id + '-' + i + '.jpg' + PV);
-    return '<button type="button" class="crs-x" data-close aria-label="닫기">✕</button><button type="button" class="crs-nav prev" data-step="-1" aria-label="이전 쪽">‹</button><button type="button" class="crs-nav next" data-step="1" aria-label="다음 쪽">›</button><div class="crs-strip">' +
-      imgs.map(function (u, n) { return '<figure><img src="' + u + '" alt="' + (n ? '미리보기 ' + n + '쪽' : '교재 표지') + '"><figcaption>' + (n ? '미리보기 ' + n + ' / ' + N : '표지 — 화살표나 밀기로 넘겨 보세요') + '</figcaption></figure>'; }).join('') + '</div>';
+    return '<button type="button" class="crs-x" data-close aria-label="닫기">✕</button>' + (N ? '<button type="button" class="crs-nav prev" data-step="-1" aria-label="이전 쪽">‹</button><button type="button" class="crs-nav next" data-step="1" aria-label="다음 쪽">›</button>' : '') + '<div class="crs-strip">' +
+      imgs.map(function (u, n) { return '<figure><img src="' + u + '" alt="' + (n ? '미리보기 ' + n + '쪽' : '교재 표지') + '"><figcaption>' + (n ? '미리보기 ' + n + ' / ' + N : (N ? '표지 — 화살표나 밀기로 넘겨 보세요' : '표지')) + '</figcaption></figure>'; }).join('') + '</div>';
   }
   /* 화면 전체를 덮어야 해서 body 에 붙임 — .crs(컨테이너 쿼리) 안에 두면 긴 페이지 기준이 돼 그림이 잘림 */
   var box = null;
@@ -60,7 +60,7 @@
   function onKey(e) { if (e.key === 'Escape') closeViewer(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); }
   var at = 0, last = 3;
   function step(d) { if (!box) return; var s = box.querySelector('.crs-strip'); at = Math.max(0, Math.min(last, at + d)); s.scrollTo({ left: at * (s.clientWidth + 16), behavior: 'smooth' }); ends(); }
-  function ends() { box.querySelector('.prev').disabled = at <= 0; box.querySelector('.next').disabled = at >= last; }
+  function ends() { if (!last) return; box.querySelector('.prev').disabled = at <= 0; box.querySelector('.next').disabled = at >= last; }
   function openViewer(id) {
     closeViewer(); at = 0; last = pages(id);
     box = document.createElement('div'); box.className = 'crs-big'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '교재 미리보기'); box.innerHTML = viewer(id);
