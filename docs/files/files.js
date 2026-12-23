@@ -9,10 +9,10 @@
   function day(at) { var m = /^\d{4}-(\d\d)-(\d\d)/.exec(at || ''); return m ? Number(m[1]) + '/' + Number(m[2]) : ''; }
   function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
   if (!document.querySelector('link[data-dc]')) {
-    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20261223q'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20261223r'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
   }
   function monthName(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5)) + '월' : '상시 자료'; }
-  /* 받은 PDF 에 번호를 찍고(연한 대각선 + 아래 한 줄), 비밀번호가 있으면 그 비밀번호로 잠금. 라이브러리는 받을 때만 불러옴 */
+  /* 받은 PDF 에 이름·번호를 찍고(연한 대각선 + 아래 한 줄), 비밀번호가 있으면 그 비밀번호로 잠금. 라이브러리는 받을 때만 불러옴 */
   var LIB = { src: 'https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js', sri: 'sha384-BcRbGROz3cx4LSKcOw2L5YxAxiJPWIEmXRMrYbXu87aSiU5uMQ4qB9v8FEjrBhhq' }, libP = null;
   function lib() {
     if (window.PDFLib) return Promise.resolve(window.PDFLib);
@@ -21,22 +21,30 @@
       s.onload = function () { res(window.PDFLib); }; s.onerror = function () { libP = null; s.remove(); rej(new Error('lib')); }; document.head.appendChild(s);
     }));
   }
+  /* 글자를 그림(PNG)으로 — 한글 이름은 PDF 기본 글꼴에 없음. 높이 1 일 때의 너비 = ratio */
+  function textImage(text) {
+    var c = document.createElement('canvas'), x = c.getContext('2d'), font = '800 96px "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+    x.font = font; c.width = Math.ceil(x.measureText(text).width) + 16; c.height = 128;
+    x = c.getContext('2d'); x.font = font; x.fillStyle = '#595966'; x.textBaseline = 'middle'; x.fillText(text, 8, 66);
+    return { url: c.toDataURL('image/png'), ratio: c.width / c.height };
+  }
   function stampPdf(bytes, text, pw) {
     return lib().then(function (L) {
       return L.PDFDocument.load(bytes).then(function (doc) {
-        return doc.embedFont(L.StandardFonts.HelveticaBold).then(function (font) {
+        var img = textImage(text);
+        return doc.embedPng(img.url).then(function (png) {
           doc.getPages().forEach(function (page) {
             var box = page.getCropBox(), w = box.width, h = box.height, turn = ((page.getRotation().angle % 360) + 360) % 360;
             var vw = turn % 180 ? h : w, vh = turn % 180 ? w : h;   // 화면에 보이는 가로·세로
             // (u,v) = 보이는 화면의 왼쪽 아래 기준 → PDF 좌표
             var at = function (u, v) { return turn === 90 ? [box.x + w - v, box.y + u] : turn === 180 ? [box.x + w - u, box.y + h - v] : turn === 270 ? [box.x + v, box.y + h - u] : [box.x + u, box.y + v]; };
-            var write = function (u, v, size, deg, opacity) {
+            var put = function (u, v, high, deg, opacity) {
               var p = at(u, v);
-              page.drawText(text, { x: p[0], y: p[1], size: size, font: font, color: L.rgb(0.35, 0.35, 0.4), rotate: L.degrees(deg + turn), opacity: opacity });
+              page.drawImage(png, { x: p[0], y: p[1], width: high * img.ratio, height: high, rotate: L.degrees(deg + turn), opacity: opacity });
             };
-            var big = Math.min(vw, vh) / 9, len = font.widthOfTextAtSize(text, big), c = Math.cos(Math.PI / 4);
-            [0.3, 0.7].forEach(function (f) { write(vw / 2 - len * c / 2, vh * f - len * c / 2, big, 45, 0.13); });
-            write(14, 10, 9, 0, 0.6);
+            var long = Math.min(vw, vh) * 0.62, high = long / img.ratio, c = Math.cos(Math.PI / 4);
+            [0.3, 0.7].forEach(function (f) { put(vw / 2 - (long - high) * c / 2, vh * f - (long + high) * c / 2, high, 45, 0.13); });
+            put(12, 6, 13, 0, 0.65);
           });
           if (pw) doc.encrypt({ userPassword: pw, ownerPassword: Math.random().toString(36).slice(2) + Date.now(), permissions: { printing: 'highResolution', modifying: false, copying: false } });
           return doc.save();
@@ -68,7 +76,7 @@
   function mount(root, o) {
     var docs = null, cat = '', err = '', pws = {}, asking = '';
     var call = function (a, p) { return o.session.call(a, p); };
-    root.innerHTML = '<div class="dc"><h1>자료실</h1><p class="dc-sub">수강한 달의 자료를 받을 수 있어요. 비밀번호는 수업에서 알려 드려요. 받은 파일에는 내 번호가 찍혀요.</p><div data-body></div></div>';
+    root.innerHTML = '<div class="dc"><h1>자료실</h1><p class="dc-sub">수강한 달의 자료를 받을 수 있어요. 비밀번호는 수업에서 알려 드려요. 받은 파일에는 내 이름과 번호가 찍혀요.</p><div data-body></div></div>';
     var body = root.querySelector('[data-body]');
     function draw() {
       if (err) { body.innerHTML = '<div class="dc-empty">' + esc(err) + '<br><button type="button" class="dc-btn ghost" data-act="reload">다시 시도</button></div>'; return; }

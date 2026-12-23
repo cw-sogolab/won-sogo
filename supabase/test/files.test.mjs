@@ -14,7 +14,7 @@ const q = async (sql, params) => {
 const blobs = { ensure: async () => {}, uploadUrl: async (p) => 'up:' + p, size: async (p) => sizes[p] || 0, url: async (p) => 'get:' + p, remove: async (p) => { delete sizes[p]; } };
 const who = async (tok) => {
   const code = { a: 'AA000111', b: 'BB000222', c: 'CC000333' }[tok], r = rows.find((x) => x.code === code);
-  return code ? { ok: true, data: { code, classes: r ? r.cls.split(',') : [], month } } : { ok: false, error: '다시 로그인해 주세요.', needLogin: true };
+  return code ? { ok: true, data: { code, name: '가상민(광주)', classes: r ? r.cls.split(',') : [], month } } : { ok: false, error: '다시 로그인해 주세요.', needLogin: true };
 };
 const h = (a, p) => files.handle(a, p, { q, blobs, who, isAdmin: async (t) => t === 'T', month: async () => month, tries: async (c) => (tried[c] = (tried[c] || 0) + 1), now: () => '2026-12-23 10:00', uuid: () => 'abcdef000' + (++n) + '-1111-2222-3333-444444444444' });
 const ids = async (tok) => (await h('docList', { tok })).data.map((d) => d.id);
@@ -44,7 +44,7 @@ assert.strictEqual((await h('docList', { tok: 'x' })).needLogin, true);
 
 assert.strictEqual((await h('docUrl', { tok: 'a', id: dec, pw: 'no' })).badPw, true);
 const got = (await h('docUrl', { tok: 'a', id: dec, pw: 'dec1234' })).data;
-assert.deepStrictEqual(got, { url: 'get:' + dec + '.pdf', name: '12월.pdf', stamp: 'AA000***' });
+assert.deepStrictEqual(got, { url: 'get:' + dec + '.pdf', name: '12월.pdf', stamp: '가상민 AA000***' });
 assert.ok((await h('docUrl', { tok: 'a', id: all })).ok, '상시 비밀번호가 없으면 바로');
 assert.ok(!(await h('docUrl', { tok: 'a', id: jan, pw: 'jan1234' })).ok, '등록 안 한 달은 비밀번호를 알아도 못 받음');
 assert.ok(!(await h('docUrl', { tok: 'a', id: onlyB })).ok);

@@ -62,8 +62,8 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
       if (await tries(code) > 10) return fail('비밀번호를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.');
       if (S(p.pw) !== pw) return fail('비밀번호가 달라요.', { badPw: true });
     } else if (d.month) return fail('이 달 비밀번호가 아직 정해지지 않았어요. 선생님께 말해 주세요.');
-    // 번호는 로그인 열쇠이기도 해서 뒤 3자리는 가려 찍음
-    return ok({ url: await blobs.url(pathOf(d.id), d.title + '.pdf'), name: d.title + '.pdf', stamp: code.slice(0, -3) + '***' });
+    // 이름(괄호의 지역 표시는 뺌) + 번호. 번호는 로그인 열쇠이기도 해서 뒤 3자리는 가려 찍음
+    return ok({ url: await blobs.url(pathOf(d.id), d.title + '.pdf'), name: d.title + '.pdf', stamp: (S(w.data.name).replace(/\(.*?\)/g, '').trim() + ' ' + code.slice(0, -3) + '***').trim() });
   }
   if (!admin) return fail('관리자 로그인이 필요해요.', { needLogin: true });
   const list = await load(q);
