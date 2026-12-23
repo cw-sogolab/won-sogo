@@ -5,17 +5,39 @@
   if (window.HubNotice) return;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
-  function css(href) { if (document.querySelector('link[href^="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href + '?v=20261223t'; document.head.appendChild(l); }
+  function css(href) { if (document.querySelector('link[href^="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href + '?v=20261223u'; document.head.appendChild(l); }
   css('files/files.css'); css('notice/notice.css');
   function seenKey(S) { return (S.env === 'prod' ? 'hub.' : 'hub-dev.') + 'notice.' + (S.code || ''); }
   function seen(S) { try { return JSON.parse(localStorage.getItem(seenKey(S)) || '[]'); } catch (e) { return []; } }
   function mark(S, id) { try { localStorage.setItem(seenKey(S), JSON.stringify(seen(S).concat(id).slice(-60))); } catch (e) { /* 저장 못 하면 다시 뜰 뿐 */ } }
 
+  /* 「1. 이름: 설명」 줄은 번호 카드, 「- 」 줄은 점 목록, 나머지는 문단 */
+  function rich(body) {
+    var out = '', items = [];
+    var flush = function () { if (items.length) { out += '<ol class="nt-list">' + items.join('') + '</ol>'; items = []; } };
+    String(body || '').split('\n').forEach(function (line) {
+      var t = line.trim(), m = /^(?:(\d{1,2})[.)]|[-•·])\s*(.+)$/.exec(t);
+      if (!m) { flush(); if (t) out += '<p>' + esc(t) + '</p>'; return; }
+      var k = /^([^:：]{1,20})[:：]\s*(.+)$/.exec(m[2]);
+      items.push('<li><i>' + (m[1] || '') + '</i><span>' + (k ? '<b>' + esc(k[1]) + '</b>' + esc(k[2]) : esc(m[2])) + '</span></li>');
+    });
+    flush();
+    return out;
+  }
+  var BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4a6.2 6.2 0 0 1 6.2 6.2v3.6l1.6 2.9a1 1 0 0 1-.9 1.5H5.1a1 1 0 0 1-.9-1.5l1.6-2.9V9.6A6.2 6.2 0 0 1 12 3.4Z" fill="currentColor"/><circle cx="12" cy="19.8" r="2" fill="currentColor"/></svg>';
+  /* 강사가 눌러 채우는 기본 문구 (선생님 2026-12-23) */
+  var TEMPLATE = { title: '새로워진 sogolab', body: ['이번에 이런 것들이 생겼습니다.',
+    '1. 질문하기: 퇴근 미션에서 틀린 문제를 바로 질문할 수 있습니다. 답변이 오면 홈에서 알려 드립니다.',
+    '2. 오답 다시 풀기: 홈에서 내가 틀린 문제를 다시 풀 수 있습니다.',
+    '3. 일본어 모드: 퇴근 미션 문제를 일본어로도 풀 수 있습니다.',
+    '4. 숙제: EJU 기출 숙제도 홈에 보입니다.',
+    '5. 자료실: 수업 시간에 배부되는 PDF와 종합과목 학습 자료를 올리는 곳입니다. 수강하는 반의 자료를 내려받을 수 있습니다.'].join('\n') };
+
   function popup(n, done) {
     var ov = document.createElement('div');
     ov.className = 'nt-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', n.title);
-    ov.innerHTML = '<div class="nt-card"><div class="nt-body"><h2>' + esc(n.title) + '</h2>' + (n.img ? '<img alt="" src="data:image/jpeg;base64,' + esc(n.img) + '">' : '') +
-      (n.body ? '<p>' + esc(n.body) + '</p>' : '') + '</div><button type="button" class="dc-btn">확인</button></div>';
+    ov.innerHTML = '<div class="nt-card"><div class="nt-head"><span class="nt-bell">' + BELL + '</span><small>공지</small><h2>' + esc(n.title) + '</h2></div><div class="nt-body">' +
+      (n.img ? '<img alt="" src="data:image/jpeg;base64,' + esc(n.img) + '">' : '') + rich(n.body) + '</div><div class="nt-foot"><button type="button" class="dc-btn">확인했어요</button></div></div>';
     document.body.appendChild(ov);
     var b = ov.querySelector('button'); b.focus();
     b.onclick = function () { ov.remove(); done(); };
@@ -52,7 +74,7 @@
     var form = root.querySelector('[data-form]'), list = root.querySelector('[data-list]');
     function drawForm() {
       var n = edit || { title: '', body: '', classes: [], until: '' };
-      form.innerHTML = '<form class="dc-form">' + (edit ? '<p class="dc-lb">공지 고치기</p>' : '') +
+      form.innerHTML = '<form class="dc-form">' + (edit ? '<p class="dc-lb">공지 고치기</p>' : '<button type="button" class="dc-btn ghost" data-act="tpl">「새 기능 안내」 문구 채우기</button>') +
         '<label class="dc-lb" for="nt-title">제목</label><input class="dc-in" id="nt-title" maxlength="60" value="' + esc(n.title) + '">' +
         '<label class="dc-lb" for="nt-body">내용</label><textarea class="dc-in" id="nt-body" rows="8" maxlength="2000">' + esc(n.body) + '</textarea>' +
         '<label class="dc-lb" for="nt-img">사진 <em>(선택)</em></label><input class="dc-in" id="nt-img" type="file" accept="image/*">' +
@@ -95,6 +117,7 @@
       var b = e.target.closest('button[data-act]'); if (!b || busy || !data) return;
       var act = b.getAttribute('data-act'), li = b.closest('[data-id]');
       if (act === 'cancel') { edit = null; drawForm(); return; }
+      if (act === 'tpl') { var tf = b.closest('form'); tf.querySelector('#nt-title').value = TEMPLATE.title; tf.querySelector('#nt-body').value = TEMPLATE.body; return; }
       if (act === 'preview') {
         var f = b.closest('form');
         picked(f).then(function (img) { popup({ title: f.querySelector('#nt-title').value || '제목', body: f.querySelector('#nt-body').value, img: img }, function () {}); });
