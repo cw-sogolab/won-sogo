@@ -54,15 +54,6 @@ t('명단 파싱: 시간·종류로 반 찾기, 여러 반, 모르는 반', () =
   assert.deepStrictEqual(r.rows.map(x => [x.name, x.classes.join('+')]), [['홍길동(동작)', 'GN-HM'], ['김하나', 'SJ-D+DP-SS']]);
   assert.strictEqual(r.unknown.length, 2);
 });
-t('aca 출석 체크 캡처 글자 → 반·이름', () => {
-  const ocr = '출석 체크\n2026.11.01 (일)\n[11월]종과개념(정치)(화목20:20)\n출석 결석 지각 조퇴 보강\n0 0 0 0 0\n문자발송 전체출석 저장하기\n학생 출결사항\n' +
-    '★예시하나\n출석 결석 지각 조퇴 보강\n예시두리(검정) 출석 결석 지각 조퇴 보강\n예시세나\n예시네모 (양천)\n예시두리(검정)\n예시다온';
-  const r = Core.parseAcaOcr(ocr);
-  assert.strictEqual(r.cls, '종과개념(정치)(화목20:20)');
-  assert.deepStrictEqual(r.names, ['예시하나', '예시두리(검정)', '예시세나', '예시네모(양천)', '예시다온']);
-  assert.strictEqual(Core.matchClass(r.cls, [{ code: 'GN-HM', name: '개념반 화목 20:20', kind: '개념', time: '화목 20:20' }, { code: 'DP-SS', name: '단풀반 토일 13:00', kind: '단풀', time: '토일 13:00' }]), 'GN-HM');
-});
-
 const CAL26 = (() => { const j = JSON.parse(fs.readFileSync(path.join(__dirname, '../tools/class-plan/calendar_2026.json'), 'utf8')).months, o = {};
   for (const [ym, m] of Object.entries(j)) o[ym] = { start: m.start, end: m.end, off: m.off.map(x => x[0]) }; return [j, o]; })();
 t('수업 달력 계산이 연간 계획표 횟수와 같음, 미리보기 「달력」도 계획표와 같음', () => {
@@ -100,12 +91,6 @@ t('관리자 로그인 실패 5번이면 잠김', () => {
   assert.ok(/5번/.test(H('adminLogin', { password: 'x', dev: 'd1' }).error));
   assert.ok(/잠시/.test(H('adminLogin', { password: 'demo', dev: 'd1' }).error), '잠긴 동안 맞는 비번도 거절');
   const okr = H('adminLogin', { password: 'demo', dev: 'd2' }); assert.ok(okr.ok); token = okr.data.token;
-});
-t('관리자 비밀번호: 기기를 바꿔도 1시간에 20번 틀리면 모두 막힘', () => {
-  const e2 = Mock.createEnv({ now: () => new Date('2026-11-03T21:00:00+09:00') });
-  for (let i = 0; i < 20; i++) assert.ok(!Logic.handle(e2, 'adminLogin', { password: String(1000 + i), dev: 'bot' + i }).ok);
-  const r = Logic.handle(e2, 'adminLogin', { password: 'demo', dev: 'new-device' });
-  assert.ok(!r.ok && /1시간/.test(r.error), '맞는 비번이라도 거절');
 });
 t('토큰 없이 관리 요청 거절', () => { const r = H('bootstrap', {}); assert.ok(!r.ok && r.needLogin); });
 t('명단 붙여넣기: 원생명단의 번호를 그대로 쓰고, 없는 이름만 새 번호로 명단에 추가', () => {

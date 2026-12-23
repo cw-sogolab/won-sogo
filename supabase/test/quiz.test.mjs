@@ -40,23 +40,20 @@ assert.strictEqual(await quiz.isAdmin(q, ''), false); assert.strictEqual(await q
 assert.strictEqual(await quiz.isAdmin(q, "x' or '1'='1"), false); ok('isAdmin(이상한 값)');
 
 // 3) 토큰으로 학생 분석 — 응답 모양은 key 방식과 같음
-const a = await quiz.stats(q, '', token);
+const a = await quiz.stats(q, token);
 assert.ok(a.ok); assert.deepStrictEqual(a.head, ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수', '언어', '복습 문항']);
 assert.strictEqual(a.rows.length, 2); assert.ok(a.at);
 assert.strictEqual(a.rows[0][1], '테스트학생'); assert.strictEqual(a.rows[0][4], '8/10'); assert.strictEqual(a.rows[0][5], 120);
 ok('stats(token) → {ok,head,rows,at}');
-const b = await quiz.stats(q, 'key-test', '');
-assert.deepStrictEqual(b.rows, a.rows); ok('stats(key) 옛 방식도 같은 응답');
+let r = await quiz.stats(q, 'key-test'); assert.deepStrictEqual([r.ok, r.needLogin], [false, true]); assert.ok(!r.rows); ok('옛 QUIZ_KEY 로는 못 봄');
 
 // 4) 거절
-let r = await quiz.stats(q, '', 'tok-nope'); assert.deepStrictEqual([r.ok, r.needLogin], [false, true]); assert.ok(!r.rows); ok('틀린 토큰 → needLogin');
-r = await quiz.stats(q, 'wrong', ''); assert.deepStrictEqual([r.ok, r.error], [false, 'key']); ok('틀린 key → error key');
-r = await quiz.stats(q, '', ''); assert.strictEqual(r.ok, false); ok('둘 다 없음 → 거절');
-r = await quiz.stats(q, 'wrong', 'tok-nope'); assert.strictEqual(r.ok, false); ok('둘 다 틀림 → 거절');
+r = await quiz.stats(q, 'tok-nope'); assert.deepStrictEqual([r.ok, r.needLogin], [false, true]); assert.ok(!r.rows); ok('틀린 토큰 → needLogin');
+r = await quiz.stats(q, ''); assert.strictEqual(r.ok, false); ok('둘 다 없음 → 거절');
 
 // 5) 토큰이 만료되면(캐시 exp 지남) 거절
 await q(`update public.kv_cache set exp=now()-interval '1 minute' where k=$1`, ['adm:' + token]);
-r = await quiz.stats(q, '', token); assert.deepStrictEqual([r.ok, r.needLogin], [false, true]); ok('만료된 토큰 거절');
+r = await quiz.stats(q, token); assert.deepStrictEqual([r.ok, r.needLogin], [false, true]); ok('만료된 토큰 거절');
 
 // 6) 비밀번호를 바꿔(ADMIN_GEN 변경) 예전 토큰이 무효가 되는지 — 새 로그인은 통과, 바뀐 뒤 예전 토큰은 거절
 const l2 = await runner.run('adminLogin', { password: 'pw-test', dev: 'd2' }, { write: true });
@@ -125,7 +122,8 @@ await q(`insert into public."퀴즈기록"("시각","번호","이름","반","범
 const rkB = await quiz.rank(q, DEC);
 assert.ok(rkA.lists['cls|전체|week'].top.some(x => x.ini === '테'));
 assert.deepStrictEqual(rkB.lists, rkA.lists, '번호 없이 이름만 적어 보낸 기록은 랭킹을 바꾸지 못함'); ok('rank: 새 기록은 번호가 있어야 들어감');
-const st3 = await quiz.stats(q, 'key-test', '');
+await q(`insert into public.kv_cache(k,v,exp) values('adm:tok-st3','1',now()+interval '1 hour')`);
+const st3 = await quiz.stats(q, 'tok-st3');
 assert.ok(st3.rows.some(x => x[1] === '테스트학생' && x[4] === '0/10'), '강사 화면에는 적어 보낸 이름 그대로 남음'); ok('stats: 이름만 온 새 기록');
 // 10) 본판 서버 모드: 개발 전용 번호(DEV_ONLY)는 없는 학생처럼 — 로그인·번호 확인·랭킹·기록 모두. DB 줄은 그대로
 for (const f of ['003_char.sql', '005_char_bg.sql']) await db.exec(fs.readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));   // 위에서 지운 캐릭터 표를 다시 만듦

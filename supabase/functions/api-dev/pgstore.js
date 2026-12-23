@@ -56,7 +56,7 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
     // 요청에서 미리 알 수 있는 캐시 열쇠(잠금·열쇠·득점등화)를 한 번에 읽음 → 「한 판 돌려 보고 다시 읽기」가 대부분 없어짐
     {
       const p = payload || {}, dev = S(p.dev).slice(0, 40) || 'anon';
-      const want = ['gfail', 'agfail', 'lock:s:' + dev, 'fail:s:' + dev, 'lock:a:' + dev, 'fail:a:' + dev];
+      const want = ['lock:s:' + dev, 'fail:s:' + dev, 'lock:a:' + dev, 'fail:a:' + dev];
       if (p.tok) want.push('stu:' + S(p.tok));
       if (p.token) want.push('adm:' + S(p.token));
       // 득점등화(eq1:)는 가장 최근 것 하나만 — 저장할 때마다 열쇠가 바뀌어 옛 줄(각 40KB)이 6시간 쌓이는데, 전부 읽으면 요청마다 수백 KB (2026-12-01)

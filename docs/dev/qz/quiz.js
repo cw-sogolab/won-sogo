@@ -50,7 +50,6 @@ const CONFIG = {
   statsUrl: "https://kzgjmpckgqfabyiphskg.supabase.co/functions/v1/api-dev",   // 2026-11-22 Supabase(서울) — 번호 확인·랭킹·학생 분석·결과 기록 한 주소. 예전 Apps Script 주소는 kitaku-quiz 저장소에 있음
                      // 학생 분석: Apps Script 웹 앱 URL (비워 두면 강사 화면에서 입력). 비밀 키는 여기 넣지 말 것
   secret: "kitaku-2026",
-  teacherPinHash: 189797738,       // 강사 화면 PIN의 hashStr 값. 바꾸려면 콘솔에서 hashStr("새PIN") 실행 후 여기 붙여넣기
   classes: { "토일반": [], "화목반": [], "개념반": [], "단풀반": [] },   // 반 이름 (학생 이름은 본인이 입력) — 시트·랭킹에 이 이름 그대로 찍힘
   classKind: { "토일반":"실전반", "화목반":"실전반", "개념반":"개념반", "단풀반":"단풀반" }   // 반 버튼 위 작은 글씨
 };
@@ -872,10 +871,8 @@ const GROUP_JA = {"일본 지리":"日本地理","세계 지리":"世界地理",
 const langName = l => l==="ja" ? "日本語" : l==="ko" ? "한국어" : "";
 const home = () => mode==="class" ? "entry" : "practice";
 let S = null;         // 퀴즈 진행 상태
-const pinHash = ()=>store.get("pinh", CONFIG.teacherPinHash);   // 강사 화면에서 바꾼 PIN(이 기기)이 있으면 그것, 없으면 CONFIG 값
-const hubAdmin = ()=> !!(window.HUB && window.HubSession && HubSession.isAdmin && HubSession.isAdmin());   // 허브에서 관리자 비밀번호로 로그인했으면 PIN 없이 강사 화면 (2026-11-24). 허브 밖(옛 단독 페이지)은 PIN 그대로
-const tUnlocked = ()=> hubAdmin() || (()=>{ try{ return sessionStorage.getItem(SK+"t")==="1"; }catch(e){ return false; } })();
-let view = location.hash==="#teacher" ? (tUnlocked() ? "teacher" : "pin") : home();
+const hubAdmin = ()=> !!(window.HUB && window.HubSession && HubSession.isAdmin && HubSession.isAdmin());   // 허브에서 관리자 비밀번호로 로그인한 강사만 강사 화면 (옛 PIN 은 2026-12-23 뺌)
+let view = location.hash==="#teacher" && hubAdmin() ? "teacher" : home();
 const clsFixed = ()=> !!CONFIG.classes[preset.c];   // QR(강사 설정)에 반이 들어 있으면 학생은 반을 고르지 않음
 let entry = {cls: clsFixed()? preset.c : (CONFIG.classes[params.get("c")]? params.get("c") : null), name: store.get("lastName", null), raw:"", confirm:false}; if(!okName(entry.name)) entry.name=null;   // QR에 반이 없으면 학생이 직접 골라야 함(기본값 없음)
 /* ── 일련번호 입장 (이름 입장은 2026-12-15 뺌 — 늘 일련번호) ── 원생: 일련번호 8자리 = 영문 2 + 숫자 6(끝자리 확인숫자, 2026-10-17) → Apps Script가 가린 이름만 알려 줌 / 원외생: 아무 이름, 혼자 연습만 */
@@ -934,32 +931,8 @@ $("#logo").onclick = e=>{ e.preventDefault();
   if(location.hash) history.replaceState(null, "", location.pathname+location.search);
   S=null; go(home()); };
 $("#nav-student").onclick = ()=>{ if(view==="teacher") go(S&&!S.done? "quiz" : home()); };
-$("#nav-teacher").onclick = ()=>go(tUnlocked() ? "teacher" : "pin");
-window.addEventListener("hashchange", ()=>{ if(location.hash==="#teacher") go(tUnlocked() ? "teacher" : "pin"); });
-
-/* ───────── 화면: 강사 PIN ───────── */
-function renderPin(){
-  return `<div class="wrap">
-    <section class="card" style="display:flex;flex-direction:column;gap:12px">
-      <span class="eyebrow">강사 화면</span>
-      <h1 style="font-size:22px">PIN을 입력하세요</h1>
-      <div class="field"><label for="pin">강사 PIN</label><input id="pin" class="pick" type="password" autocomplete="off" maxlength="30" autofocus></div>
-      <div class="muted" id="pin-msg" style="font-size:13px;min-height:1.2em"></div>
-      <button class="btn primary" id="pin-go">열기</button>
-      <button class="btn ghost" id="pin-back">학생 화면으로</button>
-    </section>
-  </div>`;
-}
-function bindPin(){
-  const inp=$("#pin"), msg=$("#pin-msg");
-  const tryPin=()=>{
-    if(hashStr(inp.value.trim())===pinHash()){ try{ sessionStorage.setItem(SK+"t","1"); }catch(e){} $("#nav-teacher").hidden=false; go("teacher"); }
-    else { msg.textContent="PIN이 달라요."; inp.value=""; inp.focus(); }
-  };
-  $("#pin-go").onclick=tryPin;
-  inp.onkeydown=e=>{ if(e.key==="Enter") tryPin(); };
-  $("#pin-back").onclick=()=>{ history.replaceState(null,"",location.pathname+location.search); go(home()); };
-}
+$("#nav-teacher").onclick = ()=>{ if(hubAdmin()) go("teacher"); };
+window.addEventListener("hashchange", ()=>{ if(location.hash==="#teacher" && hubAdmin()) go("teacher"); });
 
 /* ───────── 화면: 입장 ───────── */
 function renderEntry(){
@@ -1545,20 +1518,12 @@ function openMine(from){ mineBack=from; mineRemoteLoad(true); go("mine"); window
 
 /* ───────── 랭킹 (시트 → Apps Script ?mode=rank, 상위 3명만 공개) ───────── */
 const RK = { data:null, at:0, loading:false, err:null, kind:"prac", per:"week", cls:null, back:null, board:"acc" };
-function jsonp(url, ok, fail, ms=15000){
-  const cb="__kq"+Date.now()+Math.floor(Math.random()*1e4), sc=document.createElement("script");
-  const end=()=>{ clearTimeout(tm); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } sc.remove(); };
-  const tm=setTimeout(()=>{ end(); fail(); }, ms);
-  window[cb]=d=>{ end(); ok(d); }; sc.onerror=()=>{ end(); fail(); };
-  sc.src=url+(url.includes("?")?"&":"?")+"callback="+cb; document.head.appendChild(sc);
-}
-// 구글 계정 여러 개로 로그인된 브라우저에선 <script>(JSONP)가 쿠키 때문에 막힐 수 있어서, 먼저 쿠키 없이 fetch → 안 되면 JSONP
 function getJSON(url, ok, fail){
   const ctl = window.AbortController? new AbortController() : null; const tm=setTimeout(()=>ctl&&ctl.abort(), 15000);
   fetch(url, {credentials:"omit", cache:"no-store", signal:ctl?ctl.signal:undefined}).then(r=>{ if(!r.ok) throw 0; return r.json(); })
-    .then(d=>{ clearTimeout(tm); ok(d); }).catch(()=>{ clearTimeout(tm); jsonp(url, ok, fail); });
+    .then(d=>{ clearTimeout(tm); ok(d); }).catch(()=>{ clearTimeout(tm); fail(); });
 }
-function rankUrl(){ return CONFIG.statsUrl || store.get("an.url", ""); }
+function rankUrl(){ return CONFIG.statsUrl; }
 function rankLoad(force){
   const url=rankUrl(); if(!url){ RK.err="none"; render(); return; }
   if(!force){ try{ const c=JSON.parse(sessionStorage.getItem(SK+"rank")||"null"); if(c && Date.now()-c.t<60000){ RK.data=c.d; RK.at=c.t; render(); return; } }catch(e){} }
@@ -1734,13 +1699,6 @@ function renderTeacher(){
           ${log.length? `<div class="tbl"><table><thead><tr><th>시각</th><th>이름</th><th>반</th><th>세트</th><th>첫 시도</th><th>시도</th><th>시간</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">아직 기록이 없어요. 학생 화면에서 한 세트를 끝까지 풀어보세요.</div>`}
           ${worst.length? `<div class="field"><span class="lbl">첫 시도에 많이 틀린 문항</span><div class="worst">${worst.map(w=>`<div><span>${esc(w.name)}</span><span class="c">${w.c}명</span></div>`).join("")}</div></div>`:""}
         </section>
-        ${hubAdmin()? "" : `<section class="card" style="display:flex;flex-direction:column;gap:10px">
-          <h2 style="font-size:16px">강사 PIN 바꾸기</h2>
-          <div class="note">숫자·영문·기호 아무거나, 4~30자. 이 기기에서만 적용돼요 (다른 기기는 기존 PIN 그대로).</div>
-          <div class="field"><input id="pin-new" class="pick" type="password" autocomplete="new-password" maxlength="30" placeholder="새 PIN"></div>
-          <div class="muted" id="pin-new-msg" style="font-size:13px;min-height:1.2em"></div>
-          <button class="btn ghost" id="pin-new-go">바꾸기</button>
-        </section>`}
       </div>
     </div>
   </div>`;
@@ -1757,9 +1715,6 @@ function bindTeacher(){
     if(!sel.length){ x.checked=true; return; }                                   // 최소 하나는 남김
     const order = SETS.map(s=>s.id); sel.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
     tstate.set = sel.join(","); render(); });
-  if($("#pin-new-go")) $("#pin-new-go").onclick=()=>{ const v=$("#pin-new").value.trim(), m=$("#pin-new-msg");
-    if(v.length<4){ m.textContent="4자 이상으로 해 주세요."; return; }
-    store.set("pinh", hashStr(v)); $("#pin-new").value=""; m.textContent="바뀌었어요. 다음 입장부터 새 PIN으로 들어가요."; };
   $("#clear-local").onclick=()=>{ if(!confirm("이 기기에 저장된 풀이 기록(오늘 퇴근 기록·지난 점수)을 모두 지울까요? 시트 기록은 그대로예요.")) return;
     try{ Object.keys(localStorage).filter(k=>k.startsWith(SK) && /^(log|mylog|hist\.|phist\.)/.test(k.slice(SK.length))).forEach(k=>localStorage.removeItem(k)); }catch(e){} render(); };
   $("#preview").onclick=()=>{ preset={...tstate, date:today()}; store.set("preset2", preset); mode="class"; entry={cls:tstate.cls, name:null}; S=null; go("entry"); };
@@ -1770,9 +1725,7 @@ function bindTeacher(){
 
 /* ───────── 강사 화면 · 학생 분석 (시트 기록 → Apps Script 웹 앱 → 여기) ───────── */
 const AN_GROUPS = ["일본 지리","세계 지리","일본 연표","세계 연표","개념"].filter(g=>CONFIG.worldChrono || g!=="세계 연표");
-const AN = { raw:null, recs:null, at:null, err:null, loading:false, cls:"전체", kind:"all", days:30, sort:"low", stu:null, setup:false };
-function anConf(){ return { url: store.get("an.url", CONFIG.statsUrl||""), key: store.get("an.key", "") }; }
-const anReady = ()=> hubAdmin() || !!(anConf().url && anConf().key);   // 허브 강사 로그인이면 키·주소 입력 없이 바로 (관리자 토큰으로 서버 quizStats)
+const AN = { raw:null, recs:null, at:null, err:null, loading:false, cls:"전체", kind:"all", days:30, sort:"low", stu:null };
 let AN_IDX = null;   // 문항 ID → {g: 영역, label}
 function anIndex(){
   if(AN_IDX) return AN_IDX;
@@ -1827,16 +1780,14 @@ function anParse(head, rows){
   }).filter(Boolean).sort((a,b)=>a.ts-b.ts);
 }
 function anLoad(force){
-  const hub=hubAdmin(), {url,key}=anConf();
-  if(!hub && (!url || !key)){ AN.setup=true; render(); return; }
+  if(!hubAdmin()) return;   // 기록은 관리자 로그인으로만 (서버 quizStats)
   if(!force && !AN.recs){ try{ const c=JSON.parse(sessionStorage.getItem(SK+"an")||"null"); if(c){ AN.raw=c; AN.recs=anParse(c.head,c.rows); AN.at=new Date(c.at); render(); return; } }catch(e){} }
   AN.loading=true; AN.err=null; render();
   const done=d=>{ AN.loading=false;
-    if(!d || !d.ok){ AN.err = d && (d.needLogin || d.error==="login") ? "login" : d && d.error==="key" ? "key" : "net"; }
-    else { AN.raw=d; AN.recs=anParse(d.head, d.rows); AN.at=new Date(d.at||Date.now()); AN.setup=false; try{ sessionStorage.setItem(SK+"an", JSON.stringify(d)); }catch(e){} }
+    if(!d || !d.ok){ AN.err = d && (d.needLogin || d.error==="login") ? "login" : "net"; }
+    else { AN.raw=d; AN.recs=anParse(d.head, d.rows); AN.at=new Date(d.at||Date.now()); try{ sessionStorage.setItem(SK+"an", JSON.stringify(d)); }catch(e){} }
     render(); };
-  if(hub){ HubSession.adminCall("quizStats", {}).then(done, ()=>done(null)); return; }
-  getJSON(url+(url.includes("?")?"&":"?")+"key="+encodeURIComponent(key), done, ()=>{ AN.loading=false; AN.err="net"; render(); });
+  HubSession.adminCall("quizStats", {}).then(done, ()=>done(null));
 }
 
 /* 집계 */
@@ -1895,12 +1846,10 @@ function barsHTML(s, base){
 }
 
 function renderAnalysis(){
-  const hub=hubAdmin(), ready=anReady();
   const head = `<div class="an-head"><div><span class="eyebrow">학생 분석${AN.at? ` · ${fmtTime(AN.at).slice(0,5)} 기준` : ""}</span><h1 style="font-size:24px">${AN.stu? "학생별 기록" : "반 전체 기록"}</h1></div>
-    <div class="an-actions">${ready? `<button class="btn small ghost" id="an-reload" ${AN.loading?"disabled":""}>${AN.loading?"불러오는 중…":"새로고침"}</button>` : ""}${hub? "" : `<button class="btn small ghost" id="an-setup-btn">연결 설정</button>`}</div></div>`;
-  if(!hub && (AN.setup || !ready)) return head + anSetupHTML();
+    <div class="an-actions"><button class="btn small ghost" id="an-reload" ${AN.loading?"disabled":""}>${AN.loading?"불러오는 중…":"새로고침"}</button></div></div>`;
   if(AN.err==="login") return head + `<section class="card an-msg">선생님 로그인이 풀렸어요. 다시 로그인하면 기록을 볼 수 있어요.<br><button class="linkbtn" id="an-relogin">다시 로그인</button></section>`;
-  if(AN.err) return head + `<section class="card an-msg">${AN.err==="key"? "비밀 키가 맞지 않아요. 「연결 설정」에서 Apps Script 코드의 KEY와 같은지 확인해 주세요." : "기록을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요."}${hub? `<br><button class="linkbtn" id="an-reload2">다시 불러오기</button>` : ""}</section>`;
+  if(AN.err) return head + `<section class="card an-msg">기록을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.<br><button class="linkbtn" id="an-reload2">다시 불러오기</button></section>`;
   if(!AN.recs) return head + `<section class="card an-msg">불러오는 중…</section>`;
   const recs=anFilter(), sum=anSum(recs);
   const cm=anClassesOf(AN.recs), clsOpts=["전체", ...Object.keys(CONFIG.classes), ...(AN.recs.some(r=>!cm[r.key])? ["연습만"] : [])];
@@ -1961,37 +1910,18 @@ function anStudentHTML(recs, classSum){
     <section class="card an-card"><div class="an-ttl"><h2>최근 기록</h2><span class="muted" style="font-size:12px">최근 ${recent.length}회</span></div><div class="tbl"><table><thead><tr><th>날짜</th><th>구분</th><th>범위</th><th>첫 시도</th><th>바퀴</th><th>시간</th></tr></thead><tbody>
       ${recent.map(r=>`<tr><td class="num">${mmdd(r.ts)} ${fmtTime(r.ts).slice(0,5)}</td><td>${r.practice?"연습":esc(r.cls)}</td><td>${esc(r.set? setLabel(r.set) : r.setName)}</td><td class="num">${r.first}/${r.n}</td><td class="num">${r.rounds}</td><td class="num">${fmtDur(r.sec*1000)}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
-function anSetupHTML(){
-  const {url,key}=anConf();
-  return `<section class="card an-card setup">
-    <h2>시트 기록 연결</h2>
-    <p class="muted" style="margin:0">학생 기록은 구글 시트에 있어요. 시트에 작은 읽기 코드(Apps Script)를 한 번 붙여 두면 여기서 학생별로 분석해 볼 수 있어요. 비밀 키를 아는 사람만 기록을 볼 수 있어요.</p>
-    <ol class="steps">
-      <li>기록 시트 → <b>확장 프로그램 → Apps Script</b></li>
-      <li>받은 <b>kitaku_apps_script.gs</b> 내용을 통째로 붙여넣고 저장</li>
-      <li><b>배포 → 새 배포</b> → 유형 「웹 앱」, 실행: 나, 액세스: <b>모든 사용자</b> → 배포 (처음엔 권한 허용 창이 떠요)</li>
-      <li>나온 <b>웹 앱 URL</b>과 코드 맨 위 <b>KEY</b>를 아래에 붙여넣기</li>
-    </ol>
-    <div class="field"><label for="an-url">웹 앱 URL</label><input class="pick mono" id="an-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(url)}" autocomplete="off" spellcheck="false"></div>
-    <div class="field"><label for="an-key">비밀 키</label><input class="pick mono" id="an-key" placeholder="xxxx-xxxx-xxxx" value="${esc(key)}" autocomplete="off" spellcheck="false"></div>
-    <button class="btn" id="an-save">저장하고 불러오기</button>
-    <p class="hint">URL과 키는 이 기기(브라우저)에만 저장돼요. 다른 기기에서 볼 때는 한 번 더 넣어 주세요.</p>
-  </section>`;
-}
 function bindAnalysis(){
   const on=(sel,f)=>{ const e=$(sel); if(e) e.onclick=f; };
   on("#an-reload", ()=>anLoad(true));
   on("#an-reload2", ()=>anLoad(true));
   on("#an-relogin", ()=>location.reload());   // 허브: 새로고침하면 관리자 비밀번호 화면부터 (관리자 열쇠는 이 탭의 메모리에만 있음)
-  on("#an-setup-btn", ()=>{ AN.setup=!AN.setup; render(); });
   on("#an-back", ()=>{ AN.stu=null; render(); window.scrollTo(0,0); });
-  on("#an-save", ()=>{ const u=$("#an-url").value.trim(), k=$("#an-key").value.trim(); if(!u||!k) return; store.set("an.url", u); store.set("an.key", k); AN.setup=false; AN.recs=null; try{ sessionStorage.removeItem(SK+"an"); }catch(e){} anLoad(true); });
   document.querySelectorAll("[data-acls]").forEach(b=>b.onclick=()=>{ AN.cls=b.dataset.acls; render(); });
   document.querySelectorAll("[data-akind]").forEach(b=>b.onclick=()=>{ AN.kind=b.dataset.akind; render(); });
   document.querySelectorAll("[data-adays]").forEach(b=>b.onclick=()=>{ AN.days=+b.dataset.adays; render(); });
   const so=$("#an-sort"); if(so) so.onchange=()=>{ AN.sort=so.value; render(); };
   document.querySelectorAll("tr[data-stu]").forEach(tr=>{ const go_=()=>{ AN.stu=tr.dataset.stu; render(); window.scrollTo(0,0); }; tr.onclick=go_; tr.onkeydown=e=>{ if(e.key==="Enter") go_(); }; });
-  if(!AN.recs && !AN.loading && !AN.err && !AN.setup && anReady()) anLoad(false);
+  if(!AN.recs && !AN.loading && !AN.err && hubAdmin()) anLoad(false);
 }
 
 /* ───────── 렌더 ───────── */
@@ -2001,10 +1931,10 @@ function render(){
   $("#nav-teacher").setAttribute("aria-pressed", view==="teacher");
   const app=$("#app");
   { const pane=app.closest(".qz"); if(pane) pane.classList.toggle("qz-tk", view==="ticket" && !!S); }   // 퇴근증: 판 전체를 연보라 그라데이션으로
-  $("#nav-teacher").hidden = !(tUnlocked() || view==="teacher");
+  $("#nav-teacher").hidden = !hubAdmin();
   $(".nav").hidden = $("#nav-teacher").hidden;
-  if(view==="pin"){ app.innerHTML=renderPin(); bindPin(); }
-  else if(view==="teacher"){ app.innerHTML=renderTeacher(); bindTeacher(); }
+  if(view==="teacher" && !hubAdmin()) view=home();
+  if(view==="teacher"){ app.innerHTML=renderTeacher(); bindTeacher(); }
   else if(view==="quiz" && S){ app.innerHTML=renderQuiz(); bindQuiz(); }
   else if(view==="lap" && S){ app.innerHTML=renderLap(); bindLap(); }
   else if(view==="ticket" && S){ app.innerHTML=renderTicket(); bindTicket(); }
@@ -2013,7 +1943,7 @@ function render(){
   else if(view==="rank"){ app.innerHTML=renderRank(); bindRank(); }
   else if(view==="practice" || (view!=="entry" && mode==="practice")){ view="practice"; app.innerHTML=renderPractice(); bindPractice(); }
   else { view="entry"; app.innerHTML=renderEntry(); bindEntry(); }
-  if(hubAdmin() && view!=="teacher" && view!=="pin"){   // 허브엔 위쪽 「강사 화면」 버튼이 없으니, 강사가 학생 화면을 미리 본 뒤 돌아올 길
+  if(hubAdmin() && view!=="teacher"){   // 허브엔 위쪽 「강사 화면」 버튼이 없으니, 강사가 학생 화면을 미리 본 뒤 돌아올 길
     app.insertAdjacentHTML("afterbegin", `<div class="wrap tback"><button class="btn small ghost" id="t-back">← 강사 화면으로</button></div>`);
     $("#t-back").onclick=()=>{ if(S && !S.done && (view==="quiz"||view==="lap") && !confirm("강사 화면으로 갈까요? 풀던 퀴즈는 처음부터 다시 풀어야 해요.")) return; S=null; go("teacher"); };
   }
@@ -2028,7 +1958,7 @@ document.addEventListener("keydown",e=>{
 render();
 loadMyChar();
 window.HubQuiz = { reset: function(){   // 허브에서 다른 탭으로 나가면 부름 — 다시 들어올 때 시작 화면이 보이게 (2026-11-30). 퇴근증(보여 줘야 하는 화면)·강사 화면은 그대로
-  if(view==="teacher"||view==="pin"||view==="ticket"||view==="entry") return;
+  if(view==="teacher"||view==="ticket"||view==="entry") return;
   S=null; go(home()); },
   review: function(){   // 허브 홈 「오답 복습」 카드
     if(S && !S.done && (view==="quiz" || view==="lap")) return;

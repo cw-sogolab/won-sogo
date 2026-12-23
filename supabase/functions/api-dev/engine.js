@@ -129,24 +129,6 @@ var Core = (function () {
     return { rows: rows, unknown: unknown };
   }
 
-  /** aca2000 「출석 체크」 화면 캡처를 글자 인식(OCR)한 글 → { cls:'종과개념(정치)(화목20:20)', names:[…] } (2026-11-01)
-   *  반은 「[11월]…」 줄에서, 이름은 한글 2~4자(+괄호 지역) 줄에서 읽음. 출석·결석 같은 버튼 글자와 ★ 표시는 지움 */
-  var ACA_WORDS = ['출석체크', '학생', '출결사항', '문자발송', '전체출석', '저장하기', '출석', '결석', '지각', '조퇴', '보강'];
-  function parseAcaOcr(text) {
-    var cls = '', names = [];
-    S(text).split(/\r?\n/).forEach(function (line) {
-      var m = /\[\s*\d{1,2}\s*월\s*\]\s*(.+)$/.exec(line);
-      if (m) { if (!cls) cls = m[1].replace(/\s+/g, ''); return; }
-      if (/^\s*출석\s*체크\s*$/.test(line)) return;
-      var s = line.replace(/[★☆*•·]/g, ' ').replace(/（/g, '(').replace(/）/g, ')');
-      ['출석', '결석', '지각', '조퇴', '보강'].forEach(function (w) { s = s.split(w).join(' '); });
-      s = s.replace(/\s+/g, '');
-      if (!/^[가-힣]{2,4}(\([가-힣A-Za-z0-9]{1,6}\))?$/.test(s) || ACA_WORDS.indexOf(s) >= 0) return;
-      if (names.indexOf(s) < 0) names.push(s);
-    });
-    return { cls: cls, names: names };
-  }
-
   /* ---------- 수업 달력 (숙제 마감 계산용) ----------
    * cal = { 'YYYY-MM': { start, end, off:['YYYY-MM-DD'] } } — 기록장 「달력」 탭(학원 연간 계획표)에서 읽음 (logic.js calendar()).
    * 달력에 없는 달은 달력상 1일~말일로 계산하고, 강사 화면이 경고함. */
@@ -270,7 +252,7 @@ var Core = (function () {
   return {
     LETTERS: LETTERS, normCode: normCode, isValidCode: isValidCode, luhnOk: luhnOk, withCheck: withCheck, codeProblem: codeProblem, fmtCode: fmtCode, genCode: genCode,
     cleanAnswers: cleanAnswers, cleanKey: cleanKey, padAnswers: padAnswers,
-    grade: grade, mean: mean, parseRoster: parseRoster, parseAcaOcr: parseAcaOcr, matchClass: matchClass, monthOf: monthOf, dateOf: dateOf, baseName: baseName, S: S,
+    grade: grade, mean: mean, parseRoster: parseRoster, matchClass: matchClass, monthOf: monthOf, dateOf: dateOf, baseName: baseName, S: S,
     classDays: classDays, lessons: lessons, nextMonth: nextMonth, hwDue: hwDue, fmtDue: fmtDue, hashDist: hashDist, sameHash: sameHash, DUP_BITS: DUP_BITS, equate: equate
   };
 })();
@@ -337,7 +319,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '0455d22cd2';
+  var VERSION = 'd90b49b381';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -346,9 +328,8 @@ var Logic = (function () {
   var DUP_DAYS = 120;                // 같은 사진 찾기는 최근 넉 달 사진과만 비교
   var PHOTO_KEEP_DAYS = 90;          // 3개월 지난 사진은 드라이브에서 지움 (Code.gs cleanupPhotos)
 
-  var LOGIN_FAILS = 5, LOCK_SEC = 60, GLOBAL_FAILS = 40, ADMIN_TTL = 6 * 3600;
-  // 관리자 비밀번호는 짧을 수 있어서(4자), 기기를 바꿔 가며 계속 맞혀 보는 것을 막는 전체 한도: 1시간에 20번 틀리면 1시간 막음
-  var ADMIN_GLOBAL_FAILS = 20, ADMIN_GLOBAL_SEC = 3600;
+  var LOGIN_FAILS = 5, LOCK_SEC = 60, ADMIN_TTL = 6 * 3600;
+  // 기기를 바꿔 가며 맞혀 보는 것은 서버 입구에서 접속 위치별로 셈 (functions/api-dev/limit.js, 2026-12-23)
 
   function ok(data) { return { ok: true, data: data }; }
   function fail(msg) { return { ok: false, error: msg }; }
@@ -822,13 +803,11 @@ var Logic = (function () {
   /* ---------- 로그인 잠금 ---------- */
   function lockCheck(env, key) {
     if (env.cache.get('lock:' + key)) return '여러 번 틀려서 잠시 막혔어요. 1분 뒤에 다시 해 주세요.';
-    if (num(env.cache.get('gfail')) >= GLOBAL_FAILS) return '지금은 접속이 많아요. 1분 뒤에 다시 해 주세요.';
     return '';
   }
   function lockFail(env, key) {
     var n = num(env.cache.get('fail:' + key)) + 1;
     env.cache.put('fail:' + key, String(n), LOCK_SEC * 5);
-    env.cache.put('gfail', String(num(env.cache.get('gfail')) + 1), LOCK_SEC);
     if (n >= LOGIN_FAILS) { env.cache.put('lock:' + key, '1', LOCK_SEC); env.cache.remove('fail:' + key); return 0; }
     return LOGIN_FAILS - n;
   }
@@ -1119,11 +1098,9 @@ var Logic = (function () {
     var dev = S(p.dev).slice(0, 40) || 'anon';
     var locked = lockCheck(env, 'a:' + dev);
     if (locked) return fail(locked);
-    if (num(env.cache.get('agfail')) >= ADMIN_GLOBAL_FAILS) return fail('관리자 비밀번호가 여러 번 틀려서 1시간 동안 막혔어요. 그 뒤에 다시 해 주세요.');
     var pw = S(env.props.get('ADMIN_PASSWORD')).trim();
     if (!pw) return fail('관리자 비밀번호가 아직 없어요. 구글 시트 메뉴 「성적노트 → 관리자 비밀번호 설정」에서 정해 주세요.');
     if (S(p.password).trim() !== pw) {   // 휴대폰 자동완성이 붙이는 앞뒤 빈칸은 무시
-      env.cache.put('agfail', String(num(env.cache.get('agfail')) + 1), ADMIN_GLOBAL_SEC);
       var left = lockFail(env, 'a:' + dev);
       return fail(left ? '비밀번호가 달라요. (남은 기회 ' + left + '번)' : '5번 틀렸어요. 1분 뒤에 다시 해 주세요.');
     }
@@ -1360,17 +1337,6 @@ var Logic = (function () {
       // 올린 순서대로 1, 2, 3… (예전에 다시 내며 순서가 겹친 기록도 겹치지 않게)
       .sort(function (a, b) { return a.at.localeCompare(b.at) || a.order - b.order || a.i - b.i; })
       .map(function (x, k) { delete x.i; x.order = k + 1; return x; }));
-  }
-
-  /** 월초 명단 캡처 읽기 (2026-11-01): aca2000 「출석 체크」 화면 캡처 한 장 → 서버가 글자 인식(env.ocr, 구글 드라이브 OCR) → 반·이름.
-   *  저장은 하지 않음 — 화면이 붙여넣기 칸에 채우고 선생님이 확인한 뒤 importRoster */
-  function ocrRoster(env, p) {
-    if (!env.ocr) return fail('미리보기에서는 캡처를 읽을 수 없어요.');
-    var img = p.image || {}, b64 = S(img.b64);
-    if (!b64) return fail('사진이 없어요.');
-    if (b64.length > 14000000) return fail('사진이 너무 커요 (10MB 이하로).');
-    var r = C.parseAcaOcr(env.ocr({ mime: S(img.mime) || 'image/png', b64: b64 }));
-    return ok({ cls: r.cls, code: r.cls ? C.matchClass(r.cls, classes(env)) : '', names: r.names });
   }
 
   /** 월초 명단 붙여넣기: 원생명단에서 이름을 찾아 번호를 쓰고, 없는 이름만 새 번호로 원생명단에 추가. 반은 수강 탭에 */
@@ -2122,7 +2088,7 @@ var Logic = (function () {
     curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank, starLog: starLog };
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
-    hwPhotos: hwPhotos, ocrRoster: ocrRoster, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,
+    hwPhotos: hwPhotos, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,
     docMonth: docMonth, qnaAdminList: qnaAdminList, qnaPost: qnaPost, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto, guestCode: guestCode, starRankAll: starRankAll };
 
   /** 자료실(files.js)이 누구인지·어느 반인지 물음. STUDENT 에만 있어 원외생은 거절됨 */

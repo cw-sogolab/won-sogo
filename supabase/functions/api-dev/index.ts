@@ -9,6 +9,7 @@ import { makeStorage } from "./photostore.js";
 import * as files from "./files.js";
 import * as notice from "./notice.js";
 import * as telegram from "./telegram.js";
+import { guard, hit, ipOf } from "./limit.js";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 4, prepare: false, idle_timeout: 20 });
 const q = (text: string, params: unknown[] = []) => sql.unsafe(text, params as never[]) as Promise<Record<string, unknown>[]>;
@@ -76,6 +77,8 @@ const WRITES = new Set(Logic.WRITES);
 /* 매일 DB 백업 (2026-12-01 선생님): 모든 표를 JSON 하나로 → gzip → 사진 창고(선생님 드라이브)의 「DB백업」 폴더. 사진 창고가 없으면 Supabase Storage.
  * 파일 이름 won-sogo-YYYYMMDD.json.gz (한국 날짜), BACKUP_KEEP_DAYS 지난 같은 이름 파일은 지움. 학생 정보가 들어 있으니 공개 장소(저장소·Actions 결과물)에 두지 않음 */
 const BACKUP_TABLES = [...new Set([...Object.keys(Logic.TABLES), ...Object.keys(Logic.READONLY || {}), "접속기록", "질문", "캐릭터", "별구매"])];
+// 설정·자료실 목록·달별 수강생·공지(kv_props)도 담음 (2026-12-23). 비밀번호와 열쇠는 빼고 — 잃어버리면 새로 정하면 됨
+const BACKUP_SKIP = ["ADMIN_PASSWORD", "CRON_KEY", "PHOTO_KEY", "QUIZ_KEY", "TG_CODE"];
 const BACKUP_KEEP_DAYS = 30;
 const BACKUP_DIR = "db-backup";   // 드라이브 「일공_사진」/db-backup — 사진 창고는 폴더 이름에 영문·숫자만 받음(2026-12-02: 「DB백업」이라 매일 실패했음)
 const kstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
@@ -85,6 +88,7 @@ async function backupDb() {
     try { const r = await q(`select coalesce(json_agg(x order by x.id), '[]'::json) as d from public."${t.replace(/"/g, '""')}" x`); out[t] = typeof r[0].d === "string" ? JSON.parse(r[0].d as string) : r[0].d; }
     catch (_e) { out[t] = null; }   // 표가 없으면(마이그레이션 전) 빈 칸
   }
+  out.kv_props = await q("select k, v from public.kv_props where not (k = any($1::text[])) order by k", [BACKUP_SKIP]);
   const gz = new Uint8Array(await new Response(new Blob([JSON.stringify(out)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
   const name = "won-sogo-" + kstDay(Date.now()) + ".json.gz";
   await storage.upload(BACKUP_DIR + "/" + name, "application/gzip", bytesToB64(gz));
@@ -100,19 +104,15 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method === "GET") {
-    const u = new URL(req.url), mode = u.searchParams.get("mode"), cb = u.searchParams.get("callback") || "";
-    const out = (o: unknown) => /^[\w.]+$/.test(cb)
-      ? new Response(cb + "(" + JSON.stringify(o) + ")", { headers: { ...CORS, "content-type": "text/javascript; charset=utf-8" } })   // 예전 JSONP 방식도 받음
-      : json(o);
+    const u = new URL(req.url), mode = u.searchParams.get("mode");
     try {
       const hide = await devOnly();
-      if (mode === "who") return out(await quiz.who(q, u.searchParams.get("id") || "", new Date(), hide));
+      if (mode === "who") return json(await quiz.who(q, u.searchParams.get("id") || "", new Date(), hide, ipOf(req.headers)));
       if (mode === "rank") {   // 랭킹은 30초 기억 — 홈을 열 때마다·랭킹 화면 60초마다 명단·퀴즈기록·캐릭터를 다시 읽던 것 (2026-12-01)
         if (!rankMemo || Date.now() - rankMemo.at > 30000) rankMemo = { at: Date.now(), v: await quiz.rank(q, new Date(), await qaSet()) };
-        return out(rankMemo.v);
+        return json(rankMemo.v);
       }
-      if (mode === "stats") return out(await quiz.stats(q, u.searchParams.get("key") || "", u.searchParams.get("token") || "", await qaSet()));
-    } catch (e) { console.error(mode, e); return out({ ok: false, error: "server" }); }
+    } catch (e) { console.error(mode, e); return json({ ok: false, error: "server" }); }
     return json({ ok: true, data: { app: "성적노트", time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   }
   let body: { action?: string; payload?: Record<string, unknown> } = {};
@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
   if (action === "quizStart") { try { return json(await quiz.start(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 퇴근 미션 시작: 서버가 시드를 정함(서버 채점)
   if (action === "quizLog") { try { return json(await quiz.log(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }
   if (action === "quizMine") { try { return json(await quiz.mine(q, payload as never)); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 학생 본인 기록(내 기록 화면) — 번호는 로그인 열쇠에서
-  if (action === "quizStats") { try { return json(await quiz.stats(q, "", String(payload.token || ""), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답은 mode=stats 와 같은 {ok,head,rows,at}
+  if (action === "quizStats") { try { return json(await quiz.stats(q, String(payload.token || ""), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답 {ok,head,rows,at}
   if (action === "quizRank") { try { return json(await quiz.adminRank(q, String(payload.token || ""), new Date(), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 강사 화면 랭킹(실명) — 관리자 토큰만
   if (action === "cron") {   // 정기 작업(GitHub Actions 가 부름): CRON_KEY 를 아는 쪽만. job = keepalive | cleanupPhotos
     const rows = await q("select v from public.kv_props where k='CRON_KEY'");
@@ -138,12 +138,13 @@ Deno.serve(async (req) => {
     let ver = "";
     try { const pc = await pollCheck(q, payload); ver = pc.ver; if (pc.same) return json({ ok: true, same: true, dver: ver }); } catch (e) { console.error("pollCheck", e); }
     // 자료 번호는 dver 칸에 (ver 는 서버 코드 버전 Logic.VERSION 칸)
-    try { const res = await run(action, payload, { write: WRITES.has(action) }) as Record<string, unknown>; if (res && res.ok && ver) res.dver = ver; return json(res); }
+    try { const res = await guard(q, action, ipOf(req.headers), () => run(action, payload, { write: WRITES.has(action) })) as Record<string, unknown>; if (res && res.ok && ver) res.dver = ver; return json(res); }
     catch (e) { console.error(action, e); return json({ ok: false, error: errText(e) }); }
   }
   if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   try {
     const tg = { q, token: Deno.env.get("TELEGRAM_BOT_TOKEN") || "", fetchFn: fetch };
+    if (action === "adminLogin") return json(await guard(q, action, ipOf(req.headers), () => run(action, payload, { write: true })));
     if (telegram.ACTIONS.includes(action)) return json(await telegram.handle(action, payload, { ...tg, isAdmin: (t: string) => quiz.isAdmin(q, t), uuid: () => crypto.randomUUID() }));
     if (action === "qnaAsk") {   // 질문이 저장되면 선생님께 알림 (학생 응답은 기다리지 않음)
       const res = await run(action, payload, { write: true }) as { ok?: boolean };
@@ -160,9 +161,7 @@ Deno.serve(async (req) => {
     if (files.ACTIONS.includes(action)) return json(await files.handle(action, payload, {
       q, blobs, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
       month: async () => ((await run("docMonth", { token: (payload as { token?: string }).token })) as { data: { month: string } }).data.month,
-      tries: async (code: string) => Number((await q(`insert into public.kv_cache(k,v,exp) values($1,'1',now()+interval '10 minutes')
-        on conflict(k) do update set v=case when public.kv_cache.exp>now() then (public.kv_cache.v::int+1)::text else '1' end,
-        exp=case when public.kv_cache.exp>now() then public.kv_cache.exp else excluded.exp end returning v`, ["docpw:" + code]))[0].v),
+      tries: (code: string, n = 1) => hit(q, "docpw:" + code, 600, n),
       now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
     }));
     return json(await run(action, payload, { write: WRITES.has(action) }));

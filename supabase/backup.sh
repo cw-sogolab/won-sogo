@@ -13,4 +13,10 @@ t=sys.stdin.read(); i=min(x for x in (t.find("["),t.find("{")) if x>=0); d=json.
 json.dump(d["rows"] if isinstance(d,dict) else d, open(sys.argv[1],"w"), ensure_ascii=False)' "$OUT/$T.json" \
     && echo "$T ok" || echo "$T 실패"
 done
+# 설정·자료실 목록·달별 수강생·공지 (비밀번호와 열쇠는 빼고)
+npx --yes supabase db query --remote="$REF" --read-only -o json "select k, v from public.kv_props where k not in ('ADMIN_PASSWORD','CRON_KEY','PHOTO_KEY','QUIZ_KEY','TG_CODE') order by k" 2>/dev/null \
+  | python3 -c 'import sys,json
+t=sys.stdin.read(); i=min(x for x in (t.find("["),t.find("{")) if x>=0); d=json.JSONDecoder().raw_decode(t[i:])[0]
+json.dump(d["rows"] if isinstance(d,dict) else d, open(sys.argv[1],"w"), ensure_ascii=False)' "$OUT/kv_props.json" \
+  && echo "kv_props ok" || echo "kv_props 실패"
 echo "저장: $OUT"
