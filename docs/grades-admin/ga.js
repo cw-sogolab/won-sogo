@@ -1509,10 +1509,14 @@
   var FLAG = { low: ['이 반 낮음', 'no'], below: ['누적보다 낮음', 'late'], cumLow: ['누적도 낮음', 'wait'], trap: ['오답 쏠림', 'blue'] };
   function vItem() {
     if (!itemKind) itemKind = entryKind || '개념';
-    var withRes = {}; D.results.forEach(function (r) { if (counted(r)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
+    var withRes = {}, exOf = {};
+    D.exams.forEach(function (e) { exOf[e.id] = e; });
+    function tally(r) { var e = exOf[r.exam]; if (e && counted(r) && !Logic.leftClass(D, e, r.code)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; }   // 이번 달은 지금 반에 있는 학생만 (2026-12-23)
+    D.results.forEach(tally);
     // 숙제도 시험처럼 분석 (2026-12-17 선생님): 「시험 / 숙제」 버튼으로 나눠 봄. 숙제 id 는 'hw:' 로 시작
     var HX = Logic.hwExams ? Logic.hwExams(D) : { exams: [], results: [] }, pool = D.exams.concat(HX.exams), isHw = itemType === 'hw';
-    HX.results.forEach(function (r) { if (counted(r)) withRes[r.exam] = (withRes[r.exam] || 0) + 1; });
+    HX.exams.forEach(function (e) { exOf[e.id] = e; });
+    HX.results.forEach(tally);
     // 개념·단풀반 숙제 = EJU 기출 (시험 테이블에 정답·답안이 있음): 숙제 쪽에 넣고 시험 쪽에서는 뺌
     function ejuHw(e) { return itemKind !== '실전' && /EJU 기출/.test(e.label); }
     var exs = (isHw ? HX.exams.filter(function (e) { return e.month === month; }).concat(examsOfMonth().filter(ejuHw)) : examsOfMonth().filter(function (e) { return !ejuHw(e); })).filter(function (e) { var c = cls(e.cls); return c && c.kind === itemKind && withRes[e.id]; });
@@ -1545,10 +1549,10 @@
     var real = A.kind === '실전', noItems = !A.items.some(function (it) { return it.here.t; }), hasCum = A.cum.n > A.here.n;   // 다른 달·반 기록이 있어야 누적이 의미 있음
     h += '<div class="tiles four itiles">' +
       '<div class="tile"><span>' + (real ? '실전반' + (itemBan ? ' ' + realSuffix(itemBan) : ' 통합') : '이 반') + '</span><b>' + (A.here.avg === null ? '-' : A.here.avg + '<small>%</small>') + '</b><em>' + A.here.n + '명 평균 정답률' + (A.here.avg === null ? '' : ' · 평균 ' + avgN(A.here) + ' 맞힘') + '</em></div>' +
-      '<div class="tile"><span>누적 (같은 시험 모든 달·반)</span><b>' + (!hasCum || A.cum.avg === null ? '-' : A.cum.avg + '<small>%</small>') + '</b><em>' + (hasCum ? A.cum.n + '명 · 평균 ' + avgN(A.cum) : '이 시험은 이 반 기록뿐이에요') + '</em></div>' +
+      '<div class="tile"><span>누적 (모든 달·반, 나간 학생 포함)</span><b>' + (!hasCum || A.cum.avg === null ? '-' : A.cum.avg + '<small>%</small>') + '</b><em>' + (hasCum ? A.cum.n + '명 · 평균 ' + avgN(A.cum) : '이 시험은 이 반 기록뿐이에요') + '</em></div>' +
       '<div class="tile"><span>이 반 낮은 문항</span><b>' + A.items.filter(function (it) { return it.flags.indexOf('low') >= 0 || it.flags.indexOf('below') >= 0; }).length + '<small>개</small></b><em>정답률 ' + 50 + '% 미만 · 누적보다 15%p↓</em></div>' +
       '<div class="tile"><span>오답 쏠림</span><b>' + A.items.filter(function (it) { return it.flags.indexOf('trap') >= 0; }).length + '<small>개</small></b><em>같은 오답을 30% 이상</em></div></div>';
-    if (noItems) h += '<p class="msg">' + (/^hw:/.test(itemExam) ? '이 숙제는 맞은 개수만 있어서(사진 숙제·답안 입력이 아님) 문항별로는 볼 수 없어요. 평균만 보여요.' : '이 시험은 답안·틀린 번호 기록이 없어서(점수만 옮겨 온 성적) 문항별로는 볼 수 없어요.') + '</p>';
+    if (noItems) h += '<p class="msg">' + (!A.here.n ? '지금 이 반에 있는 학생 중에는 낸 사람이 없어요.' : /^hw:/.test(itemExam) ? '이 숙제는 맞은 개수만 있어서(사진 숙제·답안 입력이 아님) 문항별로는 볼 수 없어요. 평균만 보여요.' : '이 시험은 답안·틀린 번호 기록이 없어서(점수만 옮겨 온 성적) 문항별로는 볼 수 없어요.') + '</p>';
     h += '</div>' + (/^hw:/.test(itemExam) ? '' : rankCard(itemExam, itemKind === '실전' ? itemBan : ''));   // 숙제는 등수 없음
     if (!noItems) {
       // 눈여겨볼 문항은 10개까지: 이 반 정답률 낮은 순 → 같으면 표시가 많은 순 (나머지는 아래 전체 표에서)

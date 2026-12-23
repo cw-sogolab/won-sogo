@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '859647cc5d';
+  var VERSION = '31b1e6da01';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -295,9 +295,19 @@ var Logic = (function () {
     });
     return out;
   }
+  /** 이번 달 시험·숙제의 「이 반」 인원에서 뺄 학생인가 = 지금 그 반에 없는 학생 (숙제 화면 명단과 같은 기준, 2026-12-23 선생님).
+   *  실전반 통합은 A·B 어느 쪽이든 실전반이면 셈. 지난달은 그때 기록 그대로, 누적에는 언제나 남김 */
+  function leftClass(D, e, code, only) {
+    if (!D.students || !D.today || e.month !== S(D.today).slice(0, 7)) return false;
+    var s = D.students.filter(function (x) { return x.code === code; })[0], kindOf = {};
+    if (!s || !s.active) return true;
+    (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
+    if (kindOf[e.cls] === '실전' && !only) return !s.classes.some(function (c) { return kindOf[c] === '실전'; });
+    return s.classes.indexOf(e.cls) < 0;
+  }
   function itemStats(D, id, only) {
     loadCore();
-    if (/^hw:/.test(id)) { var H = hwAsExams(D); D = { classes: D.classes, papers: D.papers, qa: D.qa, exams: (D.exams || []).concat(H.exams), results: (D.results || []).concat(H.results) }; }
+    if (/^hw:/.test(id)) { var H = hwAsExams(D); D = { classes: D.classes, papers: D.papers, qa: D.qa, students: D.students, today: D.today, exams: (D.exams || []).concat(H.exams), results: (D.results || []).concat(H.results) }; }
     var kindOf = {}, e = null;
     (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
     (D.exams || []).forEach(function (x) { if (x.id === id) e = x; });
@@ -332,7 +342,7 @@ var Logic = (function () {
     (D.results || []).forEach(function (r) {
       var x = sameId[r.exam]; if (!x || skip.indexOf(r.code) >= 0) return;   // QA 계정은 집계에서 뺌
       add(cum, r, x);
-      if (isHere(x)) add(here, r, x);
+      if (isHere(x) && !leftClass(D, x, r.code, only)) add(here, r, x);   // 나간 학생은 누적에만
     });
     function pct(a, t) { return t ? Math.round(a / t * 1000) / 10 : null; }
     function one(it, k) {
@@ -1881,6 +1891,6 @@ var Logic = (function () {
   var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
     'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaPost', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
-  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, hwExams: hwAsExams };
+  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, leftClass: leftClass, hwExams: hwAsExams };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Logic;
