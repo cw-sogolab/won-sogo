@@ -71,4 +71,19 @@ assert.deepStrictEqual(adm.classes, [{ code: 'A', name: '개념반' }]);
 assert.strictEqual(adm.passwords['2027-01'], 'jan1234');
 assert.ok((await h('docDelete', { token: 'T', id: all })).ok);
 assert.ok(!sizes[all + '.pdf'], '파일도 지움');
+// 기한: 그날까지만 보이고, 지나면 학생에게 안 보임 (강사 목록에는 남음)
+{
+  const u = await h('docUpload', { token: 'T', name: 'u.pdf', size: 10 });
+  sizes[u.data.id + '.pdf'] = 10;
+  const base = { token: 'T', id: u.data.id, title: '기한', cat: '지리', classes: [], month: '' };
+  assert.ok(!(await h('docSave', { ...base, until: '12/31' })).ok);
+  assert.ok((await h('docSave', { ...base, until: '2026-12-23' })).ok);
+  const tok = 'c';
+  assert.ok((await ids(tok)).includes(u.data.id), '그날까지는 보임');
+  assert.ok((await h('docSave', { ...base, until: '2026-12-22' })).ok);
+  assert.ok(!(await ids(tok)).includes(u.data.id), '지나면 안 보임');
+  assert.ok(!(await h('docUrl', { tok, id: u.data.id })).ok, '받기도 안 됨');
+  assert.ok((await h('docAdminList', { token: 'T' })).data.docs.some((d) => d.id === u.data.id));
+}
+
 console.log('files.test 통과');

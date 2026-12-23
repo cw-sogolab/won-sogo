@@ -1,5 +1,6 @@
 // 자료실 (2026-12-23 선생님): 수업 때 배부하는 PDF. 파일은 비공개 Storage 버킷 materials, 목록은 kv_props 'DOCS'(JSON).
 // 원생만 받음(원외생·퇴원 제외) · 반을 고른 자료는 그 반만. 받기 주소는 잠깐(5분) 쓰는 서명 주소. 저장소(GitHub)는 공개라 파일을 거기 두지 않음.
+// 기한(until, 선택): 그날(한국 시간)까지만 학생에게 보이고 받을 수 있음. 지나도 파일·목록은 남아 강사가 날짜를 바꾸면 다시 보임.
 // 달이 있는 자료: 그 달에 수강한 학생만 보고, 그 달 비밀번호를 맞혀야 받음. 화면이 받은 PDF 에 번호를 찍고 그 비밀번호로 잠금.
 // 달별 수강생(kv_props 'DOC_ENROLL')은 그 달에 누가 자료실을 열 때마다 「수강」 표를 보태 적어 둠(수강 표는 지금 반만 남아서). 강사가 지금 명단으로 다시 저장할 수 있음.
 export const CATS = ['지리', '역사', '정치', '경제', '현대사회', '단어', '기타'];
@@ -17,7 +18,7 @@ const setProp = (q, k, v) => q('insert into public.kv_props(k,v) values($1,$2) o
 const load = async (q) => { const a = await prop(q, 'DOCS', []); return Array.isArray(a) ? a : []; };
 const store = (q, list) => setProp(q, 'DOCS', list);
 const pathOf = (id) => id + '.pdf';
-const pub = (d, pws) => ({ id: d.id, title: d.title, cat: d.cat, size: d.size, at: d.at, month: d.month || '', lock: !!pws[d.month || 'all'] });
+const pub = (d, pws) => ({ id: d.id, title: d.title, cat: d.cat, size: d.size, at: d.at, month: d.month || '', until: d.until || '', lock: !!pws[d.month || 'all'] });
 const fits = (d, classes) => classes.length > 0 && (!d.classes.length || d.classes.some((c) => classes.indexOf(c) >= 0));
 const MONTH = /^20\d\d-(0[1-9]|1[0-2])$/;
 export const PW = /^[A-Za-z0-9!@#$%^&*._-]{4,20}$/;   // PDF 암호는 영문·숫자만 (한글은 일부 앱에서 안 열림)
@@ -52,7 +53,8 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
     const w = await who(S(p.tok));
     if (!w.ok) return w;
     const { code, classes } = w.data, thisMonth = w.data.month, enroll = await remember(q, thisMonth), pws = await prop(q, 'DOC_PW', {});
-    const sees = (d) => !d.month ? fits(d, classes) : fits(d, (enroll[d.month] || {})[code] || []) || (d.month === thisMonth && fits(d, classes));
+    const today = now().slice(0, 10);
+    const sees = (d) => (!d.until || today <= d.until) && (!d.month ? fits(d, classes) : fits(d, (enroll[d.month] || {})[code] || []) || (d.month === thisMonth && fits(d, classes)));
     const mine = (await load(q)).filter(sees);
     if (action === 'docList') return ok(mine.map((d) => pub(d, pws)).reverse());
     const d = mine.find((x) => x.id === S(p.id));
@@ -72,7 +74,7 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
     const cls = await q('select "반코드" as code, "반이름" as name, "활성" as active from public."반" order by id');
     const counts = {};
     for (const m in enroll) counts[m] = Object.keys(enroll[m]).length;
-    return ok({ docs: list.slice().reverse(), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name) })), cats: CATS, month: thisMonth, passwords: pws, counts });
+    return ok({ docs: list.slice().reverse(), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name) })), cats: CATS, today: now().slice(0, 10), month: thisMonth, passwords: pws, counts });
   }
   if (action === 'docPassword') {
     const m = S(p.month), pw = S(p.pw).trim();
@@ -104,18 +106,19 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
     return ok({ id, url: await blobs.uploadUrl(pathOf(id)) });
   }
   if (action === 'docSave') {
-    const id = S(p.id), title = S(p.title).trim(), cat = S(p.cat), classes = Array.isArray(p.classes) ? p.classes.map(S).filter(Boolean).slice(0, 50) : [], m = S(p.month);
+    const id = S(p.id), title = S(p.title).trim(), cat = S(p.cat), classes = Array.isArray(p.classes) ? p.classes.map(S).filter(Boolean).slice(0, 50) : [], m = S(p.month), until = S(p.until);
+    if (until && !/^\d{4}-\d\d-\d\d$/.test(until)) return fail('기한 날짜를 다시 골라 주세요.');
     if (!/^D[0-9a-zA-Z]{6,40}$/.test(id)) return fail('파일을 다시 골라 주세요.');
     if (!title || title.length > 80) return fail('제목은 1~80자로 적어 주세요.');
     if (CATS.indexOf(cat) < 0) return fail('분류를 골라 주세요.');
     if (m && !MONTH.test(m)) return fail('달을 다시 골라 주세요.');
     if (m && !(await prop(q, 'DOC_PW', {}))[m]) return fail('이 달 비밀번호를 먼저 정해 주세요.');
     const old = list.find((x) => x.id === id);
-    if (old) Object.assign(old, { title, cat, classes, month: m });
+    if (old) Object.assign(old, { title, cat, classes, month: m, until });
     else {
       const size = await blobs.size(pathOf(id));
       if (!size) return fail('파일이 다 올라가지 않았어요. 다시 올려 주세요.');
-      list.push({ id, title, cat, classes, month: m, size, at: now() });
+      list.push({ id, title, cat, classes, month: m, until, size, at: now() });
     }
     await store(q, list);
     return ok({ id });
