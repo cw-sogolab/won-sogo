@@ -38,13 +38,13 @@
   var root = null, onClick = null;
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lang(list) { return '<div class="crs-langs">' + list.map(function (l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }).join('') + '</div>'; }
-  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223i';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
+  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223j';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
   function pages(id) { return /^base-/.test(id) ? 5 : 3; }   // WON BASE 는 일문일답·확인문제 쪽까지
   function covers(b) {   // 교재 앞표지 작은 그림 (누르면 크게). 표지가 아직 없는 책은 그림 없음
-    return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지·미리보기"><img src="' + BASE + id + '.jpg" alt="" loading="lazy"></button>'; }).join('') + '<small>누르면 미리보기</small></span>' : '';
+    return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지·미리보기"><img src="' + BASE + id + '.jpg' + PV + '" alt="" loading="lazy"></button>'; }).join('') + '<small>누르면 미리보기</small></span>' : '';
   }
   function viewer(id) {   // 표지 + 안쪽 3쪽을 옆으로 넘겨 봄
-    var imgs = [BASE + id + '-lg.jpg'];
+    var imgs = [BASE + id + '-lg.jpg' + PV];
     var N = pages(id); for (var i = 1; i <= N; i++) imgs.push(PREVIEW + id + '-' + i + '.jpg' + PV);
     return '<button type="button" class="crs-x" data-close aria-label="닫기">✕</button><button type="button" class="crs-nav prev" data-step="-1" aria-label="이전 쪽">‹</button><button type="button" class="crs-nav next" data-step="1" aria-label="다음 쪽">›</button><div class="crs-strip">' +
       imgs.map(function (u, n) { return '<figure><img src="' + u + '" alt="' + (n ? '미리보기 ' + n + '쪽' : '교재 표지') + '"><figcaption>' + (n ? '미리보기 ' + n + ' / ' + N : '표지 — 화살표나 밀기로 넘겨 보세요') + '</figcaption></figure>'; }).join('') + '</div>';
