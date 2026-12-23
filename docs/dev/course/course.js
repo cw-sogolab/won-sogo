@@ -39,7 +39,7 @@
   var root = null, onClick = null;
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lang(list) { return '<div class="crs-langs">' + list.map(function (l) { return '<span class="crs-lang ' + l[0] + '">' + esc(l[1]) + '</span>'; }).join('') + '</div>'; }
-  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223k';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
+  var BASE = (document.currentScript && document.currentScript.src || 'course/course.js').replace(/course\.js.*$/, '') + 'covers/', PREVIEW = BASE.replace(/covers\/$/, 'preview/'), PV = '?v=20261223l';   // 미리보기 그림을 다시 뽑으면 PV 를 올림 (preview/{id}-N.jpg, 낮은 해상도 — 저장소가 공개라 전체 PDF 는 올리지 않음)
   function pages(id) { return /^base-/.test(id) ? 5 : 3; }   // WON BASE 는 일문일답·확인문제 쪽까지
   function covers(b) {   // 교재 앞표지 작은 그림 (누르면 크게). 표지가 아직 없는 책은 그림 없음
     return b[2] ? '<span class="crs-cv">' + b[2].map(function (id) { return '<button type="button" data-cover="' + id + '" aria-label="' + esc(b[0]) + ' 표지·미리보기"><img src="' + BASE + id + '.jpg' + PV + '" alt="" loading="lazy"></button>'; }).join('') + '<small>누르면 미리보기</small></span>' : '';
