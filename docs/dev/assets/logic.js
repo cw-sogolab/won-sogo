@@ -59,7 +59,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '6f691e5e2a';
+  var VERSION = '0455d22cd2';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1277,6 +1277,46 @@ var Logic = (function () {
     });
   }
   function isEju(label) { return /EJU 기출/.test(S(label)); }
+  /** 이번 달 수업계획서가 없으면 연간 계획표(달력)와 반의 요일로 회차 날짜만 만듦 (2026-12-23 선생님) */
+  function calendarMonth(env, c, months, cal) {
+    var cur = courseMonth(env);
+    if (!cal[cur] || months.some(function (m) { return m.month === cur && m.rows.length; })) return months;
+    var days = C.lessons(cur, C.classDays(c.time).days, cal);
+    if (!days.length) return months;
+    var made = { month: cur, subj: subjShow(subjInClass(env, c.code, cur)), head: null, cal: { start: cal[cur].start, end: cal[cur].end, off: cal[cur].off.slice() },
+      rows: days.map(function (d, i) { return { round: String(i + 1), date: d, content: '', range: '', homework: '' }; }) };
+    return months.filter(function (m) { return m.month !== cur; }).concat(made).sort(function (a, b) { return b.month.localeCompare(a.month); });
+  }
+  /** 개념반 수업 맵: 지난 회차마다 그 주차의 숙제·소테스트를 냈는지(sub 'yes'|'no'|''), 달마다 안 낸 개수(miss). 주 2회 = 1·2회가 1주차, 4주차에 월말 포함.
+   *  숙제는 마감이 지나야, 시험은 반에 점수가 들어온 뒤에야 「안 냄」 */
+  function conceptMarks(env, stu, c, months) {
+    var today = C.dateOf(env.now()), now = stamp(env), has = {}, graded = {}, sub = {};
+    results(env).forEach(function (r) { graded[r.exam] = 1; if (r.code === stu.code) has[r.exam] = 1; });
+    hwSubs(env).forEach(function (x) { if (x.code === stu.code) sub[x.hw] = 1; });
+    months.forEach(function (m) {
+      var week = {}, miss = { hw: 0, test: 0 };
+      var put = function (w, st, kind) { (week[w] || (week[w] = [])).push(st); if (st === 'no') miss[kind]++; };
+      var weekOf = function (label) { var x = /(\d+)\s*주차/.exec(S(label)); return x ? Math.min(4, +x[1]) : 0; };
+      exams(env).forEach(function (e) {
+        if (e.cls !== c.code || e.month !== m.month || isEju(e.label)) return;
+        var w = e.kind === '월말테스트' ? 4 : e.kind === '소테스트' ? weekOf(e.label) : 0; if (!w) return;
+        put(w, has[e.id] ? 'yes' : graded[e.id] ? 'no' : '', 'test');
+      });
+      homework(env).forEach(function (h) {
+        if (h.cls !== c.code || h.month !== m.month || isEju(h.label)) return;
+        var w = weekOf(h.label); if (!w) return;
+        put(w, sub[h.id] ? 'yes' : h.due && now > h.due ? 'no' : '', 'hw');
+      });
+      var i = 0;
+      m.rows.forEach(function (r) {
+        if (!isClassRow(r)) return;
+        var list = week[Math.min(4, Math.floor(i++ / 2) + 1)] || [], d = planDate(r.date, m.month);
+        if (!d || d >= today) return;
+        r.sub = list.indexOf('no') >= 0 ? 'no' : list.length && list.every(function (s) { return s === 'yes'; }) ? 'yes' : '';
+      });
+      m.miss = miss;
+    });
+  }
   /** 개념반 완강: 그 달 숙제 · 주차 소테스트 · 월말테스트를 전부 낸 (반, 달). date = 마지막으로 낸 날(없으면 '') */
   function conceptDone(env, stu) {
     return memo('concept:' + stu.code, function () {
@@ -1326,13 +1366,14 @@ var Logic = (function () {
     stu.classes.forEach(function (code) {
       var c = classes(env).filter(function (x) { return x.code === code; })[0];
       if (!c || !c.active) return;
-      var months = curriculumOf(env, c, bank, cal), done = {};
+      var months = calendarMonth(env, c, curriculumOf(env, c, bank, cal), cal), done = {};
       completions(env, stu).forEach(function (x) { done[x.cls + '|' + x.month] = 1; });
       months.forEach(function (m) {
         m.full = !!done[c.code + '|' + m.month];   // 완강 여부는 서버가 판정(화면은 그대로 보여 줌)
-        if (c.kind === '개념') return;   // 개념반은 퇴근 미션(출석)이 없음
+        if (c.kind === '개념') return;   // 개념반은 퇴근 미션(출석)이 없음 — 낸 것 표시는 conceptMarks
         m.rows.forEach(function (r) { if (!isClassRow(r)) return; var st = dayState(env, stu.code, c.code, planDate(r.date, m.month)); if (st) r.att = st; });
       });
+      if (c.kind === '개념') conceptMarks(env, stu, c, months);
       out.push({ code: c.code, name: c.name, kind: c.kind, time: c.time, months: months });
     });
     return ok({ classes: out });
