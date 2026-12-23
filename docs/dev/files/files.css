@@ -1,0 +1,36 @@
+/* 허브 「자료실」 탭 — 전부 .dc 아래. 색·그림자·글꼴은 assets/ds.css 변수만 */
+.dc{box-sizing:border-box;max-width:760px;margin:0 auto;padding:4px 16px 64px;color:var(--ink);font-family:var(--f);font-weight:600;font-size:15px;line-height:1.55;word-break:keep-all}
+.dc *,.dc *::before,.dc *::after{box-sizing:border-box}
+.dc h1{margin:18px 0 0;font-size:30px;line-height:1.25;font-weight:800;letter-spacing:-.035em}
+.dc-sub{margin:4px 0 16px;font-size:14px;color:var(--sub)}
+.dc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.dc-chip,.dc-check span{display:inline-block;min-height:34px;padding:6px 14px;border:0;border-radius:17px;background:var(--card);box-shadow:var(--sh-s);color:var(--sub);font:800 13.5px/22px var(--f);cursor:pointer}
+.dc-chip[aria-pressed="true"],.dc-check input:checked+span{background:var(--pt);color:#fff}
+.dc-check{position:relative}
+.dc-check input{position:absolute;opacity:0;width:1px;height:1px}
+.dc-check input:focus-visible+span{outline:2.5px solid var(--pt);outline-offset:2px}
+.dc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.dc-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px;border-radius:20px;background:var(--card);box-shadow:var(--sh-s)}
+.dc-pdf{flex:none;width:42px;height:48px;display:grid;place-items:center;border-radius:12px;background:var(--tile);box-shadow:var(--tile-sh);color:var(--pt-d);font:800 11px var(--fn)}
+.dc-tx{flex:1;min-width:150px;display:flex;flex-direction:column}
+.dc-tx b{font-weight:800;overflow-wrap:anywhere}
+.dc-tx small{font-size:12.5px;color:var(--sub)}
+.dc-acts{display:flex;gap:6px;margin-left:auto}
+.dc-btn{flex:none;height:38px;padding:0 16px;border:0;border-radius:14px;background:var(--pt);color:#fff;font:800 13.5px var(--f);cursor:pointer}
+.dc-btn.ghost{background:var(--pt-l);color:var(--pt-d)}
+.dc-btn.warn{background:var(--no-b);color:var(--no-t)}
+.dc-btn:disabled{opacity:.6;cursor:default}
+.dc-empty{padding:32px 16px;text-align:center;color:var(--sub)}
+.dc-empty .dc-btn{margin-top:10px}
+.dc-form{margin-bottom:20px;padding:16px;border-radius:20px;background:var(--card);box-shadow:var(--sh-s)}
+.dc-form .dc-check span{background:var(--soft);box-shadow:none}
+.dc-form .dc-check input:checked+span{background:var(--pt)}
+.dc-lb{display:block;margin:10px 0 6px;font-size:13.5px;font-weight:800}
+.dc-lb:first-child{margin-top:0}
+.dc-lb em{font-style:normal;font-weight:600;color:var(--sub)}
+.dc-in{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:14px;background:var(--soft);color:var(--ink);font:600 15px var(--f)}
+.dc-note{margin:4px 0 0;font-size:12.5px;color:var(--sub)}
+.dc-msg{margin:4px 0;min-height:20px;font-size:13.5px;color:var(--pt-d)}
+.dc-msg.err{color:var(--warn)}
+.dc-foot{display:flex;gap:8px}
+.dc-admin{max-width:900px}

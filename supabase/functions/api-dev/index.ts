@@ -6,6 +6,7 @@ import { Logic } from "./engine.js";
 import { makeRunner, pollCheck, kstNow } from "./pgstore.js";
 import * as quiz from "./quiz.js";
 import { makeStorage } from "./photostore.js";
+import * as files from "./files.js";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 4, prepare: false, idle_timeout: 20 });
 const q = (text: string, params: unknown[] = []) => sql.unsafe(text, params as never[]) as Promise<Record<string, unknown>[]>;
@@ -29,6 +30,29 @@ const supaStorage = {
 };
 // 사진: kv_props 에 PHOTO_URL·PHOTO_KEY 가 있으면 선생님 구글 드라이브, 없으면 Supabase Storage
 const storage = makeStorage({ q, fallback: supaStorage });
+// 자료실 PDF: 비공개 버킷 materials. 올리기·받기는 화면이 서명 주소로 Storage 와 직접 주고받음(큰 파일이 함수를 거치지 않게)
+const DOCS = "materials";
+const blobs = {
+  async ensure() {
+    const { error } = await sb.storage.createBucket(DOCS, { public: false, fileSizeLimit: files.MAX_BYTES, allowedMimeTypes: ["application/pdf"] });
+    if (error && !/exist/i.test(error.message)) throw new Error("자료 저장소를 만들지 못했어요: " + error.message);
+  },
+  async uploadUrl(path: string) {
+    const { data, error } = await sb.storage.from(DOCS).createSignedUploadUrl(path);
+    if (error || !data) throw new Error("올리기 주소를 만들지 못했어요.");
+    return data.signedUrl;
+  },
+  async size(path: string) {
+    const { data } = await sb.storage.from(DOCS).list("", { search: path, limit: 1 });
+    return data && data.length && data[0].name === path ? Number(data[0].metadata?.size || 0) : 0;
+  },
+  async url(path: string, name: string) {
+    const { data, error } = await sb.storage.from(DOCS).createSignedUrl(path, 300, { download: name });
+    if (error || !data) throw new Error("파일을 찾지 못했어요.");
+    return data.signedUrl;
+  },
+  async remove(path: string) { await sb.storage.from(DOCS).remove([path]); },
+};
 // 이 파일은 개발판 서버(api)용. 본판 서버(api-prod)는 tools/promote.sh server 가 이 폴더를 통째로 복사하면서 아래 한 줄만 true 로 바꿈.
 const IS_PROD = false;
 // 본판 서버에서 숨길 번호 = 설정(kv_props) DEV_ONLY (쉼표로 구분, 개발판에서만 쓰는 QA 계정). 60초 기억
@@ -117,6 +141,10 @@ Deno.serve(async (req) => {
   }
   if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   try {
+    if (files.ACTIONS.includes(action)) return json(await files.handle(action, payload, {
+      q, blobs, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
+      now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
+    }));
     return json(await run(action, payload, { write: WRITES.has(action) }));
   } catch (e) {
     console.error(action, e);

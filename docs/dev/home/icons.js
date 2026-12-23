@@ -1,7 +1,7 @@
 /* 허브 3D 아이콘 (시안 sian-final 「3D 아이콘 세트」·「탭 아이콘」 그대로) — 허브 틀·홈·꾸미기·설정이 같이 씀.
  *   HubIcons.mount()          그라데이션·필터 defs 를 문서에 한 번 넣음 (id 는 모두 hi- 접두어 — 몽글이·마스코트 defs 와 안 겹침)
  *   HubIcons.ic(name)         → SVG 문자열. name = coin | flame | gift | lock | check | house | gear | back
- *   HubIcons.tab(name, on)    → 탭 아이콘 SVG. name = home | mission | note | class | ask
+ *   HubIcons.tab(name, on)    → 탭 아이콘 SVG. name = home | mission | note | class | box | ask
  * 그림 안 색은 시안의 점토 아이콘 색 그대로(테마와 상관없이 같은 물체). 글자색이 필요한 선 아이콘(gear·back)은 currentColor. */
 (function () {
   'use strict';
@@ -55,6 +55,8 @@
       g: '<path d="M8.4 16.4v-3M12 16.4v-7.4M15.6 16.4v-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>', h: [7.8, 6.2, -30] },
     class: { s: function (f) { return '<path d="M3.5 6.2C6.5 4.8 9.5 5 12 6.6C14.5 5 17.5 4.8 20.5 6.2V18.6C17.5 17.4 14.5 17.6 12 19.2C9.5 17.6 6.5 17.4 3.5 18.6Z" fill="' + f + '" stroke="' + f + '" stroke-width="1.6" stroke-linejoin="round"/>'; },
       g: '<path d="M12 7.6v10.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>', h: [7.2, 7.6, -10] },
+    box: { s: function (f) { return '<path d="M3.6 6.6A2.6 2.6 0 0 1 6.2 4h3.4l2.2 2.4h6A2.6 2.6 0 0 1 20.4 9v8.8a2.6 2.6 0 0 1-2.6 2.6H6.2a2.6 2.6 0 0 1-2.6-2.6Z" fill="' + f + '"/>'; },
+      g: '<path d="M12 10.6v5.6M9.4 13.8l2.6 2.6 2.6-2.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>', h: [7.4, 8.4, -30] },
     ask: { s: function (f) { return '<path d="M12 3.2c5 0 9 3.5 9 7.9s-4 7.9-9 7.9c-1 0-2-.1-2.9-.4L5 20.8l.9-3.8C4.1 15.6 3 13.5 3 11.1c0-4.4 4-7.9 9-7.9z" fill="' + f + '"/>'; },
       g: '<path d="M9.8 9.4a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.8-1.1 1.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="15.6" r="1.1" fill="#fff"/>', h: [7.6, 7, -28] }
   };

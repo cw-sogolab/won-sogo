@@ -739,6 +739,13 @@ t('qnaPost: 강사만. 선생님 글은 공개·답변 상태로 모든 학생�
   assert.ok(got, '학생에게 보임'); assert.strictEqual(got.who, '선생님'); assert.strictEqual(got.mine, false);
   assert.strictEqual(R('qnaAdminList', { token: tk }).data.find(q => q.id === r.data.id).name, '선생님');
 });
+t('docWho: 원생의 반만 돌려줌, 원외생·열쇠 없음은 거절', () => {
+  const { R, tokOf } = qEnv();
+  assert.ok(R('docWho', { tok: tokOf('KM482919') }).data.classes.length > 0);
+  assert.strictEqual(R('docWho', { tok: 'x' }).needLogin, true);
+  const tk = R('adminLogin', { password: 'demo', dev: 'dw' }).data.token, g = R('guestCode', { token: tk, name: '김손님' }).data;
+  assert.ok(!R('docWho', { tok: tokOf(g.code) }).ok);
+});
 t('가림 이름: 2자·3자·4자·괄호(지역) 이름', () => {
   const { R, T, tokOf } = qEnv();
   T['원생'].find(s => s['일련번호'] === 'TR520615')['이름'] = '배성'; T['질문'][3]['번호'] = 'TR520615';

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>자료실 테스트</title>
+<link rel="stylesheet" href="../assets/ds.css"><link rel="stylesheet" href="files.css" data-dc><style>body{margin:0;background:var(--bg)}</style></head><body><div id="root"></div>
+<script src="files.js"></script>
+<script>
+/* 가짜 서버 — ?view=admin 이면 강사 화면 */
+var DOCS = [{ id: 'D1', title: '세계지리 백지도', cat: '지리', size: 2400000, at: '2026-12-20 10:00', classes: [] }, { id: 'D2', title: 'WON WORD', cat: '단어', size: 5200000, at: '2026-12-23 09:00', classes: ['A'] }];
+var log = [];
+function fake(a, p) {
+  log.push([a, p]);
+  var data = a === 'docList' ? DOCS.slice().reverse() : a === 'docAdminList' ? { docs: DOCS.slice().reverse(), classes: [{ code: 'A', name: '개념반 토일' }, { code: 'B', name: '단풀반 화목' }], cats: ['지리', '역사', '정치', '경제', '현대사회', '단어', '기타'] } : a === 'docUrl' ? { url: '#받기' } : a === 'docUpload' ? { id: 'D9', url: 'data:,' } : {};
+  if (a === 'docDelete') DOCS = DOCS.filter(function (d) { return d.id !== p.id; });
+  return Promise.resolve({ ok: true, data: data });
+}
+var S = { call: fake, adminCall: fake };
+(location.search.indexOf('admin') >= 0 ? HubFilesAdmin : HubFiles).mount(document.getElementById('root'), { session: S });
+</script></body></html>
