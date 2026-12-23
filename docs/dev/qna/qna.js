@@ -324,7 +324,7 @@
       : '<div class="q-ans wait"><p><i class="q-dots" aria-hidden="true"><b></b><b></b><b></b></i>선생님이 확인하는 중이에요. 답변이 달리면 여기에 보여요.</p></div>';
     return '<article class="q-card' + (open ? ' open' : '') + '" data-key="' + esc(key) + '">' +
       '<button type="button" class="q-ch" aria-expanded="' + open + '"><span class="q-top">' + top + '</span><b class="q-t">' + esc(q.title) + '</b><span class="q-m">' + meta + '</span>' + CHEV + '</button>' +
-      '<div class="q-cb"' + (open ? '' : ' hidden') + '><p class="q-text">' + esc(q.body) + '</p><div class="q-phs-row" data-ph="q"></div>' + ans +
+      '<div class="q-cb"' + (open ? '' : ' hidden') + '>' + (q.body === q.title ? '' : '<p class="q-text">' + esc(q.body) + '</p>') + '<div class="q-phs-row" data-ph="q"></div>' + ans +
       (kind === 'mine' && !answered ? '<div class="q-delbox" data-delbox>' + delBtn(q.id) + '</div>' : '') + '</div></article>';
   }
 
@@ -479,16 +479,15 @@
     ov.className = 'qna qna-admin qna-ov q-sheet-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Q&A 올리기');
     ov.innerHTML = '<div class="q-sheet"><div class="q-grip" aria-hidden="true"></div><div class="q-sh"><h2>Q&amp;A 올리기</h2><button type="button" class="q-link" data-s="close">닫기</button></div><div class="q-sb">' +
       '<label class="q-lb">과목</label><div class="q-chips tight">' + SUBJECTS.map(function (s) { return '<button type="button" class="q-chip" data-s="sj" data-v="' + esc(s) + '" aria-pressed="false">' + esc(s) + '</button>'; }).join('') + '</div>' +
-      '<label class="q-lb" for="q-pt">제목</label><input id="q-pt" class="q-in" type="text" maxlength="' + MAX_TITLE + '" autocomplete="off">' +
-      '<label class="q-lb" for="q-pb">질문</label><textarea id="q-pb" class="q-in" rows="4" maxlength="' + MAX_BODY + '" placeholder="자주 받는 질문을 적어 주세요."></textarea>' +
+      '<label class="q-lb" for="q-pt">질문</label><input id="q-pt" class="q-in" type="text" maxlength="' + MAX_TITLE + '" autocomplete="off" placeholder="자주 받는 질문을 적어 주세요.">' +
       '<label class="q-lb">문제 사진 <span class="q-opt">(선택, 최대 ' + MAXP + '장)</span></label><div class="q-pk"></div>' +
       '<label class="q-lb" for="q-pa">답변</label><textarea id="q-pa" class="q-in" rows="6" maxlength="' + MAX_ANSWER + '"></textarea>' +
       '<p class="q-note">올리면 바로 모든 학생에게 「선생님」 이름으로 보여요. 개발판에서 올려도 본판에 같이 보여요.</p>' +
       '</div><div class="q-foot"><p class="q-msg" data-pmsg role="status"></p><button type="button" class="q-btn q-block" data-s="send">올리기</button></div></div>';
     addOverlay(ov); fitOverlay(ov); I.sheet = ov;
     pk = photoPicker($('.q-pk', ov), MAXP);
-    var ti = $('#q-pt', ov), bo = $('#q-pb', ov), an = $('#q-pa', ov), msg = $('[data-pmsg]', ov), send = $('[data-s="send"]', ov);
-    function dirty() { return !!(ti.value.trim() || bo.value.trim() || an.value.trim() || pk.items.length); }
+    var ti = $('#q-pt', ov), an = $('#q-pa', ov), msg = $('[data-pmsg]', ov), send = $('[data-s="send"]', ov);
+    function dirty() { return !!(ti.value.trim() || an.value.trim() || pk.items.length); }
     function close() { removeOverlay(ov); I.sheet = null; }
     function tryClose() { if (F.busy) return; if (!dirty() || window.confirm('쓰던 내용이 사라져요. 닫을까요?')) close(); }
     ov._esc = tryClose;
@@ -498,11 +497,11 @@
       if (s === 'close') return tryClose();
       if (s === 'sj') { F.subject = b.getAttribute('data-v'); $$('[data-s="sj"]', ov).forEach(function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); }); return; }
       if (s !== 'send' || F.busy) return;
-      var t = ti.value.trim(), c = bo.value.trim(), a = an.value.trim();
-      var err = !F.subject ? '과목을 골라 주세요.' : !t ? '제목을 적어 주세요.' : !c ? '질문을 적어 주세요.' : !a ? '답변을 적어 주세요.' : '';
+      var t = ti.value.trim(), a = an.value.trim();
+      var err = !F.subject ? '과목을 골라 주세요.' : !t ? '질문을 적어 주세요.' : !a ? '답변을 적어 주세요.' : '';
       if (err) { msg.className = 'q-msg err'; msg.textContent = err; return; }
       F.busy = true; send.disabled = true; msg.className = 'q-msg'; msg.textContent = '올리는 중…';
-      I.call('qnaPost', { subject: F.subject, title: t, body: c, answer: a, photos: pk.items.map(function (x) { return { b64: x.b64 }; }) }).then(function (r) {
+      I.call('qnaPost', { subject: F.subject, title: t, body: t, answer: a, photos: pk.items.map(function (x) { return { b64: x.b64 }; }) }).then(function (r) {
         F.busy = false; send.disabled = false;
         if (!r.ok) { msg.className = 'q-msg err'; msg.textContent = errText(r); return; }
         close();
@@ -512,7 +511,7 @@
   }
 
   function adShell() {
-    return '<header class="q-head"><div><h1 class="q-title">QnA 관리</h1><p class="q-subt" data-sub>질문을 불러오는 중…</p></div><button type="button" class="q-link" data-act="post">Q&amp;A 올리기</button><button type="button" class="q-link" data-act="reload">새로고침</button></header>' +
+    return '<header class="q-head"><div><h1 class="q-title">QnA 관리</h1><p class="q-subt" data-sub>질문을 불러오는 중…</p></div><div class="q-acts"><button type="button" class="q-link" data-act="post">Q&amp;A 올리기</button><button type="button" class="q-link" data-act="reload">새로고침</button></div></header>' +
       '<div class="q-toast" role="status" aria-live="polite" hidden></div>' +
       '<div class="q-fbar"><div class="q-seg" role="tablist" aria-label="상태"><button type="button" role="tab" data-st="대기">대기 <em></em></button><button type="button" role="tab" data-st="답변">답변 <em></em></button><button type="button" role="tab" data-st="">전체 <em></em></button></div>' +
       '<div class="q-chips" data-chips></div>' +
@@ -563,7 +562,7 @@
     return '<article class="q-card q-ac' + (open ? ' open' : '') + (answered ? '' : ' pend') + '" data-id="' + esc(q.id) + '">' +
       '<button type="button" class="q-ch" aria-expanded="' + open + '"><span class="q-top">' + sjChip(q.subject) + '<span class="q-pill ' + (answered ? 'ok' : 'wait') + '">' + (answered ? '답변 완료' : '답변 대기') + '</span><span class="q-pill ' + (q.public ? 'pub' : 'priv') + '">' + (q.public ? '공개' : IC.lock + '비공개') + '</span></span>' +
       '<b class="q-t">' + esc(q.title) + '</b><span class="q-m">' + who + '</span>' + CHEV + '</button>' +
-      '<div class="q-cb"' + (open ? '' : ' hidden') + '><p class="q-text">' + esc(q.body) + '</p><div class="q-phs-row" data-ph="q"></div>' +
+      '<div class="q-cb"' + (open ? '' : ' hidden') + '>' + (q.body === q.title ? '' : '<p class="q-text">' + esc(q.body) + '</p>') + '<div class="q-phs-row" data-ph="q"></div>' +
       '<div class="q-aform"><label class="q-lb" for="q-an-' + esc(q.id) + '">' + (answered ? '선생님 답변 (수정할 수 있어요)' : '선생님 답변') + (q.answerAt ? ' <span class="q-opt">' + esc(fmtAt(q.answerAt)) + '</span>' : '') + '</label>' +
       '<textarea id="q-an-' + esc(q.id) + '" class="q-in" rows="5" maxlength="' + MAX_ANSWER + '" data-an placeholder="학생에게 보일 답변을 적어 주세요."></textarea>' +
       ((q.answerPhotos || []).length ? '<label class="q-lb">등록된 답변 사진 <span class="q-opt">(×로 빼기)</span></label><div class="q-phs-row" data-ph="a"></div>' : '<div hidden data-ph="a"></div>') +

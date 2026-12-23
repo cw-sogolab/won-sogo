@@ -1,0 +1,115 @@
+/* 공지 팝업 (HubNotice · HubNoticeAdmin) — 2026-12-23 선생님. 서버: supabase/functions/api-dev/notice.js.
+ * 학생: 들어오면 noticeList(본 것 제외) → 한 장씩. 「확인」을 누르면 이 기기에서는 다시 안 뜸. 모양은 files/files.css 의 .dc 를 같이 씀 */
+(function () {
+  'use strict';
+  if (window.HubNotice) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
+  function css(href) { if (document.querySelector('link[href^="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href + '?v=20261223t'; document.head.appendChild(l); }
+  css('files/files.css'); css('notice/notice.css');
+  function seenKey(S) { return (S.env === 'prod' ? 'hub.' : 'hub-dev.') + 'notice.' + (S.code || ''); }
+  function seen(S) { try { return JSON.parse(localStorage.getItem(seenKey(S)) || '[]'); } catch (e) { return []; } }
+  function mark(S, id) { try { localStorage.setItem(seenKey(S), JSON.stringify(seen(S).concat(id).slice(-60))); } catch (e) { /* 저장 못 하면 다시 뜰 뿐 */ } }
+
+  function popup(n, done) {
+    var ov = document.createElement('div');
+    ov.className = 'nt-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', n.title);
+    ov.innerHTML = '<div class="nt-card"><div class="nt-body"><h2>' + esc(n.title) + '</h2>' + (n.img ? '<img alt="" src="data:image/jpeg;base64,' + esc(n.img) + '">' : '') +
+      (n.body ? '<p>' + esc(n.body) + '</p>' : '') + '</div><button type="button" class="dc-btn">확인</button></div>';
+    document.body.appendChild(ov);
+    var b = ov.querySelector('button'); b.focus();
+    b.onclick = function () { ov.remove(); done(); };
+  }
+  function show(o) {
+    var S = o.session;
+    S.call('noticeList', { seen: seen(S) }).then(function (r) {
+      if (!r || !r.ok) return;
+      var list = r.data.slice();
+      (function next() { var n = list.shift(); if (n && (!o.alive || o.alive())) popup(n, function () { mark(S, n.id); next(); }); })();
+    });
+  }
+
+  /* 사진: 긴 변 900px JPEG 로 줄여 보냄 */
+  function shrink(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        var q = 0.8, out = c.toDataURL('image/jpeg', q).split(',')[1];
+        while (out.length > 380000 && q > 0.35) { q -= 0.15; out = c.toDataURL('image/jpeg', q).split(',')[1]; }
+        res(out);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); };
+      im.src = url;
+    });
+  }
+
+  function mountAdmin(root, o) {
+    var data = null, edit = null, busy = false;
+    var call = function (a, p) { return o.session.adminCall(a, p).then(function (r) { if (!r.ok && r.needLogin && o.onAuthError) o.onAuthError(); return r; }); };
+    root.innerHTML = '<div class="dc dc-admin"><h1>공지 팝업</h1><p class="dc-sub">올리면 원생이 들어올 때 한 번 뜹니다. 개발판에서 올린 공지도 본판에 팝업이 올라가면 학생에게 보입니다.</p><div data-form></div><div data-list class="dc-empty">불러오는 중…</div></div>';
+    var form = root.querySelector('[data-form]'), list = root.querySelector('[data-list]');
+    function drawForm() {
+      var n = edit || { title: '', body: '', classes: [], until: '' };
+      form.innerHTML = '<form class="dc-form">' + (edit ? '<p class="dc-lb">공지 고치기</p>' : '') +
+        '<label class="dc-lb" for="nt-title">제목</label><input class="dc-in" id="nt-title" maxlength="60" value="' + esc(n.title) + '">' +
+        '<label class="dc-lb" for="nt-body">내용</label><textarea class="dc-in" id="nt-body" rows="8" maxlength="2000">' + esc(n.body) + '</textarea>' +
+        '<label class="dc-lb" for="nt-img">사진 <em>(선택)</em></label><input class="dc-in" id="nt-img" type="file" accept="image/*">' +
+        (edit && edit.img ? '<label class="dc-note"><input type="checkbox" id="nt-noimg"> 지금 사진 빼기</label>' : '') +
+        '<span class="dc-lb">보는 반 <em>(안 고르면 모든 원생)</em></span><div class="dc-chips">' + data.classes.map(function (c) { return '<label class="dc-check"><input type="checkbox" name="cls" value="' + esc(c.code) + '"' + (n.classes.indexOf(c.code) >= 0 ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>'; }).join('') + '</div>' +
+        '<label class="dc-lb" for="nt-until">끝나는 날 <em>(비우면 계속)</em></label><input class="dc-in" id="nt-until" type="date" value="' + esc(n.until) + '">' +
+        '<p class="dc-msg" role="status"></p><div class="dc-foot"><button type="submit" class="dc-btn">' + (edit ? '저장' : '올리기') + '</button><button type="button" class="dc-btn ghost" data-act="preview">미리 보기</button>' + (edit ? '<button type="button" class="dc-btn ghost" data-act="cancel">취소</button>' : '') + '</div></form>';
+    }
+    function drawList() {
+      var name = {}; data.classes.forEach(function (c) { name[c.code] = c.name; });
+      list.className = data.notices.length ? '' : 'dc-empty';
+      list.innerHTML = data.notices.length ? '<ul class="dc-list">' + data.notices.map(function (n) {
+        var over = n.until && n.until < data.today, state = !n.on ? '내림' : over ? '기간 끝' : '게시 중';
+        return '<li class="dc-row" data-id="' + esc(n.id) + '"><span class="dc-tx"><b>' + esc(n.title) + '</b><small>' + state + ' · ' + (n.classes.length ? esc(n.classes.map(function (c) { return name[c] || c; }).join(', ')) : '모든 원생') + (n.until ? ' · ' + esc(n.until) + '까지' : '') + '</small></span><span class="dc-acts"><button type="button" class="dc-btn ghost" data-act="switch">' + (n.on ? '내리기' : '다시 올리기') + '</button><button type="button" class="dc-btn ghost" data-act="edit">고치기</button><button type="button" class="dc-btn ghost warn" data-act="del">지우기</button></span></li>';
+      }).join('') + '</ul>' : '아직 올린 공지가 없어요.';
+    }
+    function load(keepForm) {
+      return call('noticeAdminList', {}).then(function (r) {
+        if (!r.ok) { list.className = 'dc-empty'; list.textContent = errText(r); return; }
+        data = r.data; if (!keepForm) drawForm(); drawList();
+      });
+    }
+    function picked(f) { var file = f.querySelector('#nt-img').files[0]; return file ? shrink(file) : Promise.resolve(''); }
+    root.onsubmit = function (e) {
+      e.preventDefault(); if (busy || !data) return;
+      var f = e.target, msg = f.querySelector('.dc-msg'), btn = f.querySelector('[type=submit]');
+      var say = function (t, bad) { msg.className = 'dc-msg' + (bad ? ' err' : ''); msg.textContent = t; };
+      busy = true; btn.disabled = true; say('올리는 중');
+      picked(f).then(function (img) {
+        var no = f.querySelector('#nt-noimg');
+        return call('noticeSave', { id: edit ? edit.id : '', title: f.querySelector('#nt-title').value, body: f.querySelector('#nt-body').value, until: f.querySelector('#nt-until').value,
+          classes: [].map.call(f.querySelectorAll('[name=cls]:checked'), function (x) { return x.value; }), img: img, keepImg: !img && !!(edit && edit.img && !(no && no.checked)) });
+      }, function () { return { ok: false, error: '사진을 읽지 못했어요.' }; }).then(function (r) {
+        busy = false; btn.disabled = false;
+        if (!r.ok) return say(errText(r), true);
+        edit = null; load().then(function () { form.querySelector('.dc-msg').textContent = '올렸어요.'; });
+      });
+    };
+    root.onclick = function (e) {
+      var b = e.target.closest('button[data-act]'); if (!b || busy || !data) return;
+      var act = b.getAttribute('data-act'), li = b.closest('[data-id]');
+      if (act === 'cancel') { edit = null; drawForm(); return; }
+      if (act === 'preview') {
+        var f = b.closest('form');
+        picked(f).then(function (img) { popup({ title: f.querySelector('#nt-title').value || '제목', body: f.querySelector('#nt-body').value, img: img }, function () {}); });
+        return;
+      }
+      var n = li && data.notices.filter(function (x) { return x.id === li.getAttribute('data-id'); })[0];
+      if (!n) return;
+      var after = function (r) { if (!r.ok) window.alert(errText(r)); load(true); };
+      if (act === 'edit') { edit = n; drawForm(); form.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      else if (act === 'switch') call('noticeSwitch', { id: n.id, on: !n.on }).then(after);
+      else if (act === 'del' && window.confirm('「' + n.title + '」 공지를 지울까요? 되돌릴 수 없어요.')) { if (edit && edit.id === n.id) { edit = null; drawForm(); } call('noticeDelete', { id: n.id }).then(after); }
+    };
+    load();
+  }
+
+  window.HubNotice = { show: show };
+  window.HubNoticeAdmin = { mount: mountAdmin };
+})();

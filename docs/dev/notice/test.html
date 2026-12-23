@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>공지 테스트</title>
+<link rel="stylesheet" href="../assets/ds.css"><link rel="stylesheet" href="../files/files.css"><link rel="stylesheet" href="notice.css"><style>body{margin:0;background:var(--bg)}</style></head><body><div id="root"></div>
+<script src="notice.js"></script>
+<script>
+/* 가짜 서버 — ?view=admin 이면 강사 화면 */
+var LIST = [], log = [];
+function fake(a, p) {
+  log.push([a, p]);
+  var data = {};
+  if (a === 'noticeList') data = [{ id: 'N1', title: '새 기능 안내', body: '1. 질문\n2. 오답 다시 풀기\n3. 자료실: 수업 자료를 받는 곳입니다.', img: '' }].filter(function (n) { return p.seen.indexOf(n.id) < 0; });
+  if (a === 'noticeAdminList') data = { notices: LIST.slice().reverse(), classes: [{ code: 'A', name: '개념반 토일' }, { code: 'B', name: '단풀반 화목' }], today: '2026-12-23' };
+  if (a === 'noticeSave') LIST.push({ id: 'N' + (LIST.length + 2), title: p.title, body: p.body, classes: p.classes, until: p.until, on: true, img: !!p.img });
+  return Promise.resolve({ ok: true, data: data });
+}
+var S = { env: 'dev', code: 'TEST', call: fake, adminCall: fake };
+if (location.search.indexOf('admin') >= 0) HubNoticeAdmin.mount(document.getElementById('root'), { session: S });
+else HubNotice.show({ session: S });
+</script></body></html>

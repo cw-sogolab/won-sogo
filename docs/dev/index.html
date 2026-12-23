@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="settings/settings.css?v=20261201h">
 <link rel="stylesheet" href="course/course.css?v=20261223m">
 <link rel="stylesheet" href="curriculum/cur.css?v=20261201h">
-<link rel="stylesheet" href="qna/qna.css?v=20261201h">
+<link rel="stylesheet" href="qna/qna.css?v=20261223t">
 <script>if (/^#(teacher|admin)$/.test(location.hash)) document.write('<link rel="stylesheet" href="grades-admin/ga.css?v=20261205d">');   // 강사 화면 CSS 는 강사만 받음</script>
 <style>
 /* 옛 토큰 → ds 토큰 (모듈이 ds 로 다 옮기면 지워도 됨) */
@@ -208,6 +208,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   <section class="hub-pane" id="p-c" hidden></section>
   <section class="hub-pane" id="p-d" hidden></section>
   <section class="hub-pane" id="p-files" hidden></section>
+  <section class="hub-pane" id="p-notice" hidden></section>
 </main>
 <nav class="hub-bar" role="tablist" id="h-bar" aria-label="메뉴"></nav>
 
@@ -228,14 +229,14 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261223s';
+  var V = '20261223t';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
   if (ENV !== 'dev') { document.title = document.title.replace(/^\[개발판\]\s*/, ''); var _db = document.getElementById('devbar'); if (_db) _db.remove(); var _fi = document.querySelector('link[rel=icon]'); if (_fi) _fi.href = 'assets/favicon.svg'; }
   var teacher = /^#(teacher|admin)$/.test(location.hash);
   var sid = '', myName = '', cur = null, loaded = {};
-  var PANES = ['p-home', 'p-closet', 'p-settings', 'p-course', 'p-a', 'f-a', 'p-b', 'p-c', 'p-d', 'p-files'];
+  var PANES = ['p-home', 'p-closet', 'p-settings', 'p-course', 'p-a', 'f-a', 'p-b', 'p-c', 'p-d', 'p-files', 'p-notice'];
 
   /* ── 탭 정의: pane = 그려질 칸 id, icon = 시안 탭 아이콘. id 는 예전 그대로(주소 #quiz 등) ── */
   var STUDENT = [
@@ -257,7 +258,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     { id: 'grades', label: '성적', icon: 'note', pane: 'p-a', mount: mountGradesAdmin },
     { id: 'quiz', label: '퇴근 미션', icon: 'mission', pane: 'p-b', mount: mountQuiz },
     { id: 'files', label: '자료실', icon: 'box', pane: 'p-files', mount: mountFilesAdmin },
-    { id: 'qna', label: '질문 관리', icon: 'ask', pane: 'p-d', mount: mountQnaAdmin }
+    { id: 'qna', label: '질문 관리', icon: 'ask', pane: 'p-d', mount: mountQnaAdmin },
+    { id: 'notice', label: '공지', icon: 'bell', pane: 'p-notice', mount: mountNoticeAdmin }
   ];
   /* 홈에서 들어가는 화면(허브 소유) — 탭은 홈에 불이 켜진 채로. 열 때마다 새로 그림 */
   var SUB = {
@@ -294,6 +296,9 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   function mountQna(el) { return loadScript('qna/qna.js?v=' + V).then(function () { HubQna.mount(el, { session: HubSession }); }, function () { soon(el, '질문'); }); }
   function mountFiles(el) { return loadOnce('files/files.js?v=' + V).then(function () { HubFiles.mount(el, { session: HubSession }); }, function () { soon(el, '자료실'); }); }
   function mountFilesAdmin(el) { return loadOnce('files/files.js?v=' + V).then(function () { HubFilesAdmin.mount(el, { session: HubSession, onAuthError: relogin }); }, function () { soon(el, '자료실'); }); }
+  function mountNoticeAdmin(el) { return loadOnce('notice/notice.js?v=' + V).then(function () { HubNoticeAdmin.mount(el, { session: HubSession, onAuthError: relogin }); }, function () { soon(el, '공지'); }); }
+  /* 원생이 들어오면 안 본 공지를 띄움 (원외생 제외). 실패해도 화면은 그대로 */
+  function showNotice() { var me = sid; loadOnce('notice/notice.js?v=' + V).then(function () { HubNotice.show({ session: HubSession, alive: function () { return sid === me && !$('#h-top').hidden; } }); }, function () {}); }
   function relogin() {
     try { if (window.HubGradesAdmin && HubGradesAdmin.unmount) HubGradesAdmin.unmount(); if (window.HubQnaAdmin && HubQnaAdmin.unmount) HubQnaAdmin.unmount(); } catch (e) { /* 다시 붙일 때 정리됨 */ }
     HubSession.clear(); $('#h-top').hidden = true; PANES.forEach(function (p) { $('#' + p).hidden = true; }); loaded = {}; $('#h-gate').hidden = false; $('#h-pwerr').textContent = '로그인이 풀렸어요. 다시 입력해 주세요.'; $('#h-pw').value = ''; $('#h-pw').focus(); }
@@ -380,6 +385,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     $('#h-login').hidden = true; $('#h-top').hidden = false; $('#h-who').textContent = nm ? nm + (guestMode ? ' (원외생)' : ' 학생') : '';
     $('#h-me').hidden = guestMode; $('#h-me').onclick = function () { show('settings'); };
     tabsHtml(); var h = (location.hash || '').slice(1);
+    if (!guestMode) showNotice();
     if (guestMode) { show(GUEST.some(function (x) { return x.id === h; }) ? h : 'quiz'); return; }   // 원외생: 홈·성적·꾸미기 없음
     show(STUDENT.some(function (x) { return x.id === h; }) || SUB[h] ? h : 'home');
     loadOnce('home/home.js?v=' + V).then(meBtn, meBtn);
