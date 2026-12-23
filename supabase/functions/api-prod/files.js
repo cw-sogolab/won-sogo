@@ -45,7 +45,7 @@ async function remember(q, month) {
   return all;
 }
 
-/** deps: q(SQL) · blobs{ensure,uploadUrl,size,url,remove} · isAdmin(token) · who(tok) = 엔진 docWho · month() 수업 기준 이번 달 · tries(번호) 비밀번호 시도 횟수 · now() · uuid() */
+/** deps: q(SQL) · blobs{ensure,uploadUrl,size,url,remove} · isAdmin(token) · who(tok) = 엔진 docWho · month() 수업 기준 이번 달 · tries(번호, 더할 수=1) 비밀번호 시도 횟수 · now() · uuid() */
 export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, now, uuid }) {
   p = p || {};
   const admin = !!S(p.token) && await isAdmin(S(p.token));
@@ -64,6 +64,7 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
     if (pw) {
       if (await tries(code) > 10) return fail('비밀번호를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.');
       if (S(p.pw) !== pw) return fail('비밀번호가 달라요.', { badPw: true });
+      await tries(code, -1);   // 맞으면 횟수를 돌려줌 (2026-12-23: 맞게 받아도 11번째부터 막히던 것)
     } else if (d.month) return fail('이 달 비밀번호가 아직 정해지지 않았어요. 선생님께 말해 주세요.');
     // 이름(괄호의 지역 표시는 뺌) + 번호. 번호는 로그인 열쇠이기도 해서 뒤 3자리는 가려 찍음
     return ok({ url: await blobs.url(pathOf(d.id), d.title + '.pdf'), name: d.title + '.pdf', stamp: (S(w.data.name).replace(/\(.*?\)/g, '').trim() + ' ' + code.slice(0, -3) + '***').trim() });

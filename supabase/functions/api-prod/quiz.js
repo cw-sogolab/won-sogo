@@ -66,13 +66,12 @@ async function bump(q, key, min) {
 const LOG_MAX_N = 100, LOG_PER_MIN = 300, LOG_PER_ID = 30;
 // 번호가 있는 기록만 학생 기록으로 봄 — 남의 이름을 적어 보내는 것 방지. 전환 전 이름만 온 옛 기록은 link-quiz-names.sql 로 번호를 이어 둠 (날짜 갈래 NAME_MATCH_UNTIL 은 2026-12-15 뺌)
 
-export async function who(q, idRaw, now = new Date(), hide = null) {
+export async function who(q, idRaw, now = new Date(), hide = null, ip = 'none') {
   const id = sidNorm(idRaw);
   if (!SID_RE.test(id)) return { ok: false, error: 'id' };
-  const mk = 'qwho:' + Math.floor(now.getTime() / 60000);   // 1분에 120번 넘게 물으면 잠시 막음 (번호 마구 넣어 보기 방지)
-  const c = await q(`insert into public.kv_cache(k,v,exp) values($1,'1',now()+interval '2 minutes')
-                     on conflict(k) do update set v=(public.kv_cache.v::int+1)::text returning v`, [mk]);
-  if (+c[0].v > 120) return { ok: false, error: 'busy' };
+  // 1분에 한 접속 위치에서 120번, 전체 300번 넘게 물으면 잠시 막음 (번호 마구 넣어 보기 방지. 위치별은 2026-12-23 — 한 사람 때문에 모두 막히지 않게)
+  const mk = 'qwho:' + Math.floor(now.getTime() / 60000);
+  if (await bump(q, mk + ':' + ip, 2) > 120 || await bump(q, mk, 2) > 300) return { ok: false, error: 'busy' };
   const R = await roster(q, hide, now), r = R.ids[id];
   if (r && r.guest && r.expired) return { ok: true, member: false, expired: true };   // 원외생 임시 코드 기한 지남
   if (!r || r.out) return { ok: true, member: false };
@@ -160,13 +159,9 @@ export async function adminRank(q, token, now = new Date(), hide = null) {
 }
 
 // 강사 화면 「학생 분석」: 예전 구글 시트와 같은 열 모양으로 돌려줌.
-// 허용: 관리자 토큰(허브 강사 로그인 · token) 또는 QUIZ_KEY(옛 화면 · key). 토큰이 틀리면 성적노트 강사 요청과 같은 needLogin 응답.
-export async function stats(q, key, token, hide = null) {
-  const t = String(token || ''), k = String(key || '');
-  let allowed = false;
-  if (t && await isAdmin(q, t)) allowed = true;
-  if (!allowed && k) { const want = await prop(q, 'QUIZ_KEY'); allowed = !!want && k === want; }
-  if (!allowed) return t ? { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true } : { ok: false, error: 'key' };
+// 관리자 토큰(허브 강사 로그인)만. 틀리면 성적노트 강사 요청과 같은 needLogin 응답. (옛 화면의 QUIZ_KEY 길은 2026-12-23 닫음)
+export async function stats(q, token, hide = null) {
+  if (!(await isAdmin(q, token))) return { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true };
   const R = await roster(q, hide);
   const rows = (await q('select *, "시각" t, "번호" no, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" order by "시각", id')).filter(r => !(hide && hide.has(sidNorm(r.no))));
   return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수', '언어', '복습 문항'],

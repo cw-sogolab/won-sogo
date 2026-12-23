@@ -24,7 +24,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 if(location.hash!=="#teacher") location.hash="#teacher";
 var P=new URLSearchParams(location.search);
 try{ if(P.get("tab")) sessionStorage.setItem("kitaku-dev.ttab", P.get("tab")); }catch(e){}   // ?tab=set|an
-if(!P.get("nohub")){ window.HUB=1; window.HUB_ENV="dev"; }   // ?nohub=1 : 허브 밖(옛 단독 페이지)처럼 — PIN 화면이 나와야 함
+if(!P.get("nohub")){ window.HUB=1; window.HUB_ENV="dev"; }   // ?nohub=1 : 허브 밖(옛 단독 페이지)처럼 — 강사 화면 대신 학생 화면이 나와야 함
 window.__calls=[];
 if(!P.get("nohub")) window.HubSession={ isAdmin:function(){return true;}, adminCall:function(a,p){ window.__calls.push(a);
   return new Promise(function(res){ setTimeout(function(){
