@@ -140,7 +140,7 @@
   /** 내 오답 복습 (qz/review.js): 어제까지 틀려 아직 못 맞힌 문항 수 */
   function reviewCard() {
     var n = DATA.rv ? Math.min(DATA.rv, 20) : 0;
-    return n ? '<div class="card hm-mission hm-review"><div class="tile"><i class="ic">' + ic('note') + '</i></div><div class="tx"><small>내 오답 ' + DATA.rv + '문항</small><strong>오답 다시 풀기</strong></div><button class="go" type="button" data-open="review">복습 ' + n + '문항</button></div>' : '';
+    return n ? '<div class="card hm-mission hm-review"><div class="tile"><i class="ic">' + ic('check') + '</i></div><div class="tx"><small>내 오답 ' + DATA.rv + '문항</small><strong>오답 다시 풀기</strong></div><button class="go" type="button" data-open="review">복습 ' + n + '문항</button></div>' : '';
   }
   function reviewLoad(S, g) {
     var code = O.session && O.session.code, env = O.session && O.session.env;
