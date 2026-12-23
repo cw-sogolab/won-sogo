@@ -1,15 +1,26 @@
 /* 공지 팝업 (HubNotice · HubNoticeAdmin) — 2026-12-23 선생님. 서버: supabase/functions/api-dev/notice.js.
- * 학생: 들어오면 noticeList(본 것 제외) → 한 장씩. 「확인」을 누르면 이 기기에서는 다시 안 뜸. 모양은 files/files.css 의 .dc 를 같이 씀 */
+ * 학생: 들어오면 noticeList(본 것 제외) → 한 장씩. 「닫기」는 다음에 들어오면 다시, 「이번 주 안 보기」는 이 기기에서 일요일까지 안 뜸. 모양은 files/files.css 의 .dc 를 같이 씀 */
 (function () {
   'use strict';
   if (window.HubNotice) return;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
-  function css(href) { if (document.querySelector('link[href^="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href + '?v=20261223u'; document.head.appendChild(l); }
+  function css(href) { if (document.querySelector('link[href^="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href + '?v=20261223v'; document.head.appendChild(l); }
   css('files/files.css'); css('notice/notice.css');
   function seenKey(S) { return (S.env === 'prod' ? 'hub.' : 'hub-dev.') + 'notice.' + (S.code || ''); }
-  function seen(S) { try { return JSON.parse(localStorage.getItem(seenKey(S)) || '[]'); } catch (e) { return []; } }
-  function mark(S, id) { try { localStorage.setItem(seenKey(S), JSON.stringify(seen(S).concat(id).slice(-60))); } catch (e) { /* 저장 못 하면 다시 뜰 뿐 */ } }
+  /* 「이번 주 안 보기」 = 그 주 일요일까지 (월요일에 다시). 저장 = { 공지 id: 'YYYY-MM-DD' } */
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function hidden(S) {
+    var o = {}, out = {}, today = ymd(new Date());
+    try { o = JSON.parse(localStorage.getItem(seenKey(S)) || '{}') || {}; } catch (e) { /* 못 읽으면 다시 뜰 뿐 */ }
+    Object.keys(o).forEach(function (id) { if (String(o[id]) >= today) out[id] = o[id]; });
+    return out;
+  }
+  function hideWeek(S, id) {
+    var o = hidden(S), d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7);
+    o[id] = ymd(d);
+    try { localStorage.setItem(seenKey(S), JSON.stringify(o)); } catch (e) { /* 저장 못 하면 다시 뜰 뿐 */ }
+  }
 
   /* 「1. 이름: 설명」 줄은 번호 카드, 「- 」 줄은 점 목록, 나머지는 문단 */
   function rich(body) {
@@ -37,17 +48,17 @@
     var ov = document.createElement('div');
     ov.className = 'nt-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', n.title);
     ov.innerHTML = '<div class="nt-card"><div class="nt-head"><span class="nt-bell">' + BELL + '</span><small>공지</small><h2>' + esc(n.title) + '</h2></div><div class="nt-body">' +
-      (n.img ? '<img alt="" src="data:image/jpeg;base64,' + esc(n.img) + '">' : '') + rich(n.body) + '</div><div class="nt-foot"><button type="button" class="dc-btn">확인했어요</button></div></div>';
+      (n.img ? '<img alt="" src="data:image/jpeg;base64,' + esc(n.img) + '">' : '') + rich(n.body) + '</div><div class="nt-foot"><button type="button" class="nt-week" data-week>이번 주 안 보기</button><button type="button" class="dc-btn">닫기</button></div></div>';
     document.body.appendChild(ov);
-    var b = ov.querySelector('button'); b.focus();
-    b.onclick = function () { ov.remove(); done(); };
+    var b = ov.querySelector('.nt-foot .dc-btn'); b.focus();
+    ov.querySelector('.nt-foot').onclick = function (e) { var x = e.target.closest('button'); if (!x) return; ov.remove(); done(x.hasAttribute('data-week')); };
   }
   function show(o) {
     var S = o.session;
-    S.call('noticeList', { seen: seen(S) }).then(function (r) {
+    S.call('noticeList', { seen: Object.keys(hidden(S)) }).then(function (r) {
       if (!r || !r.ok) return;
       var list = r.data.slice();
-      (function next() { var n = list.shift(); if (n && (!o.alive || o.alive())) popup(n, function () { mark(S, n.id); next(); }); })();
+      (function next() { var n = list.shift(); if (n && (!o.alive || o.alive())) popup(n, function (week) { if (week) hideWeek(S, n.id); next(); }); })();
     });
   }
 
@@ -70,7 +81,7 @@
   function mountAdmin(root, o) {
     var data = null, edit = null, busy = false;
     var call = function (a, p) { return o.session.adminCall(a, p).then(function (r) { if (!r.ok && r.needLogin && o.onAuthError) o.onAuthError(); return r; }); };
-    root.innerHTML = '<div class="dc dc-admin"><h1>공지 팝업</h1><p class="dc-sub">올리면 원생이 들어올 때 한 번 뜹니다. 개발판에서 올린 공지도 본판에 팝업이 올라가면 학생에게 보입니다.</p><div data-form></div><div data-list class="dc-empty">불러오는 중…</div></div>';
+    root.innerHTML = '<div class="dc dc-admin"><h1>공지 팝업</h1><p class="dc-sub">올리면 원생이 들어올 때마다 뜹니다(「이번 주 안 보기」를 누르면 일요일까지 안 뜸). 개발판에서 올린 공지도 본판에 팝업이 올라가면 학생에게 보입니다.</p><div data-form></div><div data-list class="dc-empty">불러오는 중…</div></div>';
     var form = root.querySelector('[data-form]'), list = root.querySelector('[data-list]');
     function drawForm() {
       var n = edit || { title: '', body: '', classes: [], until: '' };
