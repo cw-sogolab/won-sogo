@@ -41,7 +41,7 @@ assert.strictEqual(await quiz.isAdmin(q, "x' or '1'='1"), false); ok('isAdmin(�
 
 // 3) 토큰으로 학생 분석 — 응답 모양은 key 방식과 같음
 const a = await quiz.stats(q, '', token);
-assert.ok(a.ok); assert.deepStrictEqual(a.head, ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수']);
+assert.ok(a.ok); assert.deepStrictEqual(a.head, ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수', '언어', '복습 문항']);
 assert.strictEqual(a.rows.length, 2); assert.ok(a.at);
 assert.strictEqual(a.rows[0][1], '테스트학생'); assert.strictEqual(a.rows[0][4], '8/10'); assert.strictEqual(a.rows[0][5], 120);
 ok('stats(token) → {ok,head,rows,at}');

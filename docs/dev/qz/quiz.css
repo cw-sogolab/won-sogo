@@ -677,3 +677,6 @@
 .qz .hc.fut{background:transparent;border:1.5px dashed var(--line)}
 .qz .hc.tod{box-shadow:0 0 0 2px var(--ink)}
 .qz .lg .hc{width:14px;height:14px;border-radius:4px;display:inline-block}
+
+/* 일본어 문제 (2026-12-23): keep-all 이면 일본어 문장이 줄바꿈이 안 돼 화면 밖으로 잘림 */
+.qz [lang="ja"], .qz [lang="ja"] *{word-break:normal;line-break:strict;overflow-wrap:anywhere;font-family:'Hiragino Sans','Noto Sans JP',var(--f)}

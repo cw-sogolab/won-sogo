@@ -178,3 +178,9 @@
   .home .hm-bar .hello,.home .hm-bar .name{padding-right:128px}
 }
 
+
+/* EJU D-Day (2026-12-23) */
+.home .hm-dday{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}
+.home .hm-dday small{display:block;color:var(--sub);font-size:12px}
+.home .hm-dday strong{display:block;font-size:15px}
+.home .hm-dday>b{font-size:28px;color:var(--pt-d);white-space:nowrap}
