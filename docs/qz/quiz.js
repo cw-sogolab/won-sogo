@@ -97,6 +97,17 @@ const WSTAT = (D.wstat || []).map(x=>({...x, ko: x.kind==="most" ? x.q+" 나라"
 const WM = D.wmap, WPATH = Object.fromEntries((WM?WM.paths:[]).map(p=>[p.id,p]));
 const GW = {S:6, A:4, B:2.5, "C*":1.5, C:1.2, N:1};   // C* = C 등급 중 장기반복도≥4 (세계 연표는 일반 C·N 제외)
 const SW = {3:4, 2:2.5, 1:1.2, 0:1};
+/* ── 문제 언어 (2026-12-23): 문제·보기·해설만 한국어/일본어. 출제 순서·정답 위치를 정하는 계산은 늘 한국어 데이터로 하고
+   화면에 쓸 글자만 바꿈 → 서버 채점(한국어로 다시 만듦)과 정답 번호가 같음. 일본어 글은 data_ja.js(window.KITAKU_JA) */
+let QL = "ko";
+const isJa = () => QL==="ja";
+const JA = () => window.KITAKU_JA || {s:{}, c:{}};
+const T = v => isJa() && v!=null && JA().s[v]!==undefined ? JA().s[v] : v;
+const LX = (ko, ja) => isJa()? ja : ko;
+const LANGS = [["ko","한국어"],["ja","日本語"]];
+const okLang = v => v==="ja" ? "ja" : v==="ko" ? "ko" : "";
+const evName = e => isJa()? (e.ja || T(e.ko)) : e.ko;
+const koJa = (ko, ja) => isJa()? {main:ja, ja:true} : {main:ko, sub:ja};   // 일본어 이름이 따로 있는 항목의 보기
 const SUBJ = { geo:["지리","var(--c-geo)"], his:["역사","var(--c-his)"], pol:["정치","var(--c-pol)"], eco:["경제","var(--c-eco)"], soc:["현대사회","var(--c-soc)"], all:["통합","var(--ink)"], con:["개념","var(--pt-d)"] };
 const FIELD2SUBJ = {"정치":"pol","경제":"eco","현대사회":"soc","역사":"his","지리":"geo"};
 const conW = x => 1;
@@ -150,6 +161,8 @@ if(!CONFIG.worldChrono){   // 세계 연표: 준비 중 — 범위 선택에서 
 }
 // 맞춤 범위 (2026-10-06): 강사가 여러 범위를 고르면 id를 쉼표로 이어 붙임 (예: "g-country,c-soc") → 같은 비율로 섞는 통합 세트를 그때그때 만든다
 const CUSTOM = {};
+// 선지가 일본 지명(지방·도시·강·해류·공업지대·구조선 등)인 개념 문항
+const JP_PLACE_Q = new Set("2017-1-Q01 2017-2-Q20 2018-1-Q02 2019-1-Q22 2020-2-Q22 2021-1-Q15 2021-2-Q03 2023-1-Q36 2023-2-Q37 2024-1-Q03 2024-2-Q05 2025-1-Q02 2025-1-Q21 2026-1-Q03 2026-2-Q23".split(" "));
 function customSet(ids){
   const subs = SETS.filter(x=>ids.includes(x.id) && !x.soon);   // 순서는 목록 순서로 고정 (암호·기록이 같은 세트로 묶이게)
   if(subs.length<=1) return subs[0] || SETS[0];
@@ -162,7 +175,28 @@ function customSet(ids){
   return CUSTOM[key] = {id:key, group:"맞춤", subj, custom:true, name:subs.map(x=>x.composite? x.name : mname(x)).join(" + "),
     full:subs.map(x=>setLabel(x)).join(" + "), composite:parts, pool:()=>subs.flatMap(x=>x.pool())};
 }
-const setById = id => String(id||"").includes(",") ? customSet(String(id).split(",")) : (SETS.find(s=>s.id===id) || SETS[0]);
+const RV_MAX = 20;
+function rvOwner(id){   // 문항 번호 → { it, sid }  (퀴즈기록 「틀린문항」의 번호)
+  const byId = (list) => list.find(x=>x.id===id);
+  let it;
+  if(/^P\d{2}$/.test(id)){ it=PREFS[+id.slice(1)-1]; return it? {it, sid:"jp-pref"} : null; }
+  if((it=byId(CON))) return {it, sid:"c-all"};
+  if((it=byId(LAND))) return LANDC.includes(it)? {it, sid:"jp-land"} : null;
+  if((it=byId(JPH))) return {it, sid:"jp-his"};
+  if((it=byId(WORLD))) return {it, sid:{"정치":"w-pol","경제":"w-eco","현대사회":"w-soc","역사":"w-his","지리":"w-geo"}[it.f]||"w-his"};
+  if((it=byId(CFEAT))) return {it, sid:"g-feature"};
+  if((it=byId(CTRY))) return WPATH[it.iso]? {it, sid:"g-country"} : null;
+  if((it=byId(CLIM))) return {it, sid:"g-climate"};
+  if((it=byId(WLAND))||(it=byId(WLL))) return {it, sid:"g-land"};
+  if((it=byId(WSTAT))) return {it, sid:"g-stat"};
+  return null;
+}
+function rvSet(id){
+  const list = String(id).slice(3).split("~").map(rvOwner).filter(Boolean).slice(0, RV_MAX);
+  const key = "rv:"+list.map(x=>itemId("",x.it)).join("~");
+  return {id:key, group:"복습", subj:"all", name:"내 오답 복습", review:list, pool:()=>list.map(x=>x.it)};
+}
+const setById = id => String(id||"").startsWith("rv:") ? rvSet(id) : String(id||"").includes(",") ? customSet(String(id).split(",")) : (SETS.find(s=>s.id===id) || SETS[0]);
 // 범위 목록 묶음 (화면 표시용). group 은 영역(분석·출제 비율용) 그대로 둠
 const MENU = [
   {menu:"통합본", ids:["all"]},
@@ -183,7 +217,7 @@ const nameMsg = v => !v ? "이름을 먼저 입력하세요" : /\s/.test(v) ? "�
 const okSet = id => { const ok = String(id||"").split(",").filter(x=>{ const s=SETS.find(y=>y.id===x); return s && !s.soon; }); return ok.length? ok.join(",") : "all"; };
 const PRAC_SETS = () => SETS.filter(x=>!x.soon && !x.teacherOnly);   // 학생 혼자 연습 목록
 const okPrac = id => { const s=SETS.find(x=>x.id===id); return s && !s.soon && !s.teacherOnly ? id : PRAC_SETS()[0].id; };
-const setLabel = s => s.custom ? "맞춤 · "+s.full : s.composite ? (s.id==="all" ? "통합본" : "통합본 · "+s.name) : s.group+" · "+s.name;
+const setLabel = s => s.review ? "복습 · 내 오답" : s.custom ? "맞춤 · "+s.full : s.composite ? (s.id==="all" ? "통합본" : "통합본 · "+s.name) : s.group+" · "+s.name;
 
 /* ───────── 지도 ───────── */
 const M = D.jpmap;
@@ -231,35 +265,39 @@ function climSVG(st, mode){
       g += `<text x="${x}" y="${B+14}" text-anchor="middle">${m+1}</text>`;
     }
     const line = `<polyline class="tline" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}"/>` + pts.map(p=>`<circle class="tdot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.8"/>`).join("");
-    return `<svg class="clim" viewBox="0 0 320 222" role="img" aria-label="기후 그래프"><text x="${L-4}" y="${T-8}" text-anchor="end">℃</text><text x="${R+4}" y="${T-8}">mm</text><text x="${(L+R)/2}" y="${B+29}" text-anchor="middle">월</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/>${bars}${line}${st.p?"":`<text x="${(L+R)/2}" y="${T+14}" text-anchor="middle">강수량 관측 없음</text>`}</svg>`;
+    return `<svg class="clim" viewBox="0 0 320 222" role="img" aria-label="기후 그래프"><text x="${L-4}" y="${T-8}" text-anchor="end">℃</text><text x="${R+4}" y="${T-8}">mm</text><text x="${(L+R)/2}" y="${B+29}" text-anchor="middle">${LX("월","月")}</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/>${bars}${line}${st.p?"":`<text x="${(L+R)/2}" y="${T+14}" text-anchor="middle">${LX("강수량 관측 없음","降水量の観測なし")}</text>`}</svg>`;
   }
   // 하이더그래프: 가로 강수량, 세로 기온
   const px = p => L + Math.min(p,P_MAX)/P_MAX*(R-L);
   for(let p=0; p<=P_MAX; p+=100) g += `<line class="grid" x1="${px(p)}" x2="${px(p)}" y1="${T}" y2="${B}"/><text x="${px(p)}" y="${B+14}" text-anchor="middle">${p}</text>`;
   const pts = st.t.map((t,m)=>[px(st.p[m]), ty(t)]);
-  const lab = [0,6].map(m=>`<text class="mlab" x="${(pts[m][0]+5).toFixed(1)}" y="${(pts[m][1]-4).toFixed(1)}">${m+1}월</text>`).join("");
-  return `<svg class="clim" viewBox="0 0 320 222" role="img" aria-label="하이더그래프"><text x="${L-4}" y="${T-8}" text-anchor="end">℃</text><text x="${(L+R)/2}" y="${B+29}" text-anchor="middle">강수량(mm)</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/><polygon class="hline" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}"/>${pts.map(p=>`<circle class="hdot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3"/>`).join("")}${lab}</svg>`;
+  const lab = [0,6].map(m=>`<text class="mlab" x="${(pts[m][0]+5).toFixed(1)}" y="${(pts[m][1]-4).toFixed(1)}">${m+1}${LX("월","月")}</text>`).join("");
+  return `<svg class="clim" viewBox="0 0 320 222" role="img" aria-label="하이더그래프"><text x="${L-4}" y="${T-8}" text-anchor="end">℃</text><text x="${(L+R)/2}" y="${B+29}" text-anchor="middle">${LX("강수량(mm)","降水量(mm)")}</text>${g}<line class="ax" x1="${L}" x2="${R}" y1="${B}" y2="${B}"/><polygon class="hline" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")}"/>${pts.map(p=>`<circle class="hdot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3"/>`).join("")}${lab}</svg>`;
 }
 const CLIM_CONF = {Af:["Am","Aw","Cfa"], Am:["Af","Aw","Cw"], Aw:["Am","Cw","BS","Af"], BW:["BS","Cs","Aw"], BS:["BW","Cs","Aw","Dw"],
   Cs:["Cfb","BS","Cfa","Cw"], Cfb:["Cfa","Cs","Df"], Cfa:["Cfb","Cw","Df","Cs"], Cw:["Cfa","Aw","Dw"], Df:["Dw","Cfb","ET"], Dw:["Df","Cw","BS"], ET:["EF","Df","Dw"], EF:["ET","Df","Dw"]};
 const CLIM_NAME = Object.fromEntries(CLIM.map(c=>[c.k,[c.kn,c.kj]]));
 function climWrong(k, r, n=3){ const pref=shuffle(CLIM_CONF[k]||[], r); const rest=shuffle(Object.keys(CLIM_NAME).filter(x=>x!==k && !pref.includes(x)), r); return [...pref,...rest].filter(x=>CLIM_NAME[x]).slice(0,n); }
-const climExplain = st => `<b>${esc(st.k)} ${esc(st.kn)}</b> <span class="ja muted">${esc(st.kj)}</span><br>${esc(st.why)}<br><span class="muted">${esc(st.ko)}${st.cn&&st.cn!==st.ko?`(${esc(st.cn)})`:""} · 기상청 세계 평년값(1991–2020)${st.st?` · ${esc(st.st)} 관측소`:""}</span>`;
+const climExplain = st => `<b>${esc(st.k)} ${esc(LX(st.kn,st.kj))}</b>${isJa()?"":` <span class="ja muted">${esc(st.kj)}</span>`}<br>${esc(T(st.why))}<br><span class="muted">${esc(T(st.ko))}${st.cn&&st.cn!==st.ko?LX("(","（")+esc(T(st.cn))+LX(")","）"):""} · ${LX("기상청 세계 평년값(1991–2020)","気象庁 世界の平年値（1991～2020年）")}${st.st?` · ${esc(T(st.st))}${LX(" 관측소","観測所")}`:""}</span>`;
 function nearCountries(c, n, pred=()=>true, r=Math.random){   // r: 문항 시드 (서버 채점에서 같은 문제가 나오게)
   const t=WPATH[c.iso]; if(!t) return shuffle(CTRY.filter(x=>x!==c && pred(x)), r).slice(0,n);
   return CTRY.filter(x=>x!==c && WPATH[x.iso] && pred(x)).map(x=>[x, Math.hypot(WPATH[x.iso].c[0]-t.c[0], WPATH[x.iso].c[1]-t.c[1])]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(a=>a[0]);
 }
-const ctryLabel = c => ({main:c.ko, sub:c.ja});
+const ctryLabel = c => koJa(c.ko, c.ja);
 const josa = (w, a, b) => { const ch=w.charCodeAt(w.length-1); return (ch>=0xAC00 && ch<=0xD7A3 && (ch-0xAC00)%28) ? b : a; };   // 받침 없으면 a, 있으면 b
-const ctryExplain = c => `<b>${esc(c.ko)}</b> <span class="ja muted">${esc(c.ja)}</span><br>${c.cap?`수도 ${esc(c.cap)} · `:""}${esc(c.reg)}${c.hint?`<br><span class="muted">${esc(c.hint)}</span>`:""}`;
+const ctryExplain = c => `<b>${esc(LX(c.ko,c.ja))}</b>${isJa()?"":` <span class="ja muted">${esc(c.ja)}</span>`}<br>${c.cap?`${LX("수도","首都")} ${esc(T(c.cap))} · `:""}${esc(T(c.reg))}${c.hint?`<br><span class="muted">${esc(T(c.hint))}</span>`:""}`;
 
 /* 단서(지문)와 문제를 나눠 보여 줌 — 시안 C(2026-11-30): 번호 단서 → 점선 → Q 배지 + 문제. 단서가 하나면 번호 없이 */
 const passageHTML = q => `<div class="psg${q.pass.length>1?"":" one"}">${q.pass.map((t,i)=>`<div>${q.pass.length>1?`<i>${i+1}</i>`:""}<span>${t}</span></div>`).join("")}</div><div class="qw"><i aria-hidden="true">Q</i><span>${q.subPrompt}</span></div>`;
 
 /* ───────── 문항 생성 ───────── */
-const prefLabel = p => ({main:p.ja, sub:p.ko, ja:true});
-const capLabel  = p => ({main:p.cja, sub:p.cko, ja:true});
-const prefExplain = p => `<b class="ja">${esc(p.ja)}</b>(${esc(p.ko)}) · 현청소재지 <b class="ja">${esc(p.cja)}</b>(${esc(p.cko)}) · ${esc(REG[p.r].ko)}<br><span class="muted">${esc(p.kw)}</span>`;
+const prefLabel = p => isJa()? {main:p.ja, ja:true} : {main:p.ja, sub:p.ko, ja:true};
+const capLabel  = p => isJa()? {main:p.cja, ja:true} : {main:p.cja, sub:p.cko, ja:true};
+const landLabel = y => isJa()? {main:y.ja, ja:true} : {main:y.ja, sub:y.ko, ja:true};
+const regLabel = i => isJa()? {main:REG[i].ja, ja:true} : {main:REG[i].ja, sub:REG[i].ko, ja:true};
+const prefExplain = p => isJa()
+  ? `<b class="ja">${esc(p.ja)}</b> · 県庁所在地 <b class="ja">${esc(p.cja)}</b> · ${esc(REG[p.r].ja)}<br><span class="muted">${esc(T(p.kw))}</span>`
+  : `<b class="ja">${esc(p.ja)}</b>(${esc(p.ko)}) · 현청소재지 <b class="ja">${esc(p.cja)}</b>(${esc(p.cko)}) · ${esc(REG[p.r].ko)}<br><span class="muted">${esc(p.kw)}</span>`;
 function prefDistractors(p, r, n=3, pred=()=>true, exclude=[]){
   const ex=new Set([p.n, ...exclude]);
   const same = shuffle(PREFS.filter(q=>!ex.has(q.n) && q.r===p.r && pred(q)), r);
@@ -280,6 +318,7 @@ function prefClues(p){   // 현 이름이 들어간 부분은 ○○로 가림 (
   const [sj, sk] = prefStem(p);
   return p.kw.split(" / ").map(c=>c.trim()).filter(Boolean).map(c=>c.split(sj).join("○○").split(sk).join("○○"));
 }
+const prefCluesShow = p => { if(!isJa()) return prefClues(p); const st=p.ja.replace(/[都道府県]$/,""); return T(p.kw).split(" / ").map(c=>c.trim()).filter(Boolean).map(c=>c.split(st).join("○○")); };
 const CLUE_AVOID = {8:[11,12], 11:[8,12,14], 29:[25,26,28], 30:[22,38], 38:[22,30], 45:[46]};   // 근교농업·베드타운·귤·축산처럼 이웃 현에도 해당되는 단서
 function clueConflict(p, q){   // 단서가 다른 현 키워드에도 있으면 오답 후보에서 뺌
   if((CLUE_AVOID[p.n]||[]).includes(q.n)) return true;
@@ -321,20 +360,28 @@ function wlPick(x, r, pred, n=3){
   const same=shuffle(WLAND.filter(y=>y!==x && y.t===x.t && pred(y)), r);
   return same.slice(0,n);
 }
-const wlLabel = y => ({main:y.ko});
+const wlLabel = y => ({main:T(y.ko), ja:isJa()});
+/** 화면에 보일 단서: 어떤 조각을 쓸지는 한국어로 고르고(wlClues 와 같은 기준) 같은 자리의 일본어 조각을 냄 */
+function wlCluesShow(x){
+  if(!isJa()) return wlClues(x);
+  const split=f=>[...(x.where? f(x.where).split(" · "):[]), ...(x.note? f(x.note).split(" · "):[])].map(t=>t.trim()).filter(Boolean);
+  const ko=split(v=>v), ja=split(T), st=wlStems(x);
+  if(ko.length!==ja.length) return ja;
+  return ja.filter((t,i)=>!st.some(z=>ko[i].includes(z)));
+}
 function wlExplain(x){
   const bits=[];
-  if(x.cont) bits.push(x.cont); if(x.belt) bits.push(x.belt); if(x.where) bits.push(x.where);
-  if(x.mouth) bits.push("하구: "+x.mouth); if(x.link) bits.push(x.link); if(x.t==="해류") bits.push(x.warm?"난류":"한류");
-  return `<b>${esc(x.ko)}</b> — ${esc(x.t)}${bits.length?" · "+bits.map(esc).join(" · "):""}${x.note?`<br><span class="muted">${esc(x.note)}</span>`:""}`;
+  if(x.cont) bits.push(T(x.cont)); if(x.belt) bits.push(T(x.belt)); if(x.where) bits.push(T(x.where));
+  if(x.mouth) bits.push(LX("하구: ","河口：")+T(x.mouth)); if(x.link) bits.push(T(x.link)); if(x.t==="해류") bits.push(x.warm?LX("난류","暖流"):LX("한류","寒流"));
+  return `<b>${esc(T(x.ko))}</b> — ${esc(T(x.t))}${bits.length?" · "+bits.map(esc).join(" · "):""}${x.note?`<br><span class="muted">${esc(T(x.note))}</span>`:""}`;
 }
 /* 위경도 문항: 세계지도와 같은 Equal Earth 도법(build/geo/make_world.py)으로 위선·경선을 그림 */
 const EE = (()=>{ const A1=1.340264, A2=-0.081106, A3=0.000893, A4=0.003796, M=Math.sqrt(3)/2;
   const f=(lon,lat)=>{ const l=lon*Math.PI/180, th=Math.asin(M*Math.sin(lat*Math.PI/180)), t2=th*th, t6=t2*t2*t2;
     return [2*Math.sqrt(3)*l*Math.cos(th)/(3*(9*A4*t6*t2+7*A3*t6+3*A2*t2+A1)), th*(A1+A2*t2+t6*(A3+A4*t2))]; };
   const S=500/f(180,0)[0]; return (lon,lat)=>{ const [x,y]=f(lon,lat); return [x*S, -y*S]; }; })();
-const llLat = v => v===0 ? "적도(0°)" : `${v>0?"북위":"남위"} ${Math.abs(v)}°`;
-const llLon = v => v===0 ? "경도 0°" : Math.abs(v)===180 ? "경도 180°" : `${v>0?"동경":"서경"} ${Math.abs(v)}°`;
+const llLat = v => v===0 ? LX("적도(0°)","赤道（0°）") : `${v>0?LX("북위","北緯"):LX("남위","南緯")} ${Math.abs(v)}°`;
+const llLon = v => v===0 ? LX("경도 0°","経度0°") : Math.abs(v)===180 ? LX("경도 180°","経度180°") : `${v>0?LX("동경","東経"):LX("서경","西経")} ${Math.abs(v)}°`;
 const llTxt = (la,lo) => `${llLat(la)} · ${llLon(lo)}`;
 const llTag = (v,ns) => v===0 ? "0°" : Math.abs(v)===180 ? "180°" : `${Math.abs(v)}°${ns? (v>0?"N":"S") : (v>0?"E":"W")}`;
 // 세계지도 path(Equal Earth 좌표)를 위경도로 되돌려 둠 → 위경도 문항은 경선이 수직인 직교 격자 지도로 그림
@@ -457,52 +504,54 @@ function wsOutsiders(x, r, n){
 }
 const circ = i => "①②③④⑤⑥⑦⑧⑨⑩"[i];
 function wsExplain(x){
-  const lab = m => `${esc(x.item)} ${esc(m)}`;
-  let h = `<b>${lab(x.meas||"")}</b> ${x.ranks.map((c,i)=>`${circ(i)} ${esc(c)}`).join(" ")}`;
-  for(const [m,l] of Object.entries(x.other||{})) h += `<br><span class="muted">${esc(x.item)} ${esc(m)}: ${l.length>1? l.map((c,i)=>`${circ(i)} ${esc(c)}`).join(" ") : esc(l[0])}</span>`;
-  if(x.note) h += `<br><span class="muted">${esc(x.note)}</span>`;
+  const tl = l => l.length>1? l.map((c,i)=>`${circ(i)} ${esc(T(c))}`).join(" ") : esc(T(l[0]));
+  let h = `<b>${esc(T(x.item))} ${esc(T(x.meas||""))}</b> ${x.ranks.map((c,i)=>`${circ(i)} ${esc(T(c))}`).join(" ")}`;
+  for(const [m,l] of Object.entries(x.other||{})) h += `<br><span class="muted">${esc(T(x.item))} ${esc(T(m))}: ${tl(l)}</span>`;
+  if(x.note) h += `<br><span class="muted">${esc(T(x.note))}</span>`;
   return h;
 }
+const wsName = x => !isJa()? x.ko : x.kind==="most" ? T(x.q) : T(x.item)+(x.meas?" "+T(x.meas):"");
 
+const climLabel = x => isJa()? {main:`${x} ${CLIM_NAME[x][1]}`, ja:true} : {main:`${x} ${CLIM_NAME[x][0]}`, sub:CLIM_NAME[x][1]};
 const BUILD = {
   /* ── 일본 지리 ── */
   mapPref(p, r){ const c=mk(p, prefDistractors(p,r), r, prefLabel);
-    return {...c, tag:"지도", prompt:`지도에 <span style="color:var(--map-hl)">빨간색</span>으로 표시된 곳은?`, map:[p.n], explain:prefExplain(p)}; },
+    return {...c, tag:LX("지도","地図"), prompt:LX(`지도에 <span style="color:var(--map-hl)">빨간색</span>으로 표시된 곳은?`, `地図中の<span style="color:var(--map-hl)">赤色</span>で示された場所はどこか。`), map:[p.n], explain:prefExplain(p)}; },
   prefRegion(p, r){ const others=shuffle(REG.map((_,i)=>i).filter(i=>i!==p.r), r).sort((a,b)=>Math.abs(a-p.r)-Math.abs(b-p.r)).slice(0,3);
-    const c=mk(p.r, others, r, i=>({main:REG[i].ja, sub:REG[i].ko, ja:true}));
-    return {...c, tag:"지방 구분", prompt:`<span class="big ja">${esc(p.ja)}</span>어느 지방에 속할까요?`, explain:prefExplain(p), mapAfter:[p.n]}; },
+    const c=mk(p.r, others, r, regLabel);
+    return {...c, tag:LX("지방 구분","地方区分"), prompt:`<span class="big ja">${esc(p.ja)}</span>${LX("어느 지방에 속할까요?","が属する地方はどれか。")}`, explain:prefExplain(p), mapAfter:[p.n]}; },
   regionMap(p, r){ const ids=PREFS.filter(q=>q.r===p.r).map(q=>q.n);
     const others=shuffle(REG.map((_,i)=>i).filter(i=>i!==p.r), r).slice(0,3);
-    const c=mk(p.r, others, r, i=>({main:REG[i].ja, sub:REG[i].ko, ja:true}));
-    return {...c, tag:"지방 구분", prompt:`<span style="color:var(--map-hl)">빨간색</span>으로 칠해진 지방은?`, map:ids, ring:false, explain:`<b class="ja">${esc(REG[p.r].ja)}</b> — ${PREFS.filter(q=>q.r===p.r).map(q=>`<span class="ja">${esc(q.ja)}</span>`).join(" · ")}`}; },
+    const c=mk(p.r, others, r, regLabel);
+    return {...c, tag:LX("지방 구분","地方区分"), prompt:LX(`<span style="color:var(--map-hl)">빨간색</span>으로 칠해진 지방은?`, `<span style="color:var(--map-hl)">赤色</span>で塗られた地方はどれか。`), map:ids, ring:false, explain:`<b class="ja">${esc(REG[p.r].ja)}</b> — ${PREFS.filter(q=>q.r===p.r).map(q=>`<span class="ja">${esc(q.ja)}</span>`).join(" · ")}`}; },
   prefCapital(p, r){ const w=prefDistractors(p, r, 3, q=>q.n!==13 && (q.diff||r()<.3)); const c=mk(p, w, r, capLabel);
-    return {...c, tag:"현청소재지", prompt:`<span class="big ja">${esc(p.ja)}</span>현청소재지는?`, explain:prefExplain(p), mapAfter:[p.n]}; },
+    return {...c, tag:LX("현청소재지","県庁所在地"), prompt:`<span class="big ja">${esc(p.ja)}</span>${LX("현청소재지는?","の県庁所在地はどれか。")}`, explain:prefExplain(p), mapAfter:[p.n]}; },
   capitalPref(p, r){ const c=mk(p, prefDistractors(p,r), r, prefLabel);
-    return {...c, tag:"현청소재지", prompt:`현청소재지가 <span class="big ja">${esc(p.cja)}</span>인 곳은?`, explain:prefExplain(p), mapAfter:[p.n]}; },
+    return {...c, tag:LX("현청소재지","県庁所在地"), prompt:LX(`현청소재지가 <span class="big ja">${esc(p.cja)}</span>인 곳은?`, `県庁所在地が<span class="big ja">${esc(p.cja)}</span>である都道府県はどれか。`), explain:prefExplain(p), mapAfter:[p.n]}; },
   mapCapital(p, r){ const w=prefDistractors(p, r, 3, q=>q.n!==13 && (q.diff||r()<.3)); const c=mk(p, w, r, capLabel);
-    return {...c, tag:"현청소재지", prompt:`<span style="color:var(--map-hl)">빨간색</span>으로 표시된 곳의 현청소재지는?`, map:[p.n], explain:prefExplain(p)}; },
+    return {...c, tag:LX("현청소재지","県庁所在地"), prompt:LX(`<span style="color:var(--map-hl)">빨간색</span>으로 표시된 곳의 현청소재지는?`, `<span style="color:var(--map-hl)">赤色</span>で示された都道府県の県庁所在地はどれか。`), map:[p.n], explain:prefExplain(p)}; },
   prefHint(p, r){
-    const clues = prefClues(p);
+    const clues = prefCluesShow(p);
     const w = prefDistractors(p, r, 3, q=>!clueConflict(p, q));
     const c = mk(p, w, r, prefLabel);
-    return {...c, tag:"토도부현 특징", pass:clues.map(esc), prompt:`<span class="qtext">${clues.map(esc).join("<br>")}</span>`, subPrompt:"이 설명에 해당하는 토도부현은?", explain:prefExplain(p), mapAfter:[p.n]};
+    return {...c, tag:LX("토도부현 특징","都道府県の特徴"), pass:clues.map(esc), prompt:`<span class="qtext">${clues.map(esc).join("<br>")}</span>`, subPrompt:LX("이 설명에 해당하는 토도부현은?","この説明に当てはまる都道府県はどれか。"), explain:prefExplain(p), mapAfter:[p.n]};
   },
   landPref(x, r){
     const p = prefByN(pick(x.p, r));
     const w = prefDistractors(p, r, 3, ()=>true, x.p);
     const c = mk(p, w, r, prefLabel);
-    const where = x.p.length>1 ? `<br><span class="muted">걸쳐 있는 곳: ${x.p.map(n=>`<span class="ja">${esc(prefByN(n).ja)}</span>`).join(" · ")}</span>` : "";
-    return {...c, tag:x.t, prompt:`<span class="big ja">${esc(x.ja)}</span><span class="jaline">${esc(x.ko)}</span>${x.p.length>1?"이 지나는(걸쳐 있는) 현은?":"이 있는 현은?"}`,
-      explain:`<b class="ja">${esc(x.ja)}</b>(${esc(x.ko)}) — ${esc(x.t)} · <span class="ja">${esc(p.ja)}</span>${where}<br><span class="muted">${esc(x.note)}</span>`, mapAfter:x.p};
+    const where = x.p.length>1 ? `<br><span class="muted">${LX("걸쳐 있는 곳","またがる都道府県")}: ${x.p.map(n=>`<span class="ja">${esc(prefByN(n).ja)}</span>`).join(" · ")}</span>` : "";
+    return {...c, tag:T(x.t), prompt:`<span class="big ja">${esc(x.ja)}</span>${isJa()?"":`<span class="jaline">${esc(x.ko)}</span>`}${x.p.length>1?LX("이 지나는(걸쳐 있는) 현은?","が通る（またがる）県はどれか。"):LX("이 있는 현은?","がある県はどれか。")}`,
+      explain:`<b class="ja">${esc(x.ja)}</b>${isJa()?"":`(${esc(x.ko)})`} — ${esc(T(x.t))} · <span class="ja">${esc(p.ja)}</span>${where}<br><span class="muted">${esc(T(x.note))}</span>`, mapAfter:x.p};
   },
   prefLand(x, r){
     const p = prefByN(pick(x.p, r));
     const others = shuffle(LANDC.filter(y=>y!==x && y.p.length && !y.p.includes(p.n) && y.t===x.t), r);
     const rest = shuffle(LANDC.filter(y=>y!==x && y.p.length && !y.p.includes(p.n)), r);
     const w=[]; for(const y of [...others,...rest]){ if(w.length>=3) break; if(!w.includes(y)) w.push(y); }
-    const c = mk(x, w, r, y=>({main:y.ja, sub:y.ko, ja:true}));
-    return {...c, tag:x.t, prompt:`다음 중 <span class="big ja">${esc(p.ja)}</span>에 있는 것은?`,
-      explain:`<b class="ja">${esc(x.ja)}</b>(${esc(x.ko)}) — ${esc(x.t)} · <span class="ja">${esc(p.ja)}</span><br><span class="muted">${esc(x.note)}</span><br><span class="muted">${w.map(y=>`${esc(y.ja)} → ${y.p.map(n=>esc(prefByN(n).ja)).join("·")}`).join(" / ")}</span>`, mapAfter:[p.n]};
+    const c = mk(x, w, r, landLabel);
+    return {...c, tag:T(x.t), prompt:LX(`다음 중 <span class="big ja">${esc(p.ja)}</span>에 있는 것은?`, `次のうち<span class="big ja">${esc(p.ja)}</span>にあるものはどれか。`),
+      explain:`<b class="ja">${esc(x.ja)}</b>${isJa()?"":`(${esc(x.ko)})`} — ${esc(T(x.t))} · <span class="ja">${esc(p.ja)}</span><br><span class="muted">${esc(T(x.note))}</span><br><span class="muted">${w.map(y=>`${esc(y.ja)} → ${y.p.map(n=>esc(prefByN(n).ja)).join("·")}`).join(" / ")}</span>`, mapAfter:[p.n]};
   },
 
   jpCurrent(x, r){   // 일본 주변 해류 4개 — 설명을 보고 해류 고르기
@@ -510,36 +559,41 @@ const BUILD = {
                 "対馬海流":["동해(일본해) 쪽을 따라 북상하는 난류는?","겨울 계절풍에 수증기를 공급해 동해 쪽 지역에 많은 눈을 내리게 하는 난류는?"],
                 "親潮":["일본 열도의 태평양 쪽을 따라 남하하는 한류는?","산리쿠 앞바다에서 구로시오와 만나 좋은 어장(조경)을 만드는 한류는?"],
                 "リマン海流":["동해(일본해) 쪽을 따라 남하하는 한류는?","연해주 연안을 따라 남하하는 한류는?"] };
+    const QJ = { "黒潮":["日本列島の太平洋側を北上する暖流はどれか。","日本の南の海を流れ、太平洋側の沿岸を暖める大きな暖流はどれか。"],
+                 "対馬海流":["日本海側を北上する暖流はどれか。","冬の季節風に水蒸気を供給し、日本海側に多くの雪を降らせる暖流はどれか。"],
+                 "親潮":["日本列島の太平洋側を南下する寒流はどれか。","三陸沖で黒潮とぶつかり、好漁場（潮目）をつくる寒流はどれか。"],
+                 "リマン海流":["日本海側を南下する寒流はどれか。","沿海州の沿岸を南下する寒流はどれか。"] };
     const all = LAND.filter(y=>y.t==="해류");
-    const c = mk(x, all.filter(y=>y!==x), r, y=>({main:y.ja, sub:y.ko, ja:true}));
-    return {...c, tag:"해류", prompt:pick(Q[x.ja]||[x.note], r),
-      explain:`<b class="ja">${esc(x.ja)}</b>(${esc(x.ko)}) — ${esc(x.note)}<br><span class="muted">난류: 黒潮·対馬海流 / 한류: 親潮·リマン海流</span>`};
+    const c = mk(x, all.filter(y=>y!==x), r, landLabel);
+    return {...c, tag:LX("해류","海流"), prompt:pick((isJa()?QJ:Q)[x.ja]||[T(x.note)], r),
+      explain:`<b class="ja">${esc(x.ja)}</b>${isJa()?"":`(${esc(x.ko)})`} — ${esc(T(x.note))}<br><span class="muted">${LX("난류","暖流")}: 黒潮·対馬海流 / ${LX("한류","寒流")}: 親潮·リマン海流</span>`};
   },
   landMap(x, r){
     const line = x.xy.length>1;
     const fill = shuffle(LANDM.filter(y=>y!==x && y.t!==x.t && (y.xy.length>1)===line), r).sort((a,b)=>(b.t==="산맥")-(a.t==="산맥"));   // 구조선 오답은 산맥부터
     const same = [...shuffle(LANDM.filter(y=>y!==x && y.t===x.t), r), ...fill].slice(0,3);
-    const c = mk(x, same, r, y=>({main:y.ja, sub:y.ko, ja:true}));
+    const c = mk(x, same, r, landLabel);
     const what = x.xy.length>1 ? `<span style="color:var(--map-hl)">빨간 선</span>으로 표시된 ${esc(x.t)}` : `<span style="color:var(--map-hl)">빨간 점</span>으로 표시된 ${esc(x.t)}`;
-    return {...c, tag:x.t+" · 지도", prompt:`지도에 ${what}${josa(x.t,"는","은")}?`, svg:landSVG(x),
-      explain:`<b class="ja">${esc(x.ja)}</b>(${esc(x.ko)}) — ${x.p.map(n=>`<span class="ja">${esc(prefByN(n).ja)}</span>`).join(" · ")}<br><span class="muted">${esc(x.note)}</span>`};
+    const whatJa = `地図中の<span style="color:var(--map-hl)">${x.xy.length>1?"赤い線":"赤い点"}</span>で示された${esc(T(x.t))}はどれか。`;
+    return {...c, tag:T(x.t)+LX(" · 지도"," · 地図"), prompt:LX(`지도에 ${what}${josa(x.t,"는","은")}?`, whatJa), svg:landSVG(x),
+      explain:`<b class="ja">${esc(x.ja)}</b>${isJa()?"":`(${esc(x.ko)})`} — ${x.p.map(n=>`<span class="ja">${esc(prefByN(n).ja)}</span>`).join(" · ")}<br><span class="muted">${esc(T(x.note))}</span>`};
   },
 
   /* ── 세계 지리 ── */
   llRead(x, r){   // 점의 위경도 읽기
     const wr = llNeighbors(x, r).slice(0,3);
     const opts = shuffle([[x.lat,x.lon], ...wr], r);
-    return {choices:opts.map(([la,lo])=>({main:llTxt(la,lo)})), answer:opts.findIndex(p=>p[0]===x.lat&&p[1]===x.lon), tag:"위도·경도",
-      prompt:`지도의 <span style="color:var(--map-hl)">빨간 점</span>은 <b>${esc(x.ko)}</b>에 있어요. 이 점의 위도·경도는?`, svg:llSVG(x,[{lat:x.lat,lon:x.lon,ring:true}], true), svgAfter:llSVG(x,[{lat:x.lat,lon:x.lon,ring:true}]),
-      explain:`<b>${esc(x.ko)}</b> — ${esc(llTxt(x.lat,x.lon))}<br><span class="muted">${esc(x.note)}</span>`};
+    return {choices:opts.map(([la,lo])=>({main:llTxt(la,lo)})), answer:opts.findIndex(p=>p[0]===x.lat&&p[1]===x.lon), tag:LX("위도·경도","緯度・経度"),
+      prompt:LX(`지도의 <span style="color:var(--map-hl)">빨간 점</span>은 <b>${esc(x.ko)}</b>에 있어요. 이 점의 위도·경도는?`, `地図中の<span style="color:var(--map-hl)">赤い点</span>は<b>${esc(T(x.ko))}</b>にある。この点の緯度・経度はどれか。`), svg:llSVG(x,[{lat:x.lat,lon:x.lon,ring:true}], true), svgAfter:llSVG(x,[{lat:x.lat,lon:x.lon,ring:true}]),
+      explain:`<b>${esc(T(x.ko))}</b> — ${esc(llTxt(x.lat,x.lon))}<br><span class="muted">${esc(T(x.note))}</span>`};
   },
   llName(x, r){   // 지도 없이 글로: 위경도 → 어디? (답한 뒤 지도)
     const same = shuffle(WLL.filter(y=>y!==x && (y.lat===x.lat || y.lon===x.lon)), r);   // 같은 위도·같은 경도인 곳을 먼저 오답으로
     const rest = shuffle(WLL.filter(y=>y!==x && !same.includes(y)), r);
     const w=[...same, ...rest].slice(0,3);
-    const k = mk(x, w, r, y=>({main:y.ko}));
-    return {...k, tag:"위도·경도", prompt:`<span class="big">${esc(llTxt(x.lat,x.lon))}</span>이 위치에 있는 반도·섬·지역은?`, svgAfter:llSVG(x,[{lat:x.lat,lon:x.lon,ring:true}]),
-      explain:`<b>${esc(x.ko)}</b> — ${esc(llTxt(x.lat,x.lon))}<br><span class="muted">${esc(x.note)}</span><br><span class="muted">${w.map(y=>`${esc(y.ko)}: ${esc(llTxt(y.lat,y.lon))}`).join(" / ")}</span>`};
+    const k = mk(x, w, r, y=>({main:T(y.ko)}));
+    return {...k, tag:LX("위도·경도","緯度・経度"), prompt:`<span class="big">${esc(llTxt(x.lat,x.lon))}</span>${LX("이 위치에 있는 반도·섬·지역은?","この位置にある半島・島・地域はどれか。")}`, svgAfter:llSVG(x,[{lat:x.lat,lon:x.lon,ring:true}]),
+      explain:`<b>${esc(T(x.ko))}</b> — ${esc(llTxt(x.lat,x.lon))}<br><span class="muted">${esc(T(x.note))}</span><br><span class="muted">${w.map(y=>`${esc(T(y.ko))}: ${esc(llTxt(y.lat,y.lon))}`).join(" / ")}</span>`};
   },
   llPick(x, r){   // 위경도를 보고 A~D 중 고르기
     const [s0,n0,w0,e0]=x.view, st=x.step, inner=[];
@@ -551,25 +605,25 @@ const BUILD = {
     const all = shuffle([[x.lat,x.lon], ...others], r), L="ABCD";
     const ans = all.findIndex(p=>p[0]===x.lat&&p[1]===x.lon);
     const pts = all.map((p,i)=>({lat:p[0], lon:p[1], lab:L[i]}));
-    return {choices:all.map((p,i)=>({main:L[i], sub:""})), answer:ans, tag:"위도·경도",
-      prompt:`<b>${esc(llTxt(x.lat,x.lon))}</b>에 해당하는 점은 A~D 중 어느 것일까요?`, svg:llSVG(x, pts, true), svgAfter:llSVG(x, pts),
-      explain:`정답 <b>${L[ans]}</b> — ${esc(x.ko)} (${esc(llTxt(x.lat,x.lon))})<br><span class="muted">${esc(x.note)}</span><br><span class="muted">${all.map((p,i)=>i===ans?"":`${L[i]}: ${llTxt(p[0],p[1])}`).filter(Boolean).join(" / ")}</span>`};
+    return {choices:all.map((p,i)=>({main:L[i], sub:""})), answer:ans, tag:LX("위도·경도","緯度・経度"),
+      prompt:LX(`<b>${esc(llTxt(x.lat,x.lon))}</b>에 해당하는 점은 A~D 중 어느 것일까요?`, `<b>${esc(llTxt(x.lat,x.lon))}</b>に当たる点はA～Dのうちどれか。`), svg:llSVG(x, pts, true), svgAfter:llSVG(x, pts),
+      explain:`${LX("정답","正解")} <b>${L[ans]}</b> — ${esc(T(x.ko))} (${esc(llTxt(x.lat,x.lon))})<br><span class="muted">${esc(T(x.note))}</span><br><span class="muted">${all.map((p,i)=>i===ans?"":`${L[i]}: ${llTxt(p[0],p[1])}`).filter(Boolean).join(" / ")}</span>`};
   },
   countryMap(c, r){
     const w = nearCountries(c, 3, undefined, r);
     const k = mk(c, w, r, ctryLabel);
-    return {...k, tag:"나라 위치", prompt:`지도에 <span style="color:var(--map-hl)">빨간색</span>으로 칠한 나라는?`, svg:worldSVG(c.iso), explain:ctryExplain(c)};
+    return {...k, tag:LX("나라 위치","国の位置"), prompt:LX(`지도에 <span style="color:var(--map-hl)">빨간색</span>으로 칠한 나라는?`, `地図中の<span style="color:var(--map-hl)">赤色</span>で塗られた国はどれか。`), svg:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   countryCapital(c, r){
     const w = nearCountries(c, 6, x=>x.cap && x.cap!==c.cap, r).slice(0,3);
-    const k = mk(c, w, r, x=>({main:x.cap}));
-    return {...k, tag:"수도", prompt:`<span style="color:var(--map-hl)">빨간색</span>으로 칠한 나라의 수도는?`, svg:worldSVG(c.iso), explain:ctryExplain(c)};
+    const k = mk(c, w, r, x=>({main:T(x.cap)}));
+    return {...k, tag:LX("수도","首都"), prompt:LX(`<span style="color:var(--map-hl)">빨간색</span>으로 칠한 나라의 수도는?`, `<span style="color:var(--map-hl)">赤色</span>で塗られた国の首都はどれか。`), svg:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   capitalCountry(c, r){
     if(c.cap===c.ko) return BUILD.countryCapital(c, r);
     const w = nearCountries(c, 3, x=>x.cap, r);
     const k = mk(c, w, r, ctryLabel);
-    return {...k, tag:"수도", prompt:`<span class="big">${esc(c.cap)}</span>어느 나라의 수도일까요?`, svgAfter:worldSVG(c.iso), explain:ctryExplain(c)};
+    return {...k, tag:LX("수도","首都"), prompt:`<span class="big">${esc(T(c.cap))}</span>${LX("어느 나라의 수도일까요?","はどの国の首都か。")}`, svgAfter:worldSVG(c.iso), explain:ctryExplain(c)};
   },
   countryHint(f, r){
     const c = f.base || f, h = f.fh || c.hint;
@@ -577,25 +631,25 @@ const BUILD = {
     const w=[]; for(const x of [...reg, ...near]){ if(w.length>=3) break; if(!w.includes(x)) w.push(x); }
     const k = mk(c, w, r, ctryLabel);
     const more = (c.feats||[]).filter(x=>x!==h).slice(0,2);
-    return {...k, tag:"나라의 특징", pass:[esc(h)], prompt:`<span class="qtext">${esc(h)}</span>`, subPrompt:"이 설명에 해당하는 나라는?", svgAfter: WPATH[c.iso]? worldSVG(c.iso) : null,
-            explain:ctryExplain({...c, hint:null}) + (more.length? `<br><span class="muted">다른 특징: ${more.map(esc).join(" / ")}</span>` : "")};
+    return {...k, tag:LX("나라의 특징","国の特徴"), pass:[esc(T(h))], prompt:`<span class="qtext">${esc(T(h))}</span>`, subPrompt:LX("이 설명에 해당하는 나라는?","この説明に当てはまる国はどれか。"), svgAfter: WPATH[c.iso]? worldSVG(c.iso) : null,
+            explain:ctryExplain({...c, hint:null}) + (more.length? `<br><span class="muted">${LX("다른 특징","その他の特徴")}: ${more.map(v=>esc(T(v))).join(" / ")}</span>` : "")};
   },
   climOndo(st, r){
-    const k = mk(st.k, climWrong(st.k, r), r, x=>({main:`${x} ${CLIM_NAME[x][0]}`, sub:CLIM_NAME[x][1]}));
-    return {...k, tag:"기후 그래프", prompt:`이 기후 그래프(雨温図)에 해당하는 기후는?`, svg:climSVG(st,"ondo"), explain:climExplain(st)};
+    const k = mk(st.k, climWrong(st.k, r), r, climLabel);
+    return {...k, tag:LX("기후 그래프","気候グラフ"), prompt:LX(`이 기후 그래프(雨温図)에 해당하는 기후는?`, `この雨温図に当てはまる気候はどれか。`), svg:climSVG(st,"ondo"), explain:climExplain(st)};
   },
   climHyther(st, r){
     if(!st.p) return BUILD.climOndo(st, r);
-    const k = mk(st.k, climWrong(st.k, r), r, x=>({main:`${x} ${CLIM_NAME[x][0]}`, sub:CLIM_NAME[x][1]}));
-    return {...k, tag:"하이더그래프", prompt:`이 하이더그래프(ハイサーグラフ)에 해당하는 기후는?`, svg:climSVG(st,"hyther"), explain:climExplain(st)};
+    const k = mk(st.k, climWrong(st.k, r), r, climLabel);
+    return {...k, tag:LX("하이더그래프","ハイサーグラフ"), prompt:LX(`이 하이더그래프(ハイサーグラフ)에 해당하는 기후는?`, `このハイサーグラフに当てはまる気候はどれか。`), svg:climSVG(st,"hyther"), explain:climExplain(st)};
   },
   climCity(st, r){
     if(!st.fam) return BUILD.climOndo(st, r);          // 낯선 도시(쇼와기지)는 도시 맞히기에 쓰지 않음 (2026-11-22)
     const kinds = climWrong(st.k, r, 12).filter(k=>CLIM.some(x=>x.k===k && x.fam));
     const w = kinds.map(k=>shuffle(CLIM.filter(x=>x.k===k && x.fam), r)[0]).filter(Boolean).slice(0,3);
-    const k = mk(st, w, r, x=>({main:x.ko, sub:x.cn && x.cn!==x.ko ? x.cn : ""}));
-    return {...k, tag:"기후 그래프 · 도시", prompt:`이 기후 그래프(雨温図)에 해당하는 도시는?`, svg:climSVG(st,"ondo"),
-      explain: climExplain(st) + `<br><span class="muted">${w.map(x=>`${esc(x.ko)} = ${esc(x.k)}`).join(" / ")}</span>`};
+    const k = mk(st, w, r, x=>({main:T(x.ko), sub:x.cn && x.cn!==x.ko ? T(x.cn) : ""}));
+    return {...k, tag:LX("기후 그래프 · 도시","気候グラフ · 都市"), prompt:LX(`이 기후 그래프(雨温図)에 해당하는 도시는?`, `この雨温図に当てはまる都市はどれか。`), svg:climSVG(st,"ondo"),
+      explain: climExplain(st) + `<br><span class="muted">${w.map(x=>`${esc(T(x.ko))} = ${esc(x.k)}`).join(" / ")}</span>`};
   },
 
 
@@ -603,69 +657,70 @@ const BUILD = {
   wlMap(x, r){
     const w = wlPick(x, r, y=>y.xy);
     const c = mk(x, w, r, wlLabel);
+    const whatJa = `地図中の<span style="color:var(--map-hl)">${x.t==="해류"?"赤い矢印":x.xy.some(l=>l.length>1)?"赤い線":"赤い点"}</span>で示された${esc(T(x.t))}はどれか。`;
     const what = x.t==="해류" ? `<span style="color:var(--map-hl)">빨간 화살표</span>로 표시된 해류` : x.xy.some(l=>l.length>1) ? `<span style="color:var(--map-hl)">빨간 선</span>으로 표시된 ${esc(x.t)}` : `<span style="color:var(--map-hl)">빨간 점</span>으로 표시된 ${esc(x.t)}`;
-    return {...c, tag:x.t+" · 지도", prompt:`지도에 ${what}${josa(x.t.split("·").pop(),"는","은")}?`, svg:wfeatSVG(x), explain:wlExplain(x)};
+    return {...c, tag:T(x.t)+LX(" · 지도"," · 地図"), prompt:LX(`지도에 ${what}${josa(x.t.split("·").pop(),"는","은")}?`, whatJa), svg:wfeatSVG(x), explain:wlExplain(x)};
   },
   wlClue(x, r){
     const cl = wlClues(x); if(!cl.length) return BUILD.wlMap(x, r);
     const c = mk(x, wlPick(x, r, y=>!wlConflict(x,y) && !wlConflict(y,x)), r, wlLabel);
-    return {...c, tag:x.t, pass:cl.map(esc), prompt:`<span class="qtext">${cl.map(esc).join("<br>")}</span>`, subPrompt:`이 설명에 해당하는 ${esc(x.t)}${josa(x.t.split("·").pop(),"는","은")}?`, svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
+    const sh = wlCluesShow(x);
+    return {...c, tag:T(x.t), pass:sh.map(esc), prompt:`<span class="qtext">${sh.map(esc).join("<br>")}</span>`, subPrompt:LX(`이 설명에 해당하는 ${esc(x.t)}${josa(x.t.split("·").pop(),"는","은")}?`, `この説明に当てはまる${esc(T(x.t))}はどれか。`), svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
   },
   wlMouth(x, r){
     const others = shuffle([...new Set(WLAND.filter(y=>y.t==="하천" && y.mouth && y.mouth!==x.mouth).map(y=>y.mouth))], r).slice(0,3);
-    const c = mk(x.mouth, others, r, m=>({main:m}));
-    return {...c, tag:"하천 · 하구", prompt:`<span class="big">${esc(x.ko)}</span>어느 바다로 흘러들까요?`, svgAfter:x.xy?wfeatSVG(x):null,
-      explain:wlExplain(x)+`<br><span class="muted">${WLAND.filter(y=>y.t==="하천" && others.includes(y.mouth)).map(y=>`${esc(y.ko)} → ${esc(y.mouth)}`).join(" / ")}</span>`};
+    const c = mk(x.mouth, others, r, m=>({main:T(m)}));
+    return {...c, tag:LX("하천 · 하구","河川 · 河口"), prompt:`<span class="big">${esc(T(x.ko))}</span>${LX("어느 바다로 흘러들까요?","が流れ込む海はどれか。")}`, svgAfter:x.xy?wfeatSVG(x):null,
+      explain:wlExplain(x)+`<br><span class="muted">${WLAND.filter(y=>y.t==="하천" && others.includes(y.mouth)).map(y=>`${esc(T(y.ko))} → ${esc(T(y.mouth))}`).join(" / ")}</span>`};
   },
   wlLink(x, r){
     const c = mk(x, wlPick(x, r, ()=>true), r, wlLabel);
-    return {...c, tag:"해협·운하", prompt:`<span class="big">${esc(x.link)}</span>두 바다를 잇는 곳은?`, svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
+    return {...c, tag:LX("해협·운하","海峡・運河"), prompt:`<span class="big">${esc(T(x.link))}</span>${LX("두 바다를 잇는 곳은?","この二つの海を結ぶのはどれか。")}`, svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
   },
   wlBelt(x, r){
     const other = Object.entries(WBELT).filter(([g])=>g!==x.belt).flatMap(([g,l])=>l.map(n=>({n,g})));
     const w = shuffle(other, r).slice(0,3);
-    const c = mk({n:x.ko, g:x.belt}, w, r, o=>({main:o.n}));
-    return {...c, tag:"대지형", prompt:`다음 중 <b>${esc(x.belt)}</b>에 속하는 것은?`,
-      explain:Object.entries(WBELT).map(([g,l])=>`<b>${esc(g)}</b> ${l.map(esc).join(" · ")}`).join("<br>")};
+    const c = mk({n:x.ko, g:x.belt}, w, r, o=>({main:T(o.n)}));
+    return {...c, tag:LX("대지형","大地形"), prompt:LX(`다음 중 <b>${esc(x.belt)}</b>에 속하는 것은?`, `次のうち<b>${esc(T(x.belt))}</b>に属するものはどれか。`),
+      explain:Object.entries(WBELT).map(([g,l])=>`<b>${esc(T(g))}</b> ${l.map(v=>esc(T(v))).join(" · ")}`).join("<br>")};
   },
   wlCont(x, r){
     const w = wlPick(x, r, y=>y.cont!==x.cont && !(x.t==="산맥" && /우랄/.test(y.ko+x.ko)));
     if(w.length<3) return x.xy? BUILD.wlMap(x, r) : BUILD.wlBelt(x, r);
-    const c = mk(x, w, r, y=>({main:y.ko, sub:y.cont}));
-    const c2 = {...c, choices:c.choices.map(ch=>({main:ch.main}))};
-    return {...c2, tag:x.t, prompt:`다음 중 <b>${esc(x.cont)}</b>에 있는 ${esc(x.t)}${josa(x.t.split("·").pop(),"는","은")}?`, svgAfter:x.xy?wfeatSVG(x):null,
-      explain:wlExplain(x)+`<br><span class="muted">${w.map(y=>`${esc(y.ko)} = ${esc(y.cont)}`).join(" / ")}</span>`};
+    const c = mk(x, w, r, y=>({main:T(y.ko)}));
+    const c2 = c;
+    return {...c2, tag:T(x.t), prompt:LX(`다음 중 <b>${esc(x.cont)}</b>에 있는 ${esc(x.t)}${josa(x.t.split("·").pop(),"는","은")}?`, `次のうち<b>${esc(T(x.cont))}</b>にある${esc(T(x.t))}はどれか。`), svgAfter:x.xy?wfeatSVG(x):null,
+      explain:wlExplain(x)+`<br><span class="muted">${w.map(y=>`${esc(T(y.ko))} = ${esc(T(y.cont))}`).join(" / ")}</span>`};
   },
   wlCurClue(x, r){
-    const c = mk(x, wlPick(x, r, y=>y.grp!==x.grp), r, y=>({main:y.ko, sub:y.warm?"난류":"한류"}));
-    const c2 = {...c, choices:c.choices.map(ch=>({main:ch.main}))};
-    return {...c2, tag:"해류", pass:[esc(x.note)], prompt:`<span class="qtext">${esc(x.note)}</span>`, subPrompt:"이와 관련된 해류는?", svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
+    const c = mk(x, wlPick(x, r, y=>y.grp!==x.grp), r, y=>({main:T(y.ko)}));
+    return {...c, tag:LX("해류","海流"), pass:[esc(T(x.note))], prompt:`<span class="qtext">${esc(T(x.note))}</span>`, subPrompt:LX("이와 관련된 해류는?","これに関係する海流はどれか。"), svgAfter:x.xy?wfeatSVG(x):null, explain:wlExplain(x)};
   },
   wlWarm(x, r){
     const w = shuffle(WLAND.filter(y=>y.t==="해류" && y.warm!==x.warm), r).slice(0,3);
     const c = mk(x, w, r, wlLabel);
     const kind = x.warm? "난류" : "한류";
-    return {...c, tag:"해류", prompt:`다음 중 <b>${kind}</b>${josa(kind,"는","은")}?`,
-      explain:`<b>난류</b> ${WLAND.filter(y=>y.t==="해류"&&y.warm).map(y=>esc(y.ko)).join(" · ")}<br><b>한류</b> ${WLAND.filter(y=>y.t==="해류"&&!y.warm).map(y=>esc(y.ko)).join(" · ")}`};
+    return {...c, tag:LX("해류","海流"), prompt:LX(`다음 중 <b>${kind}</b>${josa(kind,"는","은")}?`, `次のうち<b>${x.warm?"暖流":"寒流"}</b>はどれか。`),
+      explain:`<b>${LX("난류","暖流")}</b> ${WLAND.filter(y=>y.t==="해류"&&y.warm).map(y=>esc(T(y.ko))).join(" · ")}<br><b>${LX("한류","寒流")}</b> ${WLAND.filter(y=>y.t==="해류"&&!y.warm).map(y=>esc(T(y.ko))).join(" · ")}`};
   },
 
   /* ── 세계 주요 통계 ── */
   stTop(x, r){
     const w = [...shuffle(x.ranks.slice(1), r), ...wsOutsiders(x, r, 3)].slice(0,3);
-    const c = mk(x.ranks[0], w, r, n=>({main:n}));
-    return {...c, tag:"통계 · "+x.cat, prompt:`<span class="big">${esc(x.ko)}</span>세계 1위 국가는?`, explain:wsExplain(x)};
+    const c = mk(x.ranks[0], w, r, n=>({main:T(n)}));
+    return {...c, tag:LX("통계","統計")+" · "+T(x.cat), prompt:`<span class="big">${esc(wsName(x))}</span>${LX("세계 1위 국가는?","の世界1位の国はどれか。")}`, explain:wsExplain(x)};
   },
   stNotIn(x, r){
     const out = wsOutsiders(x, r, 1)[0]; if(!out) return BUILD.stTop(x, r);
-    const c = mk(out, shuffle(x.ranks, r).slice(0,3), r, n=>({main:n}));
-    return {...c, tag:"통계 · "+x.cat, prompt:`<span class="big">${esc(x.ko)}</span>상위 ${x.ranks.length}개국에 <u>들지 않는</u> 나라는?`, explain:wsExplain(x)};
+    const c = mk(out, shuffle(x.ranks, r).slice(0,3), r, n=>({main:T(n)}));
+    return {...c, tag:LX("통계","統計")+" · "+T(x.cat), prompt:`<span class="big">${esc(wsName(x))}</span>${LX(`상위 ${x.ranks.length}개국에 <u>들지 않는</u> 나라는?`, `の上位${x.ranks.length}か国に<u>含まれない</u>国はどれか。`)}`, explain:wsExplain(x)};
   },
   stWhich(x, r){
     const sib = shuffle(WSTAT.filter(y=>y!==x && y.kind==="rank" && y.cat===x.cat && y.meas===x.meas && y.ranks.slice(0,3).join()!==x.ranks.slice(0,3).join()), r).slice(0,3);
     if(sib.length<3) return BUILD.stTop(x, r);
-    const c = mk(x, sib, r, y=>({main:y.item}));
-    return {...c, tag:"통계 · "+x.cat, pass:x.ranks.slice(0,3).map(esc), prompt:`<span class="qtext">${x.ranks.slice(0,3).map((n,i)=>`${circ(i)} ${esc(n)}`).join("  ")}</span>`, subPrompt:`${esc(x.meas||"")} 상위국이 이와 같은 품목은?`,
-      explain:wsExplain(x)+`<br><span class="muted">${sib.map(y=>`${esc(y.item)}: ${y.ranks.slice(0,3).map(esc).join("·")}`).join(" / ")}</span>`};
+    const c = mk(x, sib, r, y=>({main:T(y.item)}));
+    return {...c, tag:LX("통계","統計")+" · "+T(x.cat), pass:x.ranks.slice(0,3).map(v=>esc(T(v))), prompt:`<span class="qtext">${x.ranks.slice(0,3).map((n,i)=>`${circ(i)} ${esc(T(n))}`).join("  ")}</span>`, subPrompt:LX(`${esc(x.meas||"")} 상위국이 이와 같은 품목은?`, `${esc(T(x.meas||""))}の上位国がこのようになる品目はどれか。`),
+      explain:wsExplain(x)+`<br><span class="muted">${sib.map(y=>`${esc(T(y.item))}: ${y.ranks.slice(0,3).map(v=>esc(T(v))).join("·")}`).join(" / ")}</span>`};
   },
   stMost(x, r){
     let pick=null;
@@ -675,9 +730,9 @@ const BUILD = {
       if(cand.every(o=>o===best || o.row[1]!==best.row[1])) pick={cand,best};
     }
     const {cand,best} = pick;
-    const c = mk(best, cand.filter(o=>o!==best), r, o=>({main:o.row[0]}));
-    const lst = cand.slice().sort((a,b)=>a.i-b.i).map(o=>`${o===best?"<b>":""}${esc(o.row[0])} ${esc(o.row[1])}${x.unit||""}${o===best?"</b>":""}`).join(" · ");
-    return {...c, tag:"통계 · "+x.cat, prompt:`다음 중 <b>${esc(x.q)}</b> 나라는?`, explain:`${lst}<br><span class="muted">${esc(best.row[2]||"")}</span>`};
+    const c = mk(best, cand.filter(o=>o!==best), r, o=>({main:T(o.row[0])}));
+    const lst = cand.slice().sort((a,b)=>a.i-b.i).map(o=>`${o===best?"<b>":""}${esc(T(o.row[0]))} ${esc(T(o.row[1]))}${T(x.unit)||""}${o===best?"</b>":""}`).join(" · ");
+    return {...c, tag:LX("통계","統計")+" · "+T(x.cat), prompt:LX(`다음 중 <b>${esc(x.q)}</b> 나라는?`, `次のうち<b>${esc(T(x.q))}</b>国はどれか。`), explain:`${lst}<br><span class="muted">${esc(T(best.row[2])||"")}</span>`};
   },
 
   /* ── 연표 (한국어) ── */
@@ -689,8 +744,8 @@ const BUILD = {
       const far = shuffle(pool.filter(x=>x.y!==e.y && x.eff!==e.y && x.ko!==e.ko && !w.includes(x)), r).sort((a,b)=>Math.abs(a.y-e.y)-Math.abs(b.y-e.y));
       for(const x of far){ if(w.length>=3) break; if(!w.some(z=>z.ko===x.ko)) w.push(x); }
     }
-    const c=mk(e, w, r, x=>({main:x.ko, sub:x.ja}));
-    return {...c, tag:"연도 → 사건", prompt:`<span class="big">${e.y}년</span>에 있었던 일은?`, explain:chronoExplain([e,...w], e)};
+    const c=mk(e, w, r, x=>isJa()? {main:evName(x), ja:true} : {main:x.ko, sub:x.ja});
+    return {...c, tag:LX("연도 → 사건","年 → 出来事"), prompt:LX(`<span class="big">${e.y}년</span>에 있었던 일은?`, `<span class="big">${e.y}年</span>の出来事はどれか。`), explain:chronoExplain([e,...w], e)};
   },
   eventToYear(e, r, pool){
     const ys=new Set([e.y]); const w=[];
@@ -699,7 +754,7 @@ const BUILD = {
     shuffle(pool.filter(x=>Math.abs(x.y-e.y)<=12 && x.y!==e.y), r).forEach(x=>add(x.y));
     while(w.length<3) add(e.y + (Math.floor(r()*12)-6));
     const c=mk(e.y, w, r, y=>({main:String(y), year:true}));
-    return {...c, tag:"사건 → 연도", prompt:`<span class="big">${esc(e.ko)}</span><span class="jaline">${esc(e.ja)}</span>`, subPrompt: e.eff? "채택·체결(성립)된 해는?" : "몇 년?", explain:chronoExplain([e], e)};
+    return {...c, tag:LX("사건 → 연도","出来事 → 年"), prompt:isJa()? `<span class="big">${esc(evName(e))}</span>` : `<span class="big">${esc(e.ko)}</span><span class="jaline">${esc(e.ja)}</span>`, subPrompt: e.eff? LX("채택·체결(성립)된 해는?","採択・締結（成立）された年はいつか。") : LX("몇 년?","何年か。"), explain:chronoExplain([e], e)};
   },
   effYear(e, r, pool){
     if(!e.eff) return BUILD.eventToYear(e, r, pool);
@@ -709,7 +764,7 @@ const BUILD = {
     const c=mk(e.eff, w, r, y=>({main:String(y), year:true}));
     const bare=(t,re)=>t.replace(re,"");   // 「채택」이 붙은 채로 발효 연도를 물으면 헷갈리므로 동작 낱말을 뗌
     const ko=bare(e.ko,/\s*(채택|체결|설립|결성|제정|발포|공포|성립|신설)$/), ja=bare(e.ja,/(採択|締結|設立|結成|制定|発布|公布|成立|設置)$/);
-    return {...c, tag:"채택 ↔ 발효", prompt:`<span class="big">${esc(ko)}</span><span class="jaline">${esc(ja)}</span>`, subPrompt:"발효·시행된 해는?", explain:chronoExplain([e], e)};
+    return {...c, tag:LX("채택 ↔ 발효","採択 ↔ 発効"), prompt:isJa()? `<span class="big">${esc(ja||evName(e))}</span>` : `<span class="big">${esc(ko)}</span><span class="jaline">${esc(ja)}</span>`, subPrompt:LX("발효·시행된 해는?","発効・施行された年はいつか。"), explain:chronoExplain([e], e)};
   },
   order(e, r, pool){
     const near = shuffle(pool.filter(x=>x!==e && Math.abs(x.y-e.y)>=2 && Math.abs(x.y-e.y)<=40 && x.ko!==e.ko), r);
@@ -718,28 +773,38 @@ const BUILD = {
     if(picked.length<3) return BUILD.eventToYear(e, r, pool);
     const items = shuffle(picked, r);
     const correctOrder = items.map((x,i)=>i).sort((a,b)=>items[a].y-items[b].y);
-    return {tag:"순서 배열", order:true, prompt:"오래된 것부터 차례로 누르세요", orderHint:true, choices:items.map(x=>({main:x.ko, sub:x.ja, y:x.y})), correctOrder,
+    return {tag:LX("순서 배열","年代順"), order:true, prompt:LX("오래된 것부터 차례로 누르세요","古い順に押しなさい。"), orderHint:true, choices:items.map(x=>isJa()? {main:evName(x), sub:"", y:x.y} : {main:x.ko, sub:x.ja, y:x.y}), correctOrder,
       explain: chronoExplain(items, e)};
   },
 
   /* ── 개념 (기출 키워드) ── */
   concept(x, r){
     const idx = [0,1,2,3]; const ord = shuffle(idx, r);
-    const choices = ord.map(i=>({main:x.c[i]}));
+    const tr = isJa()? JA().c[x.src] : null;
+    const src = tr || x;
+    // 한국어 모드라도 선지가 일본 지명이면 일본어를 아래에 같이 (2026-12-23 선생님: 「일본 지명은 다 일본어로 나와야지」) — 지도·이름 문제의 koJa 와 같은 꼴
+    const sub = !tr && JP_PLACE_Q.has(x.src) && JA() && JA().c[x.src];
+    const choices = ord.map(i=>({main:src.c[i], ja:!!tr, ...(sub? {sub:sub.c[i]} : {})}));
     const cm = CMAP[x.src];
-    return {tag:x.subj+" · 개념", prompt:`<span class="qtext">${esc(x.q)}</span>`, choices, answer: ord.indexOf(x.a), svgAfter: cm? gmap(cm) : null,
-      explain:`${esc(x.e)}<br><span class="muted">키워드: ${x.kw.map(esc).join(" · ")}</span>`};
+    return {tag:(tr? T(x.subj) : x.subj)+LX(" · 개념"," · 概念"), prompt:`<span class="qtext">${esc(src.q)}</span>`, choices, answer: ord.indexOf(x.a), svgAfter: cm? gmap(cm) : null,
+      explain:`${esc(src.e)}<br><span class="muted">${LX("키워드","キーワード")}: ${src.kw.map(esc).join(" · ")}</span>`};
   }
 };
 function chronoExplain(list, key){
-  return list.slice().sort((a,b)=>a.y-b.y).map(x=>`${yr(x.y)}${x.eff?`<span class="muted">→${x.eff}</span>`:""} ${x===key?"<b>":""}${esc(x.ko)}${x===key?"</b>":""} <span class="ja muted">${esc(x.ja)}</span>`).join("<br>")
-    + (key && key.core ? `<br><span class="muted">${esc(key.core)}</span>` : "");
+  return list.slice().sort((a,b)=>a.y-b.y).map(x=>`${yr(x.y)}${x.eff?`<span class="muted">→${x.eff}</span>`:""} ${x===key?"<b>":""}${esc(evName(x))}${x===key?"</b>":""}${isJa()?"":` <span class="ja muted">${esc(x.ja)}</span>`}`).join("<br>")
+    + (key && key.core ? `<br><span class="muted">${esc(T(key.core))}</span>` : "");
 }
 function itemId(setId, it){ return it.n ? "P"+String(it.n).padStart(2,"0") : it.id; }
 function itemName(it){ return it.n ? it.ja : (it.ko || it.q || it.ja); }
 function itemLabel(it){ const t = it.n ? it.ko : it.fh ? it.ko+" — "+it.fh : (it.ko || it.q || it.ja); return t.length>42 ? t.slice(0,40)+"…" : t; }
 
 function planSet(set, n, seed){
+  if(set.review){
+    const r = rngFrom(seed);
+    return shuffle(set.review, r).slice(0, n).map(({it,sid})=>{ const own=setById(sid);
+      const pl = planSet({...own, uniq:null, w:()=>1, pool:()=>[it]}, 1, Math.floor(r()*1e9))[0];
+      return {...pl, sid}; });
+  }
   if(set.composite) return planComposite(set, n, seed);
   const r = rngFrom(seed);
   const pool = set.pool();
@@ -773,10 +838,11 @@ function planComposite(set, n, seed){
   });
   return shuffle(out, r);
 }
-function buildQ(set, plan, seed){
+function buildQ(set, plan, seed, lang){
   const r=rngFrom(seed);
   const src = plan.sid ? setById(plan.sid) : set;
-  return {...BUILD[plan.kind](plan.it, r, src.pool()), src};
+  QL = lang==="ja" ? "ja" : "ko";
+  try{ return {...BUILD[plan.kind](plan.it, r, src.pool()), src}; } finally{ QL="ko"; }
 }
 /* 서버 채점 (2026-12-01): 서버(supabase/functions/api-dev/qgen.js)가 이 파일을 화면 없이 읽어 같은 시드로 문제를 다시 만들고 첫 시도 답을 채점함.
    KQ_SERVER 일 때는 문제 만드는 부분까지만 읽고 여기서 멈춤 — 이 줄 위에는 화면(document·location 등)을 쓰는 코드를 두지 말 것 */
@@ -793,6 +859,17 @@ if(params.has("_v")){ params.delete("_v"); const q=params.toString(); history.re
 try{ const um=sessionStorage.getItem(SK+"updMode"); if(um){ sessionStorage.removeItem(SK+"updMode"); if(um==="class"||um==="practice") mode=um; } }catch(e){}   // 새로고침 전 화면(수업/연습) 그대로
 let prac = store.get("prac", {set:"jp-region", n:10});
 preset.set = okSet(preset.set); prac.set = okPrac(prac.set);
+if(params.get("set")){ preset.lang = okLang(params.get("l")); store.set("preset2", preset); }   // QR 의 l= : 강사가 정한 문제 언어 (없으면 학생이 고름)
+let myLang = okLang(store.get("qlang","")) || "ko";
+const langFor = practice => (!practice && okLang(preset.lang)) || myLang;
+function langField(practice){
+  const fixed = !practice && okLang(preset.lang), cur = langFor(practice);
+  return `<div class="field"><span class="lbl">문제 언어${fixed?` <span class="muted" style="font-weight:400">(선생님이 정함)</span>`:""}</span>
+    <div class="seg" role="group" aria-label="문제 언어">${LANGS.map(([k,t])=>`<button data-lang="${k}" aria-pressed="${k===cur}" ${fixed&&k!==cur?"disabled":""}>${t}</button>`).join("")}</div></div>`;
+}
+function bindLang(){ document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{ if(b.disabled) return; myLang=b.dataset.lang; store.set("qlang", myLang); render(); }); }
+const GROUP_JA = {"일본 지리":"日本地理","세계 지리":"世界地理","일본 연표":"日本年表","세계 연표":"世界年表","개념":"概念"};
+const langName = l => l==="ja" ? "日本語" : l==="ko" ? "한국어" : "";
 const home = () => mode==="class" ? "entry" : "practice";
 let S = null;         // 퀴즈 진행 상태
 const pinHash = ()=>store.get("pinh", CONFIG.teacherPinHash);   // 강사 화면에서 바꾼 PIN(이 기기)이 있으면 그것, 없으면 CONFIG 값
@@ -900,6 +977,7 @@ function renderEntry(){
       ${clsFixed()? "" : `<div class="field"><span class="lbl">반</span>
         <div class="seg" role="group" aria-label="반 선택">${MISSION_CLASSES().map(c=>`<button data-cls="${esc(c)}" aria-pressed="${c===entry.cls}">${clsBtn(c)}</button>`).join("")}</div>
       </div>`}
+      ${langField(false)}
       ${authBlock(false)}
       ${hist.length?`<div class="muted" style="font-size:13px">지난 기록: 첫 시도 ${hist[hist.length-1].first}/${hist[hist.length-1].n}</div>`:""}
     </section>
@@ -982,7 +1060,34 @@ function bindEntry(){
   const tr=$("#to-rank"); if(tr) tr.onclick=()=>openRank("cls", "entry");
   document.querySelectorAll("[data-cls]").forEach(b=>b.onclick=()=>{ entry.cls=b.dataset.cls; entry.confirm=false; render(); });
   bindStart(false);
+  bindLang();
 }
+
+/* ───────── 내 오답 다시 풀기 (2026-12-23): 처음에 틀린 문항을 다음 날부터 모아 다시 냄. 복습에서 첫 시도에 맞히면 빠짐 ───────── */
+let reviewIds = null;
+function myPile(){
+  if(!isMember() || !window.HubReview) return {due:[], today:[]};
+  const recs = mineAll().filter(r=>r.name===me.nm || r.mine);
+  const p = HubReview.pile(recs.map(r=>({ts:+r.ts, wrong:(r.wrong||[]).map(w=>w.id), asked:r.asked_ids||[]})), store.get("rvok."+me.id, {}));
+  const known = l => l.filter(id=>rvOwner(id));
+  return {due:known(p.due), today:known(p.today)};
+}
+function reviewCard(){
+  if(!isMember()) return "";
+  if(!MR.loading && !MR.err && Date.now()-MR.at>60000) setTimeout(()=>mineRemoteLoad(), 0);
+  const p=myPile(), n=Math.min(p.due.length, RV_MAX), t=Math.min(p.today.length, RV_MAX);
+  if(!n && !t) return "";
+  return `<section class="card" style="display:flex;flex-direction:column;gap:10px">
+    <div class="an-ttl"><h2>내 오답 다시 풀기</h2><span class="muted" style="font-size:12px">${n? `복습할 문항 ${p.due.length}개` : `오늘 틀린 ${p.today.length}개`}</span></div>
+    <p class="muted" style="margin:0;font-size:13px">${n? "처음에 틀렸던 문제예요. 다시 첫 시도에 맞히면 목록에서 빠져요." : "오늘 틀린 문제는 내일부터 복습에 나와요. 지금 바로 풀 수도 있어요."}</p>
+    <button class="btn ${n?"":"ghost"}" id="rv-go" data-rv="${n?"due":"today"}">${n? `복습 ${n}문항 시작` : `지금 ${t}문항 풀기`}</button></section>`;
+}
+function startReview(kind){
+  const ids = myPile()[kind==="today"?"today":"due"].slice(0, RV_MAX);
+  if(!ids.length){ go("practice"); return; }
+  reviewIds = ids; startQuiz(true);
+}
+function bindReview(){ const b=$("#rv-go"); if(b) b.onclick=()=>startReview(b.dataset.rv); }
 
 /* ───────── 화면: 혼자 연습 ───────── */
 function renderPractice(){
@@ -996,6 +1101,7 @@ function renderPractice(){
       <h1>${esc(set.name)}</h1>
       <div class="meta"><span><b>${prac.n}</b>문항</span><span>틀린 문제는 다시 나와요</span></div>
     </section>
+    ${reviewCard()}
     <section class="card" style="display:flex;flex-direction:column;gap:12px">
       <div class="field"><label for="psel">범위</label>
         <select id="psel" class="pick">${menuList(x=>!x.soon && !x.teacherOnly).map(({menu:g, sets:gs})=>`<optgroup label="${esc(g)}">${gs.map(x=>{ const lock=isGuest() && !guestOk(x.id); return `<option value="${x.id}" ${x.id===set.id?"selected":""} ${lock?"disabled":""}>${lock?"🔒 ":""}${esc(mname(x))}${lock?" (원생 전용)":""}</option>`; }).join("")}</optgroup>`).join("")}</select>
@@ -1003,6 +1109,7 @@ function renderPractice(){
       <div class="field"><span class="lbl">문항 수</span>
         <div class="seg" role="group" aria-label="문항 수">${nOpts().map(n=>`<button data-pn="${n}" aria-pressed="${n===prac.n}">${n}</button>`).join("")}</div>
       </div>
+      ${langField(true)}
       ${authBlock(true)}
       ${hist.length?`<div class="muted" style="font-size:13px">이 범위 지난 기록: 첫 시도 ${hist[hist.length-1].first}/${hist[hist.length-1].n}</div>`:""}
     </section>
@@ -1016,6 +1123,8 @@ function bindPractice(){
   $("#psel").onchange=e=>{ if(isGuest() && !guestOk(e.target.value)){ render(); return; } prac={...prac, set:e.target.value}; store.set("prac", prac); render(); };
   document.querySelectorAll("[data-pn]").forEach(b=>b.onclick=()=>{ if(!nOpts().includes(+b.dataset.pn)) return; prac={...prac, n:+b.dataset.pn}; store.set("prac", prac); render(); });
   bindStart(true);
+  bindLang();
+  bindReview();
   const tc=$("#to-class"); if(tc) tc.onclick=()=>{ mode="class"; go("entry"); };
   $("#to-mine").onclick=()=>openMine("practice");
   $("#to-rank").onclick=()=>openRank("prac", "practice");
@@ -1029,16 +1138,20 @@ async function startQuiz(practice){
   if(gateMsg(practice)) return;
   if(practice){ fixGuestPrac(); if(!nOpts().includes(prac.n)) prac.n=10; }
   if(!practice && clsFixed()) entry.cls = preset.c;
+  if(!practice) reviewIds=null;
   if(!practice) store.set("lastCls", entry.cls);
-  const set=setById(practice? prac.set : preset.set);
-  const nWant = practice? prac.n : preset.n;
+  const set=setById(reviewIds? "rv:"+reviewIds.join("~") : practice? prac.set : preset.set);
+  const nWant = reviewIds? set.review.length : practice? prac.n : preset.n;
+  reviewIds=null;
+  if(!nWant) return;
+  const lang = langFor(practice);
   const disp = me.nm, rid = me.guest? me.nm : me.id;   // 화면엔 가린 이름, 기록엔 일련번호(원외생은 쓴 이름)
   // 서버 채점 (2026-12-01): 시드는 서버가 정해 줌(기록할 때 서버가 같은 문제를 다시 만들어 첫 시도 답을 채점). 서버에 못 닿으면 기기에서 정함(기록은 「미검증」)
   const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice});
   if(att && att.err){ alert(att.err); return; }   // 허브: 번호로 로그인한 브라우저에서만 시작 (2026-12-02 선생님)
   const seed = att ? att.seed : hashStr(today()+"|"+set.id+"|"+rid+"|"+Date.now());
   const plans = planSet(set, nWant, seed);
-  S = { set, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
+  S = { set, lang, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
         round:1, queue:plans.map((_,i)=>i), pos:0, next:[], cleared:new Set(), firstOk:new Set(), firstWrong:[],
         streak:{}, tries:{}, startAt:Date.now(), done:false, q:null, sel:[] };
   loadQ(); go("quiz");
@@ -1064,7 +1177,7 @@ async function quizAttempt(p){
 }
 function loadQ(){
   const idx=S.queue[S.pos]; S.tries[idx]=(S.tries[idx]||0)+1;
-  S.q = buildQ(S.set, S.plans[idx], QSEED(S.seed, idx, S.tries[idx]));
+  S.q = buildQ(S.set, S.plans[idx], QSEED(S.seed, idx, S.tries[idx]), S.lang);
   S.sel=[]; S.answered=false;
 }
 
@@ -1105,14 +1218,14 @@ function renderQuiz(){
   if(S.answered){
     const ok=S.lastOk, firstTry = S.round===1 && S.firstOk.has(S.queue[S.pos]);
     fb = `<section class="fbsheet"><div class="fb ${ok?"ok":"ng"}">${ok? okSVG() : ""}
-        <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div>${q.explain}</div>${S.locked?`<span class="lock" id="lock">세 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">${LOCK_SEC}</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
+        <div class="t"><span class="head">${ok? (firstTry? "첫 시도에 맞혔어요" : "이번엔 맞혔어요") : S.practice?"아쉬워요 — 뒤에서 다시 나와요":"아쉬워요 — 끝까지 풀고 처음부터 다시!"}</span><div${S.lang==="ja"?' lang="ja"':""}>${q.explain}</div>${S.locked?`<span class="lock" id="lock">세 번 연속 틀렸어요. 해설을 읽고 <b id="lockn">${LOCK_SEC}</b>초 뒤에 넘어갈 수 있어요.</span>`:""}</div>
         ${ok? `<div class="ch${firstTry&&S.cel?" cel-"+S.cel:""}">${myMg(42,"happy","m-check-happy")}</div>` : ""}</div>
       <button class="btn" id="next" ${S.locked?"disabled":""}>${ok?"다음":"확인했어요"}</button></section>`;
   }
   return `<div class="wrap">
     ${railHTML()}
-    <section class="card q qcard">
-      <div class="qtag"><span class="chip" style="--c:${sc}">${esc(qs.group)}${S.set.composite&&qs.id.startsWith("w-")?" · "+esc(qs.name):""}</span><span>${esc(q.tag)}</span></div>
+    <section class="card q qcard"${S.lang==="ja"?' lang="ja"':""}>
+      <div class="qtag"><span class="chip" style="--c:${sc}">${esc(S.lang==="ja"&&GROUP_JA[qs.group]||qs.group)}${S.set.composite&&qs.id.startsWith("w-")?" · "+esc(qs.name):""}</span><span>${esc(q.tag)}</span></div>
       <div class="prompt">${q.pass? passageHTML(q) : q.prompt + (q.subPrompt?`<span style="display:block;font-size:16px;margin-top:6px">${q.subPrompt}</span>`:"")}${q.orderHint&&!S.answered?`<span class="muted" style="display:block;font-size:13px;font-weight:500;margin-top:6px">잘못 눌렀으면 다시 누르면 취소돼요</span>`:""}</div>
       ${showMap?`<div class="mapbox">${mapSVG(mapIds,{ring:q.ring})}</div>`:""}
       ${q.svg?`<div class="mapbox">${S.answered && q.svgAfter? q.svgAfter : q.svg}</div>`:""}${S.answered && q.svgAfter && !q.svg?`<div class="mapbox">${q.svgAfter}</div>`:""}
@@ -1177,16 +1290,18 @@ function finish(){
   const hist=store.get(histKey, []);
   S.prev = hist.length? hist[hist.length-1] : null;
   hist.push({date, first, n:S.n}); store.set(histKey, hist.slice(-20));
-  const rec = { ts:new Date().toISOString(), hm:fmtTime(new Date()).slice(0,5), date, cls:S.cls, name:S.name, rid:S.rid||S.name, set:S.set.id, setName:(S.practice?"연습 · ":"")+setLabel(S.set), n:S.n, first,
+  const asked = S.set.review ? S.plans.map(pl=>itemId("",pl.it)) : [];
+  if(S.set.review && S.rid){ const ok=store.get("rvok."+S.rid, {}); [...S.firstOk].forEach(i=>ok[itemId("",S.plans[i].it)]=Date.now()); store.set("rvok."+S.rid, ok); }
+  const rec = { lang:S.lang, asked, ts:new Date().toISOString(), hm:fmtTime(new Date()).slice(0,5), date, cls:S.cls, name:S.name, rid:S.rid||S.name, set:S.set.id, setName:(S.practice?"연습 · ":"")+setLabel(S.set), n:S.n, first,
     elapsed:S.endAt-S.startAt, rounds:S.round, wrong:S.firstWrong.map(i=>({id:itemId(S.set.id,S.plans[i].it), name:itemName(S.plans[i].it)})) };
   if(!S.practice){ const log=store.get("log", []); log.push(rec); store.set("log", log.slice(-500)); }
-  { const my=store.get("mylog", []); my.push({ts:rec.ts, name:S.name, cls:S.cls, set:S.set.id, setName:setLabel(S.set), n:S.n, first, sec:Math.round(rec.elapsed/1000), rounds:S.round, wrong:rec.wrong, practice:!!S.practice}); store.set("mylog", my.slice(-500)); }
-  S.sent = submit(rec);
+  { const my=store.get("mylog", []); my.push({ts:rec.ts, name:S.name, cls:S.cls, set:S.set.id, setName:setLabel(S.set), n:S.n, first, sec:Math.round(rec.elapsed/1000), rounds:S.round, wrong:rec.wrong, practice:!!S.practice, lang:S.lang, asked}); store.set("mylog", my.slice(-500)); }
+  S.sent = submit(rec); MR.at=0;
   go(S.practice? "result" : "ticket");
 }
 function submit(rec){
   if(window.HUB){   // 허브(개발판·본판 모두): 새 서버(Supabase)의 퀴즈기록 표로 보냄 (판='dev'|'prod')
-    try{ fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizLog",payload:{rid:rec.rid||"",name:rec.name||"",cls:rec.cls,setName:rec.setName,first:rec.first,n:rec.n,elapsed:Math.round(rec.elapsed/1000),wrong:rec.wrong.map(w=>w.id+" "+w.name).join(", "),rounds:rec.rounds,attempt:S.attempt||"",ans:Array.from({length:S.n},(_,k)=>k in S.ans? S.ans[k] : ""),env:DEV?"dev":"prod"}})}).catch(()=>{}); return true; }catch(e){ return false; }
+    try{ fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizLog",payload:{rid:rec.rid||"",name:rec.name||"",cls:rec.cls,setName:rec.setName,first:rec.first,n:rec.n,elapsed:Math.round(rec.elapsed/1000),wrong:rec.wrong.map(w=>w.id+" "+w.name).join(", "),rounds:rec.rounds,attempt:S.attempt||"",lang:rec.lang,review:(rec.asked||[]).join(" "),ans:Array.from({length:S.n},(_,k)=>k in S.ans? S.ans[k] : ""),env:DEV?"dev":"prod"}})}).catch(()=>{}); return true; }catch(e){ return false; }
   }
   return false;   // 허브 밖(옛 단독 페이지)은 이 기기에만 저장 — 구글 폼 전송은 2026-12-15 뺌
 }
@@ -1211,7 +1326,7 @@ function renderTicket(){   // 퇴근증 = 시안 A 「클레이 카드」(2026-1
     <p class="tk-say">${S.n}문제 전부 정답. <b>집에 가도 돼요.</b></p>
     <section class="tk-card" aria-label="퇴근증">
       <div class="tk-who"><b>${esc(S.name)}</b><span>${esc(S.cls)}</span><time>${esc(when)}</time></div>
-      <div class="tk-set">${esc(setTxt)} · ${pass}<small>${esc(mixLine())}</small></div>
+      <div class="tk-set">${esc(setTxt)} · ${pass}${S.lang==="ja"?" · 日本語":""}<small>${esc(mixLine())}</small></div>
       <div class="tk-big"><div><span>오늘 암호</span><b class="code">${code}</b></div><div><span>현재 시각</span><b class="clock" id="clock">${fmtTime(new Date())}</b></div></div>
       <div class="tk-rec"><div><b>${S.round}회</b><span>도전 횟수</span></div><div><b>${S.firstOk.size}/${S.n}</b><span>첫 시도 정답</span></div><div><b>${solved}문제</b><span>푼 문제</span></div><div><b>${fmtDur(S.endAt-S.startAt)}</b><span>걸린 시간</span></div></div>
     </section>
@@ -1227,7 +1342,7 @@ function renderResult(){
   return `<div class="wrap">
     <section class="card prac-res" aria-label="연습 결과">
       <div class="mas-row"><span class="mg" style="width:84px">${myMg(84,"happy","m-party-happy")}</span></div>
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="prac-tag">연습</span><span class="muted" style="font-size:12px">${korDate(new Date(S.endAt))}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="prac-tag">${S.set.review?"오답 복습":"연습"}${S.lang==="ja"?" · 日本語":""}</span><span class="muted" style="font-size:12px">${korDate(new Date(S.endAt))}</span></div>
       <div><span class="chip" style="--c:${SUBJ[S.set.subj][1]}">${esc(S.set.group)}</span></div>
       <h1 style="font-size:22px">${esc(S.set.name)} 다 맞혔어요</h1>
       <div class="muted" style="font-size:13px">${esc(mixLine())}</div>
@@ -1239,16 +1354,16 @@ function renderResult(){
         <div class="f mono"><span>걸린 시간</span><b>${fmtDur(S.endAt-S.startAt)}</b></div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="growth">${growth}</span><span class="muted" style="font-size:12px">${S.round>1? S.round+"번째 시도에 완료":"한 번에 완료!"}</span></div>
-      ${S.firstWrong.length? `<div class="field"><span class="lbl">처음에 틀린 것</span><div class="muted" style="font-size:13px;line-height:1.6">${S.firstWrong.map(i=>esc(itemLabel(S.plans[i].it))).join(" · ")}</div></div>`:""}
+      ${S.firstWrong.length? `<div class="field"><span class="lbl">처음에 틀린 것</span><div${S.lang==="ja"?' lang="ja"':""} class="muted" style="font-size:13px;line-height:1.6">${S.firstWrong.map(i=>{ const it=S.plans[i].it; if(S.lang!=="ja") return esc(itemLabel(it)); const c=it.src && (JA().c||{})[it.src]; const t=c? c.q : it.ja || it.kj || itemLabel(it); return esc(t.length>42? t.slice(0,40)+"…" : t); }).join(" · ")}</div></div>`:""}
     </section>
-    <button class="btn" id="again-same">같은 범위 한 번 더</button>
+    <button class="btn" id="again-same">${S.set.review?"연습 화면으로":"같은 범위 한 번 더"}</button>
     <button class="btn ghost" id="again">다른 범위 고르기</button>
     <div class="linkrow"><button class="linkbtn" id="to-mine">내 기록 보기 →</button><button class="linkbtn" id="to-rank">연습 랭킹 →</button></div>
     ${S.cls==="원외생"? contactCard("전 범위·더 많은 문항으로 풀고 싶다면") : ""}
   </div>`;
 }
 function bindResult(){
-  $("#again-same").onclick=()=>startQuiz(true);
+  $("#again-same").onclick=()=>{ if(S.set.review){ S=null; go("practice"); } else startQuiz(true); };
   $("#again").onclick=()=>{ S=null; go("practice"); };
   $("#to-mine").onclick=()=>{ S=null; openMine("practice"); };
   $("#to-rank").onclick=()=>{ S=null; openRank("prac", "practice"); };
@@ -1271,7 +1386,7 @@ function mineRemoteLoad(force){
   MR.loading=true; MR.err=false;
   HubSession.tok().then(t=>{ if(!t||!t.ok) throw 0; return fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizMine",payload:{tok:t.tok, env:DEV?"dev":"prod"}})}).then(x=>x.json()); })
     .then(d=>{ if(!d||!d.ok) throw 0; MR.recs=anParse(d.head,d.rows); MR.at=Date.now(); }).catch(()=>{ MR.err=true; })
-    .then(()=>{ MR.loading=false; if(view==="mine") render(); });
+    .then(()=>{ MR.loading=false; if(view==="mine"||view==="practice") render(); });
 }
 function mineAll(){
   const seen=new Set(), out=[];
@@ -1279,13 +1394,13 @@ function mineAll(){
     const set=SETS.find(x=>x.id===r.set) || anSet(r.setName); const n=+r.n, first=+r.first; if(!n) return;
     const wrong=r.wrong||[]; const {asked,wg}=anDerive(set, r.setName, n, first, wrong);
     out.push({ts:new Date(r.ts), name:r.name, key:String(r.name).replace(/\s+/g,""), cls:practice?"연습":r.cls, setName:String(r.setName||"").replace(/^연습 · /,""), set, practice, first, n,
-      sec: r.sec!=null? +r.sec : Math.round((+r.elapsed||0)/1000), rounds:+r.rounds||1, wrong, asked, wg}); };
+      sec: r.sec!=null? +r.sec : Math.round((+r.elapsed||0)/1000), rounds:+r.rounds||1, wrong, asked, wg, lang:r.lang||"", asked_ids:Array.isArray(r.asked)? r.asked : []}); };
   store.get("mylog", []).forEach(r=>add(r, !!r.practice));
   store.get("log", []).forEach(r=>add(r, false));
   if(MR.recs && MR.recs.length){   // 서버 기록이 기준. 이 폰에만 있는(아직 못 보낸) 기록은 서버에 같은 것이 없을 때만 더함
     const rn=new Set(MR.recs.map(r=>r.name));
     const near=l=>MR.recs.some(r=>r.first===l.first && r.n===l.n && Math.abs(r.ts-l.ts)<5*6e4);
-    return [...MR.recs, ...out.filter(l=>rn.has(l.name) && !near(l))].sort((a,b)=>a.ts-b.ts);
+    return [...MR.recs.map(r=>({...r, mine:true})), ...out.filter(l=>rn.has(l.name) && !near(l))].sort((a,b)=>a.ts-b.ts);
   }
   return out.sort((a,b)=>a.ts-b.ts);
 }
@@ -1395,8 +1510,8 @@ function renderMine(){
       ${worst.length? `<ol class="wlist">${worst.map(w=>`<li><span class="gchip">${esc(w.g||"기타")}</span><span class="lb">${esc(w.label)}</span><span class="c">${w.c}회</span></li>`).join("")}</ol>` : `<div class="empty">첫 시도에 틀린 문항이 없어요. 👏</div>`}</section>
     <section class="card an-card"><div class="an-ttl"><h2>범위별</h2></div><div class="tbl"><table><thead><tr><th>범위</th><th>횟수</th><th>정답률</th><th>마지막</th></tr></thead><tbody>
       ${sets.map(x=>`<tr><td>${esc(x.k)}</td><td class="num">${x.c}</td><td class="num">${pct(x.f/x.q)}</td><td class="muted">${agoTxt(x.last)}</td></tr>`).join("")}</tbody></table></div></section>
-    <section class="card an-card"><div class="an-ttl"><h2>최근 기록</h2></div><div class="tbl"><table><thead><tr><th>날짜</th><th>구분</th><th>범위</th><th>첫 시도</th><th>시간</th></tr></thead><tbody>
-      ${recent.map(r=>`<tr><td class="num">${mmdd(r.ts)}</td><td>${r.practice?"연습":"수업"}</td><td>${esc(r.set? setLabel(r.set) : r.setName)}</td><td class="num">${r.first}/${r.n}</td><td class="num">${fmtDur(r.sec*1000)}</td></tr>`).join("")}</tbody></table></div></section>
+    <section class="card an-card"><div class="an-ttl"><h2>최근 기록</h2></div><div class="tbl"><table><thead><tr><th>날짜</th><th>구분</th><th>범위</th><th>언어</th><th>첫 시도</th><th>시간</th></tr></thead><tbody>
+      ${recent.map(r=>`<tr><td class="num">${mmdd(r.ts)}</td><td>${r.practice?"연습":"수업"}</td><td>${esc(r.set? setLabel(r.set) : r.setName)}</td><td>${langName(r.lang)||"한국어"}</td><td class="num">${r.first}/${r.n}</td><td class="num">${fmtDur(r.sec*1000)}</td></tr>`).join("")}</tbody></table></div></section>
     ${note}
   </div>`;
 }
@@ -1505,11 +1620,11 @@ function bindRank(){
 let rankTimer=null;
 
 /* ───────── 강사 화면 ───────── */
-let tstate = {cls:preset.c || Object.keys(CONFIG.classes)[0], set:preset.set, n:preset.n, tab:(()=>{ try{ return sessionStorage.getItem(SK+"ttab")||"set"; }catch(e){ return "set"; } })()};
+let tstate = {cls:preset.c || Object.keys(CONFIG.classes)[0], set:preset.set, n:preset.n, lang:okLang(preset.lang), tab:(()=>{ try{ return sessionStorage.getItem(SK+"ttab")||"set"; }catch(e){ return "set"; } })()};
 const tSel = () => String(tstate.set||"all").split(",");
 function studentURL(){
   const base = location.origin+location.pathname;
-  return base+"?set="+encodeURIComponent(tstate.set)+"&n="+tstate.n+"&c="+encodeURIComponent(tstate.cls);
+  return base+"?set="+encodeURIComponent(tstate.set)+"&n="+tstate.n+"&c="+encodeURIComponent(tstate.cls)+(tstate.lang?"&l="+tstate.lang:"");
 }
 /* ── 강사 화면 「랭킹」 (2026-12-05): 학생 화면과 같은 순위를 실명·전체로. 허브에서 관리자 로그인했을 때만 ── */
 const TR = { kind:"cls", per:"week", board:"acc", quiz:null, star:null, loading:false, err:null };
@@ -1571,19 +1686,20 @@ function renderTeacher(){
   const log=store.get("log", []).filter(r=>r.date===today()).reverse();
   const tally={}; log.forEach(r=>r.wrong.forEach(w=>{ tally[w.id]=tally[w.id]||{name:w.name,c:0}; tally[w.id].c++; }));
   const worst=Object.values(tally).sort((a,b)=>b.c-a.c).slice(0,5);
-  const rows = log.map(r=>`<tr><td class="num">${esc(r.hm||r.ts.slice(11,16))}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${esc(r.setName)}</td><td class="num">${r.first}/${r.n}</td><td class="num">${r.rounds}회</td><td class="num">${fmtDur(r.elapsed)}</td></tr>`).join("");
+  const rows = log.map(r=>`<tr><td class="num">${esc(r.hm||r.ts.slice(11,16))}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${esc(r.setName)}${r.lang==="ja"?" · 日本語":""}</td><td class="num">${r.first}/${r.n}</td><td class="num">${r.rounds}회</td><td class="num">${fmtDur(r.elapsed)}</td></tr>`).join("");
   const set=setById(tstate.set);
   return `<div class="wrap wide">${teacherTabs()}
     <div style="display:flex;flex-direction:column;gap:4px"><span class="eyebrow">강사 화면 · ${korDate(new Date())}</span><h1 style="font-size:24px">오늘 세트 만들기</h1></div>
     <div class="tgrid">
       <section class="card" style="display:flex;flex-direction:column;gap:14px">
         <div class="field"><span class="lbl">반</span><div class="seg" role="group" aria-label="반">${MISSION_CLASSES().map(c=>`<button data-tcls="${esc(c)}" aria-pressed="${c===tstate.cls}">${clsBtn(c)}</button>`).join("")}</div></div>
+        <div class="field"><span class="lbl">문제 언어</span><div class="seg" role="group" aria-label="문제 언어">${[["ko","한국어"],["ja","日本語"],["","학생 선택"]].map(([k,t])=>`<button data-tl="${k}" aria-pressed="${k===tstate.lang}">${t}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">문항 수</span><div class="seg" role="group" aria-label="문항 수">${[10,15,20,30,50].map(n=>`<button data-tn="${n}" aria-pressed="${n===tstate.n}">${n}문항</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">범위 <span class="muted" style="font-weight:500">· 여러 개 고르면 같은 비율로 섞여요</span></span><div class="setlist">${setlist}</div></div>
       </section>
       <div style="display:flex;flex-direction:column;gap:14px">
         <section class="card qrpane">
-          <span class="eyebrow">${esc(tstate.cls)} · ${tstate.n}문항</span>
+          <span class="eyebrow">${esc(tstate.cls)} · ${tstate.n}문항 · ${langName(tstate.lang)||"언어는 학생 선택"}</span>
           <h2 style="font-size:18px">${esc(setLabel(set))}</h2>
           <div id="qr" aria-label="학생용 QR 코드"></div>
           <div class="url" id="url">${esc(studentURL())}</div>
@@ -1613,6 +1729,7 @@ function bindTeacher(){
   if(tstate.tab==="an"){ bindAnalysis(); return; }
   if(tstate.tab==="rk"){ bindTRank(); return; }
   document.querySelectorAll("[data-tcls]").forEach(b=>b.onclick=()=>{ tstate.cls=b.dataset.tcls; render(); });
+  document.querySelectorAll("[data-tl]").forEach(b=>b.onclick=()=>{ tstate.lang=b.dataset.tl; render(); });
   document.querySelectorAll("[data-tn]").forEach(b=>b.onclick=()=>{ tstate.n=+b.dataset.tn; render(); });
   document.querySelectorAll('input[name="set"]').forEach(x=>x.onchange=()=>{
     let sel = tSel().filter(id=>id!==x.value); if(x.checked) sel.push(x.value);
@@ -1646,6 +1763,7 @@ const AN_LABEL = (()=>{ const m={}; SETS.forEach(s=>{ m[setLabel(s)]=s; }); retu
 function anSet(label){
   let l=String(label||"").replace(/^연습 · /,"").trim().replace(/^개념\(기출\)/,"개념").replace("도도부현 위치","토도부현").replace("도도부현","토도부현").replace("통합본 · 일본 (지리+연표)","통합본 · 일본 전체 통합").replace("통합본 · 세계 지리","통합본 · 세계 전체 통합").replace("통합본 · 개념","개념 · 전 과목").replace("자연지리(지형)","세계 지형").replace("기후 그래프(쾨펜)","기후 그래프");
   if(AN_LABEL[l]) return AN_LABEL[l];
+  if(/^복습/.test(l)) return null;
   if(/^맞춤 · /.test(l)){ const ids=l.slice(5).split(" + ").map(x=>AN_LABEL[x.trim()]).filter(Boolean).map(x=>x.id); if(ids.length) return setById(ids.join(",")); }
   if(/일본 지리 · 지형/.test(l)) return setById("jp-land");
   return null;
@@ -1668,7 +1786,7 @@ function anParse(head, rows){
   const H=head.map(h=>String(h).trim());
   const col=(re,def)=>{ const i=H.findIndex((h,k)=>k>0 && re.test(h)); return i>=0? i : def; };
   const C={ name:col(/이름|name/i,1), cls:col(/^반|반$|class/i,2), set:col(/세트|범위|set/i,3), first:col(/첫|정답|점수|first|score/i,4),
-            time:col(/시간|초\)|time/i,5), wrong:col(/틀린|오답|wrong/i,6), rounds:col(/바퀴|횟수|round/i,7) };
+            time:col(/시간|초\)|time/i,5), wrong:col(/틀린|오답|wrong/i,6), rounds:col(/바퀴|횟수|round/i,7), lang:col(/언어|lang/i,-1), rv:col(/복습/,-1) };
   const idx=anIndex();
   return rows.map(r=>{
     const ts=new Date(r[0]); if(isNaN(ts)) return null;
@@ -1684,7 +1802,7 @@ function anParse(head, rows){
     const {asked, wg} = anDerive(set, setName, n, first, wrong);
     const t=ts; const day=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
     return { ts, day, name, key:name.replace(/\s+/g,""), cls: practice? "연습" : cls, setName: setName.replace(/^연습 · /,""), set, practice, first, n,
-             sec:+r[C.time]||0, rounds:+r[C.rounds]||1, wrong, asked, wg };
+             sec:+r[C.time]||0, rounds:+r[C.rounds]||1, wrong, asked, wg, lang:C.lang<0? "" : String(r[C.lang]||""), asked_ids:C.rv<0? [] : String(r[C.rv]||"").split(" ").filter(Boolean) };
   }).filter(Boolean).sort((a,b)=>a.ts-b.ts);
 }
 function anLoad(force){
@@ -1891,6 +2009,9 @@ loadMyChar();
 window.HubQuiz = { reset: function(){   // 허브에서 다른 탭으로 나가면 부름 — 다시 들어올 때 시작 화면이 보이게 (2026-11-30). 퇴근증(보여 줘야 하는 화면)·강사 화면은 그대로
   if(view==="teacher"||view==="pin"||view==="ticket"||view==="entry") return;
   S=null; go(home()); },
+  review: function(){   // 허브 홈 「오답 복습」 카드
+    if(S && !S.done && (view==="quiz" || view==="lap")) return;
+    mode="practice"; S=null; go("practice"); setTimeout(()=>{ const b=$("#rv-go"); if(b && b.scrollIntoView) b.scrollIntoView({block:"center"}); }, 50); },
   openRank: function(kind){   // 허브 홈 「이번 주 랭킹」 카드 → 퇴근 미션 탭을 연 뒤 부름. kind: 'cls'(기본) | 'prac'
   const k = kind==="prac" ? "prac" : "cls";
   if(S && !S.done && (view==="quiz" || view==="lap")) return;   // 풀던 미션은 끊지 않음

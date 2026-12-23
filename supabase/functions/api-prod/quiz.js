@@ -150,9 +150,9 @@ export async function mine(q, p) {
   const code = tr.length ? sidNorm(tr[0].v) : '';
   if (!code) return { ok: false, error: 'login' };
   const env = String(p.env || '') === 'prod' ? 'prod' : 'dev';
-  const rows = SID_RE.test(code) ? await q('select "시각" t, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" where "번호"=$1 and "판"=$2 order by "시각" desc, id desc limit 500', [code, env]) : [];
-  return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수'],
-    rows: rows.reverse().map(r => [kst(new Date(r.t)).toISOString().slice(0, 19) + '+09:00', r.nm, r.cls, r.setn, r.f, r.tm === '' ? '' : +r.tm, r.w, r.r === '' ? '' : +r.r]), at: new Date().toISOString() };
+  const rows = SID_RE.test(code) ? await q('select *, "시각" t, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" where "번호"=$1 and "판"=$2 order by "시각" desc, id desc limit 500', [code, env]) : [];
+  return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수', '언어', '복습 문항'],
+    rows: rows.reverse().map(r => [kst(new Date(r.t)).toISOString().slice(0, 19) + '+09:00', r.nm, r.cls, r.setn, r.f, r.tm === '' ? '' : +r.tm, r.w, r.r === '' ? '' : +r.r, r['언어'] || '', r['복습문항'] || '']), at: new Date().toISOString() };
 }
 export async function adminRank(q, token, now = new Date(), hide = null) {
   if (!(await isAdmin(q, token))) return { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true };
@@ -168,12 +168,12 @@ export async function stats(q, key, token, hide = null) {
   if (!allowed && k) { const want = await prop(q, 'QUIZ_KEY'); allowed = !!want && k === want; }
   if (!allowed) return t ? { ok: false, error: '관리자 로그인이 필요해요.', needLogin: true } : { ok: false, error: 'key' };
   const R = await roster(q, hide);
-  const rows = (await q('select "시각" t, "번호" no, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" order by "시각", id')).filter(r => !(hide && hide.has(sidNorm(r.no))));
-  return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수'],
+  const rows = (await q('select *, "시각" t, "번호" no, "이름" nm, "반" cls, "범위" setn, "첫시도정답" f, "걸린시간" tm, "틀린문항" w, "시도횟수" r from public."퀴즈기록" order by "시각", id')).filter(r => !(hide && hide.has(sidNorm(r.no))));
+  return { ok: true, head: ['타임스탬프', '이름', '반', '범위', '첫 시도 정답', '걸린 시간(초)', '틀린 문항', '시도 횟수', '언어', '복습 문항'],
     rows: rows.map(r => {
       const nameOnly = !SID_RE.test(sidNorm(r.no));   // 번호가 없으면 적어 보낸 이름 그대로(명단 학생으로 잇지 않음)
       const mt = String(r.cls).trim() !== GUEST_CLS && !nameOnly ? match(R, r.no || r.nm) : null;
-      return [kst(new Date(r.t)).toISOString().slice(0, 19) + '+09:00', mt ? mt.name : r.nm, r.cls, r.setn, r.f, r.tm === '' ? '' : +r.tm, r.w, r.r === '' ? '' : +r.r];
+      return [kst(new Date(r.t)).toISOString().slice(0, 19) + '+09:00', mt ? mt.name : r.nm, r.cls, r.setn, r.f, r.tm === '' ? '' : +r.tm, r.w, r.r === '' ? '' : +r.r, r['언어'] || '', r['복습문항'] || ''];
     }), at: new Date().toISOString() };
 }
 
@@ -235,7 +235,13 @@ export async function log(q, p, now = new Date(), hide = null) {
     no = rid; nm = r.name;
   }
   if (!nm) return { ok: false, error: 'name' };
-  await q('insert into public."퀴즈기록"("번호","이름","반","범위","첫시도정답","걸린시간","틀린문항","시도횟수","판") values($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-    [no, nm, s(p.cls, 20), s(p.setName, 80), first + '/' + n, String(sec), s(p.wrong, 1500), String(Math.round(Number(p.rounds) || 1)), s(p.env, 10)]);
+  const row = [no, nm, s(p.cls, 20), s(p.setName, 80), first + '/' + n, String(sec), s(p.wrong, 1500), String(Math.round(Number(p.rounds) || 1)), s(p.env, 10)];
+  const lang = p.lang === 'ja' ? 'ja' : p.lang === 'ko' ? 'ko' : '', review = s(p.review, 600);   // 문제 언어 · 오답 복습에서 낸 번호 (009)
+  try {
+    await q('insert into public."퀴즈기록"("번호","이름","반","범위","첫시도정답","걸린시간","틀린문항","시도횟수","판","언어","복습문항") values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)', row.concat([lang, review]));
+  } catch (e) {   // 009 를 아직 안 돌렸으면 옛 칸에만 적음 (기록은 잃지 않게)
+    if (!/언어|복습문항/.test(String(e && e.message))) throw e;
+    await q('insert into public."퀴즈기록"("번호","이름","반","범위","첫시도정답","걸린시간","틀린문항","시도횟수","판") values($1,$2,$3,$4,$5,$6,$7,$8,$9)', row);
+  }
   return { ok: true };
 }

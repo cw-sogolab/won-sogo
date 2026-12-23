@@ -32,9 +32,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Anton&family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="qz/quiz.css?v=20261216a">
+<link rel="stylesheet" href="qz/quiz.css?v=20261223f">
 <link rel="stylesheet" href="grades-native/gr.css?v=20261205f">
-<link rel="stylesheet" href="home/home.css?v=20261201z">
+<link rel="stylesheet" href="home/home.css?v=20261223f">
 <link rel="stylesheet" href="closet/closet.css?v=20261201z">
 <link rel="stylesheet" href="settings/settings.css?v=20261201h">
 <link rel="stylesheet" href="course/course.css?v=20261201h">
@@ -227,7 +227,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261217i';
+  var V = '20261223f';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
@@ -278,13 +278,14 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
   }
 
   /* ── 탭별 화면 붙이기 (처음 열 때 한 번) ── */
-  function mountHome(el) { return loadOnce('home/home.js?v=' + V).then(function () { HubHome.mount(el, { session: HubSession, name: myName, go: show, open: openSub }); }); }
+  function mountHome(el) { return loadOnce('qz/review.js?v=' + V).catch(function () {}).then(function () { return loadOnce('home/home.js?v=' + V); }).then(function () { HubHome.mount(el, { session: HubSession, name: myName, go: show, open: openSub }); }); }
   function mountGrades(el) { return loadScript('grades-native/gr.js?v=' + V).then(function () { HubGrades.mount(el, { code: sid, name: myName, apiUrl: API, env: ENV, onAuthError: function () { leave(); } }); }); }
   function mountQuiz() {
     window.HUB = 1; window.HUB_ENV = ENV;
     if (!teacher) { try { localStorage.setItem((ENV === 'dev' ? 'kitaku-dev.' : 'kitaku.') + 'me', JSON.stringify(guestMode ? { guest: true, nm: myName } : { id: sid, nm: myName })); } catch (e) {} }   // 원외생 = 퇴근 미션의 원외생(연습만·일부 범위·10문항)
     return (teacher ? loadOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').catch(function () {}) : Promise.resolve())   // QR 은 강사 화면(학생용 링크)에서만 씀
-      .then(function () { return loadOnce('qz/data.js?v=' + V); }).then(function () { return loadScript('qz/quiz.js?v=' + V); });
+      .then(function () { return loadOnce('qz/data.js?v=' + V); })
+      .then(function () { return loadOnce('qz/data_ja.js?v=' + V); }).then(function () { return loadOnce('qz/review.js?v=' + V); }).then(function () { return loadScript('qz/quiz.js?v=' + V); });
   }
   function mountCurriculum(el) { return loadScript('curriculum/cur.js?v=' + V).then(function () { HubCurriculum.mount(el, { session: HubSession, open: openSub }); }, function () { soon(el, '수업'); }); }
   function mountQna(el) { return loadScript('qna/qna.js?v=' + V).then(function () { HubQna.mount(el, { session: HubSession }); }, function () { soon(el, '질문'); }); }
@@ -352,6 +353,9 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
           else if (typeof window.openRank === 'function') window.openRank('cls');   // 퀴즈(qz/quiz.js)의 랭킹 화면 — 「돌아가기」는 퀴즈 첫 화면
         } catch (e) {}
       });
+    }
+    if (what === 'review') {   // 홈 「오답 다시 풀기」
+      return show('quiz').then(function () { try { if (window.HubQuiz && HubQuiz.review) HubQuiz.review(); } catch (e) {} });
     }
     if (SUB[what]) show(what);
   }

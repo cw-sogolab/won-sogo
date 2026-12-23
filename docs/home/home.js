@@ -126,6 +126,35 @@
     return '<div class="card hm-rk" data-open="rank" role="button" tabindex="0" aria-label="' + L.per + ' 랭킹 보기"><div class="tx"><small>' + L.per + ' 랭킹</small><strong>' + strong + '</strong></div><div class="three">' + three + '</div></div>';
   }
 
+  // EJU 시험일 (JASSO 2027년도 실시요항 — 1회 6/20, 2회 11/14). 지난 날짜는 건너뜀, 다 지나면 카드가 사라짐
+  var EJU = [['2027-06-20', '2027년 1회'], ['2027-11-14', '2027년 2회']];
+  function ddayCard() {
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    for (var i = 0; i < EJU.length; i++) {
+      var p = EJU[i][0].split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), left = Math.round((d - t) / 864e5);
+      if (left < 0) continue;
+      return '<div class="card hm-dday"><div class="tx"><small>EJU ' + EJU[i][1] + '</small><strong>' + (+p[1]) + '월 ' + (+p[2]) + '일 (' + dow(d) + ')</strong></div><b class="num">' + (left ? 'D-' + left : 'D-DAY') + '</b></div>';
+    }
+    return '';
+  }
+  /** 내 오답 복습 (qz/review.js): 어제까지 틀려 아직 못 맞힌 문항 수 */
+  function reviewCard() {
+    var n = DATA.rv ? Math.min(DATA.rv, 20) : 0;
+    return n ? '<div class="card hm-mission hm-review"><div class="tile"><i class="ic">' + ic('check') + '</i></div><div class="tx"><small>내 오답 ' + DATA.rv + '문항</small><strong>오답 다시 풀기</strong></div><button class="go" type="button" data-open="review">복습 ' + n + '문항</button></div>' : '';
+  }
+  function reviewLoad(S, g) {
+    var code = O.session && O.session.code, env = O.session && O.session.env;
+    if (!window.HubReview || !window.HubSession || !HubSession.tok) return;
+    HubSession.tok().then(function (t) {
+      if (!t || !t.ok) return null;
+      return fetch(S.apiUrl, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ action: 'quizMine', payload: { tok: t.tok, env: env === 'dev' ? 'dev' : 'prod' } }) }).then(function (r) { return r.json(); });
+    }).then(function (d) {
+      if (g !== gen || !d || !d.ok) return;
+      var ok = {}; try { ok = JSON.parse(localStorage.getItem((env === 'dev' ? 'kitaku-dev.' : 'kitaku.') + 'rvok.' + code) || '{}'); } catch (e) {}
+      DATA.rv = HubReview.pile(HubReview.fromRows(d.head, d.rows), ok).due.length; render();
+    }).catch(function () {});
+  }
+
   function render() {
     if (!root) return;
     var view = DATA.view || {}, ch = DATA.ch, name = view.name || O.name || '';   // 인사는 로그인 응답의 내 이름으로(번호 확인 단계의 이름은 「홍○동」처럼 가려져 있음)
@@ -190,7 +219,7 @@
     }).join('');
 
     root.innerHTML = '<div class="hm-in">' + bar +
-      '<div class="hm-cols"><div class="hm-a">' + hero + mission + next + stats + '</div>' +
+      '<div class="hm-cols"><div class="hm-a">' + hero + ddayCard() + mission + reviewCard() + next + stats + '</div>' +
       '<div class="hm-b"><div class="hm-rk-slot">' + rankCard() + '</div>' +
         '<section class="card hm-list"><div class="hd"><strong>숙제</strong>' + (overdue ? '<span class="bdg no">마감 지남 ' + overdue + '</span>' : '') + '<button class="more" data-go="grades" type="button">더 보기</button></div>' + hwHtml + '</section>' +
         '<section class="card hm-list"><div class="hd"><strong>최근 테스트</strong><button class="more" data-go="grades" type="button">더 보기</button></div>' + tHtml + '</section>' +
@@ -218,7 +247,7 @@
       if (g !== gen) return;
       var r = rs[0];
       if (!r.ok) { root.innerHTML = '<div class="hm-err"><p>' + esc(r.error || '불러오지 못했어요.') + '</p><button class="go" type="button" data-retry>다시 불러오기</button></div>'; var b = root.querySelector('[data-retry]'); if (b) b.onclick = function () { mount(rootEl, o); }; return; }
-      DATA.view = r.data; DATA.ch = rs[1] && rs[1].data || null; render();
+      DATA.view = r.data; DATA.ch = rs[1] && rs[1].data || null; render(); reviewLoad(S, g);
       rankLoad(S.apiUrl).then(function (d) { if (g !== gen) return; DATA.rk = d; var s = root.querySelector('.hm-rk-slot'); if (s) s.innerHTML = rankCard(); });
     });
   }
