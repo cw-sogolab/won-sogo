@@ -268,3 +268,7 @@
 .cur .cur-nd.miss{color:var(--no-t);background:var(--no-ball);box-shadow:0 6px 0 var(--no-ball-s),0 14px 16px -6px rgba(76,62,160,.22)}
 .cur .cur-att{margin-top:10px;font-size:13px;color:var(--sub);font-weight:600}
 .cur .cur-att b{color:var(--no-t)}
+/* 개념반: 안 낸 회차 = 회색 점선, 점수·제출이 아직 없는 지난 회차 = 옅게 */
+.cur .cur-nd.miss.sub,.cur .cur-nd.past{color:var(--lock-t);background:var(--lock-ball);box-shadow:0 6px 0 var(--lock-s)}
+.cur .cur-nd.miss.sub{border:2px dashed var(--no-t)}
+.cur .cur-miss{margin-top:10px;font-size:14px;font-weight:700;color:var(--no-t)}
