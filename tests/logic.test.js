@@ -694,9 +694,24 @@ t('curriculum: 내가 듣는 반만, 최근 달 먼저, 계획서 줄·머리말
   assert.ok(!JSON.stringify(r.data).includes('정치'), '다른 과목 계획서는 안 섞임');
 });
 t('curriculum: 이번 달 계획서가 없으면 달력과 요일로 회차를 만들고, 개념반은 낸 것 표시', () => {
-  const { R, tokOf } = qEnv();
-  const e = R('curriculum', { tok: tokOf('KM482919') }).data.classes[0];
-  e.months.forEach(m => { assert.ok(m.miss && typeof m.miss.hw === 'number' && typeof m.miss.test === 'number'); m.rows.forEach(r => assert.ok(r.sub === undefined || ['yes', 'no', ''].includes(r.sub))); });
+  const { T, R, tokOf } = qEnv(), tok = tokOf('KM482919');   // 오늘 = 2026-10-20
+  T['계획서'] = []; T['계획서머리'] = [];
+  const drop = t => { T[t] = T[t].filter(r => !(r['반코드'] === 'GN-HM' && r['월'] === '2026-10')); };
+  drop('시험'); drop('숙제');
+  const get = () => R('curriculum', { tok }).data.classes[0].months[0];
+  const want = Core.lessons('2026-10', Core.classDays('화목 20:20').days, CAL26[1]);
+  let m = get();
+  assert.strictEqual(m.month, '2026-10'); assert.deepStrictEqual(m.rows.map(r => r.date), want); assert.ok(m.rows.every(r => !r.content));
+  assert.ok(m.rows.every(r => !r.sub), '숙제·시험이 없으면 판정 안 함'); assert.deepStrictEqual(m.miss, { hw: 0, test: 0 });
+  // 1주차 숙제(마감 지남) + 1주차 소테스트, 2주차 숙제(마감 전)
+  T['숙제'].push({ '숙제ID': 'MAP-H1', '반코드': 'GN-HM', '월': '2026-10', '이름': '경제 1주차 일문일답', '마감': '2026-10-08 20:20' }, { '숙제ID': 'MAP-H2', '반코드': 'GN-HM', '월': '2026-10', '이름': '경제 2주차 일문일답', '마감': '2026-10-30 20:20' });
+  T['시험'].push({ '시험ID': 'MAP-E1', '반코드': 'GN-HM', '월': '2026-10', '종류': '소테스트', '이름': '경제 1주차', '문항수': '10' });
+  m = get(); assert.strictEqual(m.rows[0].sub, 'no'); assert.strictEqual(m.rows[1].sub, 'no'); assert.ok(!m.rows[2].sub, '마감 전 숙제는 안 냄이 아님');
+  assert.deepStrictEqual(m.miss, { hw: 1, test: 0 }, '아무도 점수가 없는 시험은 안 셈');
+  T['시험결과'].push({ '시험ID': 'MAP-E1', '번호': 'ZZ000000', '맞은개수': '5' });
+  assert.deepStrictEqual(get().miss, { hw: 1, test: 1 });
+  T['숙제제출'].push({ '숙제ID': 'MAP-H1', '번호': 'KM482919' }); T['시험결과'].push({ '시험ID': 'MAP-E1', '번호': 'KM482919', '맞은개수': '7' });
+  m = get(); assert.deepStrictEqual(m.miss, { hw: 0, test: 0 }); assert.strictEqual(m.rows[0].sub, 'yes'); assert.strictEqual(m.rows[1].sub, 'yes');
 });
 
 t('curriculum: 실전반은 반(D/E)으로 연결, 안 듣는 반·비활성 반은 안 나옴, 열쇠 없으면 거절', () => {

@@ -275,7 +275,7 @@
     else if (md.att) info += '<p class="cur-att">출석은 수업 날 퇴근 미션 기록으로 세요. 미션이 없던 날은 결석이 아니에요.' + (md.missed ? ' 결석 <b class="num">' + md.missed + '</b>회' : '') + '</p>';
     var sj = subjOf(c.name);
     return '<div class="cur-card cur-mapc"><div class="cur-maph">' +
-      '<div class="cur-pills"><span class="cur-pw">' + (sj ? '<i class="cur-kdot" style="background:' + sj.c + '"></i>' : '') + esc((c.kind ? c.kind + '반 · ' : '') + c.name) + '</span><span class="cur-pw num">' + md.done + ' / ' + md.total + '</span></div>' +
+      '<div class="cur-pills"><span class="cur-pw">' + (sj ? '<i class="cur-kdot" style="background:' + sj.c + '"></i>' : '') + esc((c.kind ? c.kind + '반 · ' : '') + c.name) + '</span>' + (miss && over ? '' : '<span class="cur-pw num">' + md.done + ' / ' + md.total + '</span>') + '</div>' +
       '<p class="cur-mapm">' + esc(monthLabel(md.m.month)) + ' 수업 맵</p>' +
       '<p class="cur-left">' + (all ? '완강했어요' : over ? (con ? (miss ? '수업 <span class="num">' + md.total + '</span>회 종료' : '이번 달 수업이 끝났어요') : '<span class="num">' + md.total + '</span>회 중 <span class="num">' + md.done + '</span>회 출석') : md.missed || con ? '남은 수업 <span class="num">' + md.left + '</span>회' : '완강까지 <span class="num">' + md.left + '</span>회 남음') + '</p>' +
       '<div class="cur-prog" role="progressbar" aria-label="이번 달 들은 회차" aria-valuemin="0" aria-valuemax="' + md.total + '" aria-valuenow="' + md.done + '"><i style="width:' + (md.total ? (md.done / md.total * 100).toFixed(1) : 0) + '%"></i></div>' +
