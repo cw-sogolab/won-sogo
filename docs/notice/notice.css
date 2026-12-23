@@ -1,0 +1,24 @@
+/* 공지 팝업 — 색은 assets/ds.css 변수만 */
+.nt-ov{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(20,18,43,.6)}
+.nt-card{box-sizing:border-box;display:flex;flex-direction:column;width:100%;max-width:420px;max-height:calc(100dvh - 40px);overflow:hidden;border-radius:26px;background:var(--card);color:var(--ink);font-family:var(--f);box-shadow:var(--sh);animation:nt-in .28s ease-out}
+@keyframes nt-in{from{opacity:0;transform:translateY(14px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){.nt-card{animation:none}}
+.nt-head{position:relative;flex:none;padding:22px 22px 18px;background:linear-gradient(135deg,#5b5bff,#8a63f5);color:#fff;overflow:hidden}
+.nt-head::after{content:'';position:absolute;right:-34px;top:-44px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.12)}
+.nt-bell{display:grid;place-items:center;width:42px;height:42px;margin-bottom:12px;border-radius:14px;background:rgba(255,255,255,.2)}
+.nt-bell svg{width:24px;height:24px}
+.nt-head small{display:block;font-size:12px;font-weight:700;opacity:.85}
+.nt-head h2{margin:2px 0 0;font-size:21px;font-weight:800;line-height:1.35;word-break:keep-all}
+.nt-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 18px 4px}
+.nt-body img{display:block;width:100%;height:auto;margin-bottom:12px;border-radius:14px}
+.nt-body p{margin:0 4px 10px;font-size:14.5px;font-weight:600;line-height:1.65;overflow-wrap:anywhere;word-break:keep-all}
+.nt-list{display:flex;flex-direction:column;gap:8px;margin:0 0 10px;padding:0;list-style:none}
+.nt-list li{display:flex;gap:11px;padding:12px 13px;border-radius:16px;background:rgba(108,99,255,.09)}
+.nt-list i{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:8px;background:#5b5bff;color:#fff;font-size:12px;font-weight:800;font-style:normal}
+.nt-list i:empty{width:7px;height:7px;margin:7px 2px 0;border-radius:50%}
+.nt-list span{font-size:13.5px;font-weight:600;line-height:1.6;overflow-wrap:anywhere;word-break:keep-all}
+.nt-list b{display:block;margin-bottom:1px;font-size:14.5px;font-weight:800}
+.nt-foot{display:flex;gap:8px;flex:none;padding:10px 18px 18px}
+.nt-foot .dc-btn{flex:1;height:48px;font-size:15px}
+.nt-week{flex:1;height:48px;border:0;border-radius:14px;background:rgba(127,127,150,.14);color:inherit;font:700 14px var(--f);cursor:pointer}
+textarea.dc-in{resize:vertical;line-height:1.6}

@@ -7,6 +7,7 @@ import { makeRunner, pollCheck, kstNow } from "./pgstore.js";
 import * as quiz from "./quiz.js";
 import { makeStorage } from "./photostore.js";
 import * as files from "./files.js";
+import * as notice from "./notice.js";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 4, prepare: false, idle_timeout: 20 });
 const q = (text: string, params: unknown[] = []) => sql.unsafe(text, params as never[]) as Promise<Record<string, unknown>[]>;
@@ -141,6 +142,10 @@ Deno.serve(async (req) => {
   }
   if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   try {
+    if (notice.ACTIONS.includes(action)) return json(await notice.handle(action, payload, {
+      q, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
+      now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
+    }));
     if (files.ACTIONS.includes(action)) return json(await files.handle(action, payload, {
       q, blobs, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
       month: async () => ((await run("docMonth", { token: (payload as { token?: string }).token })) as { data: { month: string } }).data.month,
