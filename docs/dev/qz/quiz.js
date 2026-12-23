@@ -864,6 +864,7 @@ function langField(practice){
     <div class="seg" role="group" aria-label="문제 언어">${LANGS.map(([k,t])=>`<button data-lang="${k}" aria-pressed="${k===cur}" ${fixed&&k!==cur?"disabled":""}>${t}</button>`).join("")}</div></div>`;
 }
 function bindLang(){ document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{ if(b.disabled) return; myLang=b.dataset.lang; store.set("qlang", myLang); render(); }); }
+const GROUP_JA = {"일본 지리":"日本地理","세계 지리":"世界地理","일본 연표":"日本年表","세계 연표":"世界年表","개념":"概念"};
 const langName = l => l==="ja" ? "日本語" : l==="ko" ? "한국어" : "";
 const home = () => mode==="class" ? "entry" : "practice";
 let S = null;         // 퀴즈 진행 상태
@@ -1220,7 +1221,7 @@ function renderQuiz(){
   return `<div class="wrap">
     ${railHTML()}
     <section class="card q qcard"${S.lang==="ja"?' lang="ja"':""}>
-      <div class="qtag"><span class="chip" style="--c:${sc}">${esc(qs.group)}${S.set.composite&&qs.id.startsWith("w-")?" · "+esc(qs.name):""}</span><span>${esc(q.tag)}</span></div>
+      <div class="qtag"><span class="chip" style="--c:${sc}">${esc(S.lang==="ja"&&GROUP_JA[qs.group]||qs.group)}${S.set.composite&&qs.id.startsWith("w-")?" · "+esc(qs.name):""}</span><span>${esc(q.tag)}</span></div>
       <div class="prompt">${q.pass? passageHTML(q) : q.prompt + (q.subPrompt?`<span style="display:block;font-size:16px;margin-top:6px">${q.subPrompt}</span>`:"")}${q.orderHint&&!S.answered?`<span class="muted" style="display:block;font-size:13px;font-weight:500;margin-top:6px">잘못 눌렀으면 다시 누르면 취소돼요</span>`:""}</div>
       ${showMap?`<div class="mapbox">${mapSVG(mapIds,{ring:q.ring})}</div>`:""}
       ${q.svg?`<div class="mapbox">${S.answered && q.svgAfter? q.svgAfter : q.svg}</div>`:""}${S.answered && q.svgAfter && !q.svg?`<div class="mapbox">${q.svgAfter}</div>`:""}
@@ -1506,7 +1507,7 @@ function renderMine(){
     <section class="card an-card"><div class="an-ttl"><h2>범위별</h2></div><div class="tbl"><table><thead><tr><th>범위</th><th>횟수</th><th>정답률</th><th>마지막</th></tr></thead><tbody>
       ${sets.map(x=>`<tr><td>${esc(x.k)}</td><td class="num">${x.c}</td><td class="num">${pct(x.f/x.q)}</td><td class="muted">${agoTxt(x.last)}</td></tr>`).join("")}</tbody></table></div></section>
     <section class="card an-card"><div class="an-ttl"><h2>최근 기록</h2></div><div class="tbl"><table><thead><tr><th>날짜</th><th>구분</th><th>범위</th><th>언어</th><th>첫 시도</th><th>시간</th></tr></thead><tbody>
-      ${recent.map(r=>`<tr><td class="num">${mmdd(r.ts)}</td><td>${r.practice?"연습":"수업"}</td><td>${esc(r.set? setLabel(r.set) : r.setName)}</td><td>${langName(r.lang)||"–"}</td><td class="num">${r.first}/${r.n}</td><td class="num">${fmtDur(r.sec*1000)}</td></tr>`).join("")}</tbody></table></div></section>
+      ${recent.map(r=>`<tr><td class="num">${mmdd(r.ts)}</td><td>${r.practice?"연습":"수업"}</td><td>${esc(r.set? setLabel(r.set) : r.setName)}</td><td>${langName(r.lang)||"한국어"}</td><td class="num">${r.first}/${r.n}</td><td class="num">${fmtDur(r.sec*1000)}</td></tr>`).join("")}</tbody></table></div></section>
     ${note}
   </div>`;
 }
