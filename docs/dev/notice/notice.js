@@ -5,7 +5,7 @@
   if (window.HubNotice) return;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
-  function css(href) { if (document.querySelector('link[href^="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href + '?v=20261223v'; document.head.appendChild(l); }
+  function css(href) { if (document.querySelector('link[href^="' + href + '"]')) return; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href + '?v=20261223y'; document.head.appendChild(l); }
   css('files/files.css'); css('notice/notice.css');
   function seenKey(S) { return (S.env === 'prod' ? 'hub.' : 'hub-dev.') + 'notice.' + (S.code || ''); }
   /* 「이번 주 안 보기」 = 그 주 일요일까지 (월요일에 다시). 저장 = { 공지 id: 'YYYY-MM-DD' } */

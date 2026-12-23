@@ -8,6 +8,7 @@ import * as quiz from "./quiz.js";
 import { makeStorage } from "./photostore.js";
 import * as files from "./files.js";
 import * as notice from "./notice.js";
+import * as telegram from "./telegram.js";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 4, prepare: false, idle_timeout: 20 });
 const q = (text: string, params: unknown[] = []) => sql.unsafe(text, params as never[]) as Promise<Record<string, unknown>[]>;
@@ -142,6 +143,16 @@ Deno.serve(async (req) => {
   }
   if (action === "ping") return json({ ok: true, data: { time: new Date().toISOString(), kst: kstNow().toTimeString().slice(0, 5) }, ver: Logic.VERSION, env: IS_PROD ? "prod" : "dev" });
   try {
+    const tg = { q, token: Deno.env.get("TELEGRAM_BOT_TOKEN") || "", fetchFn: fetch };
+    if (telegram.ACTIONS.includes(action)) return json(await telegram.handle(action, payload, { ...tg, isAdmin: (t: string) => quiz.isAdmin(q, t), uuid: () => crypto.randomUUID() }));
+    if (action === "qnaAsk") {   // 질문이 저장되면 선생님께 알림 (학생 응답은 기다리지 않음)
+      const res = await run(action, payload, { write: true }) as { ok?: boolean };
+      if (res && res.ok) {
+        const sent = telegram.notifyAsk(tg, String((payload as { subject?: string }).subject || ""), !IS_PROD).catch(() => false);
+        (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(sent);
+      }
+      return json(res);
+    }
     if (notice.ACTIONS.includes(action)) return json(await notice.handle(action, payload, {
       q, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
       now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
