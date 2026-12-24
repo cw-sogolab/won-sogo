@@ -282,7 +282,7 @@
     stuUnmount();
     o = o || {};
     ensureMascots();
-    var I = { alive: true, root: rootEl, session: o.session, tab: 'mine', filter: '', data: null, loading: true, err: '', open: {}, toastT: 0, boxes: {}, sheet: null, char: true };
+    var I = { alive: true, root: rootEl, session: o.session, tab: 'mine', filter: '', data: null, loading: true, err: '', open: {}, toastT: 0, boxes: {}, sheet: null, char: true, viewed: {} };
     ST = I;
     CHAR.st = null; CHAR.name = o.session && o.session.name ? String(o.session.name) : '';
     I.onChar = function (e) { var d = e && e.detail; if (!d || !I.alive) return; CHAR.st = { state: d.state || (CHAR.st && CHAR.st.state) || null, show: d.show !== undefined ? d.show : (CHAR.st ? CHAR.st.show : true) }; refreshChars(I.root); };
@@ -377,6 +377,7 @@
       var card = t.closest('.q-card'), key = card.getAttribute('data-key'), on = !I.open[key];
       I.open[key] = on; card.classList.toggle('open', on); t.setAttribute('aria-expanded', on ? 'true' : 'false'); $('.q-cb', card).hidden = !on;
       if (on) (I.boxes[key] || []).forEach(function (b) { b.load(); });
+      if (on && key.indexOf('pub:') === 0 && !I.viewed[key]) { I.viewed[key] = true; safeCall(function (a, p) { return I.session.call(a, p); }, 'qnaView', { id: key.slice(4) }); }   // 조회수
       return;
     }
     if (act === 'reload') { stuLoad(I, true); return; }
@@ -574,7 +575,7 @@
 
   function adCardHtml(q, open) {
     var answered = q.status === '답변', nm = adName(q), cd = adCode(q), cl = adCls(q);
-    var who = '<b class="q-nm">' + esc(nm || '(이름 없음)') + '</b>' + (cd ? ' <span class="q-code">번호 ' + esc(cd.slice(-4)) + '</span>' : '') + (cl ? ' · ' + esc(cl) : '') + ' · ' + esc(fmtAt(q.at));
+    var who = '<b class="q-nm">' + esc(nm || '(이름 없음)') + '</b>' + (cd ? ' <span class="q-code">번호 ' + esc(cd.slice(-4)) + '</span>' : '') + (cl ? ' · ' + esc(cl) : '') + ' · ' + esc(fmtAt(q.at)) + (answered && q.public ? ' · 조회 ' + (q.views || 0) + '명' : '');
     return '<article class="q-card q-ac' + (open ? ' open' : '') + (answered ? '' : ' pend') + '" data-id="' + esc(q.id) + '">' +
       '<button type="button" class="q-ch" aria-expanded="' + open + '"><span class="q-top">' + sjChip(q.subject) + '<span class="q-pill ' + (answered ? 'ok' : 'wait') + '">' + (answered ? '답변 완료' : '답변 대기') + '</span><span class="q-pill ' + (q.public ? 'pub' : 'priv') + '">' + (q.public ? '공개' : IC.lock + '비공개') + '</span></span>' +
       '<b class="q-t">' + esc(q.title) + '</b><span class="q-m">' + who + '</span>' + CHEV + '</button>' +

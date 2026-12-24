@@ -9,7 +9,7 @@ var log = [];
 function fake(a, p) {
   log.push([a, p]);
   if (a === 'docUrl' && p.id === 'D2' && p.pw !== 'dec1234') return Promise.resolve({ ok: false, error: '비밀번호가 달라요.', badPw: true });
-  var data = a === 'docList' ? DOCS.slice().reverse() : a === 'docAdminList' ? { docs: DOCS.slice().reverse(), classes: [{ code: 'A', name: '개념반 토일' }, { code: 'B', name: '단풀반 화목' }], cats: ['정치', '경제', '현대사회', '지리', '역사', '공통'], month: '2026-12', passwords: { '2026-12': 'dec1234' }, counts: { '2026-12': 42 } } : a === 'docUrl' ? { url: window.sample, name: '개념 1주차.pdf', stamp: 'KM482***' } : a === 'docUpload' ? { id: 'D9', url: 'data:,' } : {};
+  var data = a === 'docList' ? DOCS.slice().reverse() : a === 'docAdminList' ? { docs: DOCS.slice().reverse().map(function (d, i) { return Object.assign({ got: 12 - i * 5 }, d); }), classes: [{ code: 'A', name: '개념반 토일' }, { code: 'B', name: '단풀반 화목' }], cats: ['정치', '경제', '현대사회', '지리', '역사', '공통'], month: '2026-12', passwords: { '2026-12': 'dec1234' }, counts: { '2026-12': 42 } } : a === 'docUrl' ? { url: window.sample, name: '개념 1주차.pdf', stamp: 'KM482***' } : a === 'docUpload' ? { id: 'D9', url: 'data:,' } : {};
   return Promise.resolve({ ok: true, data: data });
 }
 var S = { call: fake, adminCall: fake };

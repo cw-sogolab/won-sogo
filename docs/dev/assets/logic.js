@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '31b1e6da01';
+  var VERSION = 'd490d7bb75';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -128,7 +128,7 @@ var Logic = (function () {
    * 강사 화면에서 이름을 넣어 만듦 → 원생 표에 상태 「원외생」·발급일(시각)로 한 줄. 발급하고 GUEST_HOURS 시간 지나면 로그인 안 됨.
    * 원외생이 쓸 수 있는 것: 퇴근 미션 연습(일부 범위·10문항, 화면 qz) · 전체 커리큘럼 · 질문하기. 반·성적·숙제·꾸미기·별은 없음 */
   var GUEST_ST = '원외생', GUEST_HOURS = 24;
-  var GUEST_OK = { login: 1, curriculum: 1, qnaList: 1, qnaAsk: 1, qnaPhoto: 1, qnaDelete: 1 };
+  var GUEST_OK = { login: 1, curriculum: 1, qnaList: 1, qnaAsk: 1, qnaPhoto: 1, qnaDelete: 1, qnaView: 1 };
   function guestUntil(issued) {   // 'YYYY-MM-DD HH:MM' → 기한 Date (발급 + GUEST_HOURS). 모양이 이상하면 null
     var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(S(issued).trim());
     return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0) + GUEST_HOURS, +(m[5] || 0)) : null;
@@ -1480,6 +1480,13 @@ var Logic = (function () {
     if (!r || !(S(r['번호']) === stu.code || (S(r['공개']) === 'Y' && S(r['상태']) === '답변'))) return fail('사진을 찾지 못했어요.');
     return qnaReadImage(env, id);
   }
+  /** 조회수 (2026-12-24): 볼 수 있는 질문인지만 확인 — 기록은 서버(seen.js)가 함. count = 남의 공개·답변 질문일 때만 */
+  function qnaView(env, p) {
+    var stu = studentFor(env, p), id = S(p.id);
+    var r = qnaRows(env).filter(function (x) { return S(x['질문ID']) === id; })[0];
+    var other = !!r && S(r['번호']) !== stu.code && S(r['공개']) === 'Y' && S(r['상태']) === '답변';
+    return ok({ id: id, code: stu.code, count: other });
+  }
   function qnaDelete(env, p) {
     var stu = studentFor(env, p), id = S(p.id);
     var r = qnaRows(env).filter(function (x) { return S(x['질문ID']) === id && S(x['번호']) === stu.code; })[0];
@@ -1850,7 +1857,7 @@ var Logic = (function () {
   }
 
   var STUDENT = { docWho: docWho, login: login, hwPhoto: hwPhoto, hwFinish: hwFinish, hwAnswers: hwAnswers, practiceList: practiceList, practiceSubmit: practiceSubmit,
-    curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank, starLog: starLog };
+    curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, qnaView: qnaView, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank, starLog: starLog };
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
     deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
     hwPhotos: hwPhotos, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,

@@ -44,7 +44,7 @@ export function makeRunner({ Logic, q, tx, storage, hide = null, prod = false, n
   async function preload(qr) {
     const names = Object.keys(Logic.TABLES).filter(t => !LAZY.has(t));   // 큰 표는 쓸 때만 읽음(아래 T 의 missing 길)
     const sqlText = names.map(t => "select '" + t.replace(/'/g, "''") + "' as t, coalesce(json_agg(row_to_json(x) order by x.id), '[]'::json) as d from public." + Q(t) + " x")
-      .concat("select 'kv_props' as t, coalesce(json_object_agg(k, v), '{}'::json) as d from public.kv_props").join(' union all ');
+      .concat("select 'kv_props' as t, coalesce(json_object_agg(k, v), '{}'::json) as d from public.kv_props where k not like 'SEEN:%'").join(' union all ');
     for (const r of await qr(sqlText)) {
       const d = typeof r.d === 'string' ? JSON.parse(r.d) : r.d;
       if (r.t === 'kv_props') { Object.keys(d).forEach(k => props.set(k, d[k])); propsAll = true; }

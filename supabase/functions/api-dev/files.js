@@ -3,6 +3,7 @@
 // 기한(until, 선택): 그날(한국 시간)까지만 학생에게 보이고 받을 수 있음. 지나도 파일·목록은 남아 강사가 날짜를 바꾸면 다시 보임.
 // 달이 있는 자료: 그 달에 수강한 학생만 보고, 그 달 비밀번호를 맞혀야 받음. 화면이 받은 PDF 에 번호를 찍고 그 비밀번호로 잠금.
 // 달별 수강생(kv_props 'DOC_ENROLL')은 그 달에 누가 자료실을 열 때마다 「수강」 표를 보태 적어 둠(수강 표는 지금 반만 남아서). 강사가 지금 명단으로 다시 저장할 수 있음.
+import * as seen from './seen.js';
 export const CATS = ['정치', '경제', '현대사회', '지리', '역사', '공통'];   // 2026-12-23 선생님: 과목만 (옛 「단어」·「기타」는 공통)
 const catOf = (c) => (c === '단어' || c === '기타' ? '공통' : c);
 /** 자료의 분류들 (2026-12-23: 여러 개). 옛 자료는 cat 하나 */
@@ -48,7 +49,7 @@ async function remember(q, month) {
 }
 
 /** deps: q(SQL) · blobs{ensure,uploadUrl,size,url,remove} · isAdmin(token) · who(tok) = 엔진 docWho · month() 수업 기준 이번 달 · tries(번호, 더할 수=1) 비밀번호 시도 횟수 · now() · uuid() */
-export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, now, uuid }) {
+export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, now, uuid, hide }) {
   p = p || {};
   const admin = !!S(p.token) && await isAdmin(S(p.token));
   if (action === 'docList' || (action === 'docUrl' && !admin)) {
@@ -68,6 +69,7 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
       if (S(p.pw) !== pw) return fail('비밀번호가 달라요.', { badPw: true });
       await tries(code, -1);   // 맞으면 횟수를 돌려줌 (2026-12-23: 맞게 받아도 11번째부터 막히던 것)
     } else if (d.month) return fail('이 달 비밀번호가 아직 정해지지 않았어요. 선생님께 말해 주세요.');
+    try { await seen.mark(q, 'doc', d.id, code); } catch (e) { console.error('seen doc', e); }   // 세기를 못 해도 받기는 됨
     // 이름(괄호의 지역 표시는 뺌) + 번호. 번호는 로그인 열쇠이기도 해서 뒤 3자리는 가려 찍음
     return ok({ url: await blobs.url(pathOf(d.id), d.title + '.pdf'), name: d.title + '.pdf', stamp: (S(w.data.name).replace(/\(.*?\)/g, '').trim() + ' ' + code.slice(0, -3) + '***').trim() });
   }
@@ -78,7 +80,8 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
     const cls = await q('select "반코드" as code, "반이름" as name, "활성" as active from public."반" order by id');
     const counts = {};
     for (const m in enroll) counts[m] = Object.keys(enroll[m]).length;
-    return ok({ docs: list.slice().reverse().map((d) => ({ ...d, cat: catsOf(d).join(' · '), cats: catsOf(d) })), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name) })), cats: CATS, today: now().slice(0, 10), month: thisMonth, passwords: pws, counts });
+    const got = await seen.counts(q, 'doc', hide ? await hide() : null);
+    return ok({ docs: list.slice().reverse().map((d) => ({ ...d, got: got[d.id] || 0, cat: catsOf(d).join(' · '), cats: catsOf(d) })), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name) })), cats: CATS, today: now().slice(0, 10), month: thisMonth, passwords: pws, counts });
   }
   if (action === 'docPassword') {
     const m = S(p.month), pw = S(p.pw).trim();
@@ -133,6 +136,7 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
     const [d] = list.splice(i, 1);
     await store(q, list);
     await blobs.remove(pathOf(d.id));
+    await seen.forget(q, 'doc', d.id);
     return ok({});
   }
   return fail('알 수 없는 요청이에요: ' + action);

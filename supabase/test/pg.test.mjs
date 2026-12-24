@@ -133,6 +133,8 @@ await both('qnaAdminPhoto', i => ({ token: T[i], id: 'mock-q1' }), 'QnA 강사 �
 await pair('qnaAnswer', i => ({ token: T[i], id: 'nope', answer: 'x' }), 'QnA 없는 질문 답변 거절');
 await pair('qnaAdminList', i => ({ token: T[i], status: '답변' }), 'QnA 강사 목록(답변만)');
 await pair('qnaList', i => ({ tok: tok[i] }), 'QnA 답변 뒤 학생 목록');
+{ const [a1, b1] = await pair('qnaView', i => ({ tok: tok[i], id: 'nope' }), 'QnA 조회: 없는 질문은 안 셈'); assert.ok(!a1.data.count && !b1.data.count); }
+{ const [a1, b1] = await pair('qnaView', i => ({ tok: tok[i], id: 'mock-q1' }), 'QnA 조회: 내 질문은 안 셈'); assert.ok(!a1.data.count && !b1.data.count); }
 // 삭제: 학생(답변 없는 것)·강사
 const [qc, qd] = await pair('qnaAsk', i => ask(i, { photos: [{ b64: JPG }] }), 'QnA 지울 질문 올리기'); // (1분 제한이 이미 찼을 수 있어 실패해도 두 쪽이 같아야 함)
 { const before = removed.length;

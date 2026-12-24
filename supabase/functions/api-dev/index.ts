@@ -9,6 +9,7 @@ import { makeStorage } from "./photostore.js";
 import * as files from "./files.js";
 import * as notice from "./notice.js";
 import * as telegram from "./telegram.js";
+import * as seen from "./seen.js";
 import { guard, hit, ipOf } from "./limit.js";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 4, prepare: false, idle_timeout: 20 });
@@ -161,10 +162,21 @@ Deno.serve(async (req) => {
     if (files.ACTIONS.includes(action)) return json(await files.handle(action, payload, {
       q, blobs, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
       month: async () => ((await run("docMonth", { token: (payload as { token?: string }).token })) as { data: { month: string } }).data.month,
-      tries: (code: string, n = 1) => hit(q, "docpw:" + code, 600, n),
+      tries: (code: string, n = 1) => hit(q, "docpw:" + code, 600, n), hide: qaSet,
       now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
     }));
-    return json(await run(action, payload, { write: WRITES.has(action) }));
+    if (action === "qnaView") {   // 학생이 공개 질문을 펼침 → 조회 1명 (자기 질문은 안 셈)
+      const res = await run(action, payload) as { ok?: boolean; data?: { code: string; id: string; count: boolean } };
+      if (res && res.ok && res.data?.count) await seen.mark(q, "qna", res.data.id, res.data.code);
+      return json(res && res.ok ? { ok: true, data: {} } : res);
+    }
+    const res = await run(action, payload, { write: WRITES.has(action) }) as { ok?: boolean; data?: unknown };
+    if (res && res.ok && action === "qnaAdminList") {
+      const views = await seen.counts(q, "qna", await qaSet()) as Record<string, number>;
+      for (const x of res.data as { id: string; views?: number }[]) x.views = views[x.id] || 0;
+    }
+    if (res && res.ok && (action === "qnaDelete" || action === "qnaAdminDelete")) await seen.forget(q, "qna", String((payload as { id?: string }).id || ""));
+    return json(res);
   } catch (e) {
     console.error(action, e);
     return json({ ok: false, error: errText(e) });

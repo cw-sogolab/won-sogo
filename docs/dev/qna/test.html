@@ -103,7 +103,7 @@ function fake(action, p, role) {
       DB.qs.splice(DB.qs.indexOf(d), 1); save(); return ok({});
     }
   } else {
-    if (action === 'qnaAdminList') return ok(DB.qs.filter(function (q) { return !p.status || q.status === p.status; }).map(aq));
+    if (action === 'qnaAdminList') return ok(DB.qs.filter(function (q) { return !p.status || q.status === p.status; }).map(aq).map(function (x, i) { return Object.assign({ views: 7 + i }, x); }));
     if (action === 'qnaAnswer') {
       var a = find(p.id); if (!a) return bad('질문을 찾을 수 없어요.');
       if (!p.answer || !String(p.answer).trim()) return bad('답변을 적어 주세요.');

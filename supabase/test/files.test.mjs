@@ -6,6 +6,9 @@ const kv = {}, sizes = {}, tried = {};
 let n = 0, month = '2026-12';
 let rows = [{ code: 'AA000111', cls: 'A' }, { code: 'BB000222', cls: 'B' }];
 const q = async (sql, params) => {
+  if (sql.startsWith('select k')) return Object.keys(kv).filter((k) => k.startsWith(params[0].slice(0, -1))).map((k) => ({ k, v: kv[k] }));
+  if (sql.startsWith('delete')) { delete kv[params[0]]; return []; }
+  if (sql.includes('jsonb_build_object')) { kv[params[0]] = JSON.stringify({ ...JSON.parse(kv[params[0]] || '{}'), [params[1]]: 1 }); return []; }
   if (sql.startsWith('select v')) return kv[params[0]] ? [{ v: kv[params[0]] }] : [];
   if (sql.startsWith('insert')) { kv[params[0]] = params[1]; return []; }
   if (sql.includes('"수강"')) return rows;
@@ -70,7 +73,10 @@ assert.ok(!(await h('docUpload', { token: 'T', name: 'a.pdf', size: files.MAX_BY
 const adm = (await h('docAdminList', { token: 'T' })).data;
 assert.deepStrictEqual(adm.classes, [{ code: 'A', name: '개념반' }]);
 assert.strictEqual(adm.passwords['2027-01'], 'jan1234');
+assert.strictEqual(adm.docs.find((d) => d.id === dec).got, 1, '같은 학생이 여러 번 받아도 1명, 강사가 받은 것은 안 셈');
+assert.strictEqual(adm.docs.find((d) => d.id === jan).got, 0);
 assert.ok((await h('docDelete', { token: 'T', id: all })).ok);
+assert.ok(!kv['SEEN:doc:' + all], '지우면 센 것도 지움');
 assert.ok(!sizes[all + '.pdf'], '파일도 지움');
 // 기한: 그날까지만 보이고, 지나면 학생에게 안 보임 (강사 목록에는 남음)
 {
