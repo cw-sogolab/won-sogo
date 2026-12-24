@@ -769,13 +769,13 @@
     var subjects = []; papers.forEach(function (p) { if (p.ban === examKind && p.subj && subjects.indexOf(p.subj) < 0) subjects.push(p.subj); });
     if (!real) {
       // 개념·단풀: 과목마다 소테스트·월말(개념은 일문일답 숙제까지)이 정해져 있으니, 반의 이 달 과목만 고르면 한꺼번에 준비
-      h += '<p class="meta" style="margin-top:12px">따로 등록하지 않아도 돼요. 「답안 입력」에서 반·과목·시험을 고르면 답지 정답으로 바로 등록돼요. 여기서는 그 달 ' + (examKind === '개념' ? '소테스트·월말·일문일답 숙제' : '시험') + '를 미리 한꺼번에 넣거나 정답을 고칠 때만 쓰면 돼요.</p>' +
+      h += '<p class="meta" style="margin-top:12px">반의 이 달 과목만 고르면 ' + (examKind === '개념' ? '소테스트·월말·EJU 기출·일문일답 숙제' : '월말·EJU 기출') + '까지 바로 등록돼요.</p>' +
         '<div class="plist">' + (activeCls.length ? activeCls.map(function (c) {
           var cur = subjNow(c.code), set = papers.filter(function (p) { return p.ban === examKind && p.subj === cur && (p.kind === '소테스트' || p.kind === '월말테스트' || (examKind === '개념' && p.kind === '일문일답')); });
           var missing = set.filter(function (p) { return !hasPaper(c.code, p); }).length;
           return '<div class="prow"><div><b>' + esc(clsName(c.code)) + '</b><span class="meta">' + (cur ? '이번 달 ' + esc(cur) + ' · 시험 ' + exs.filter(function (e) { return e.cls === c.code; }).length + '개 · 숙제 ' + hwOfMonth().filter(function (x) { return x.cls === c.code; }).length + '개' : '아직 과목을 안 정했어요') + '</span></div>' +
             '<div class="pickrow"><select data-subsel="' + esc(c.code) + '" aria-label="' + esc(clsName(c.code)) + ' 과목"><option value="">과목 고르기</option>' + subjects.map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
-            (cur && !missing ? '<span class="pill ok">준비됨</span>' : '<button type="button" class="btn soft sm" data-prep="' + esc(c.code) + '">' + (cur && missing ? '빠진 ' + missing + '개 채우기' : '준비하기') + '</button>') + '</div></div>';
+            (cur && !missing ? '<span class="pill ok">준비됨</span>' : '<button type="button" class="btn soft sm" data-prep="' + esc(c.code) + '"' + (cur ? '' : ' hidden') + '>빠진 ' + missing + '개 채우기</button>') + '</div></div>';
         }).join('') : '<p class="empty">이 반 종류의 반이 없어요. 기록장 「반」 탭에서 활성을 Y로 해 주세요.</p>') + '</div>';
     } else {
       // 실전: D·E 는 같은 시험 — 한 번 등록하면 두 반 모두
@@ -895,28 +895,31 @@
       })();
     }
     function addExamTo(code, p) { return function () { return req('addExam', { cls: code, month: month, kind: p.kind, label: p.label, total: p.total, key: p.key }).then(function (r) { if (r.ok) D.exams.push(r.data); return r; }); }; }
-    function addHwTo(code, p) { return function () { return req('addHomework', { cls: code, month: month, label: p.label, total: p.total }).then(function (r) { if (r.ok) D.homework.push(r.data); return r; }); }; }
     function finish(okN, err) { vExams(); msg($('#ga-nMsg'), !err, err ? err : okN + '개 준비했어요. 「답안 입력」에서 바로 입력할 수 있어요.'); }
+    // 과목을 고르면 바로 등록 (2026-12-24 선생님). 다른 과목이 이미 있으면 한 번 더 눌러야 바꿈
+    function setSubj(code, subj, swap) {
+      all('#ga-view [data-subsel], #ga-view [data-prep], #ga-view [data-swap]').forEach(function (x) { x.disabled = true; });
+      msg($('#ga-nMsg'), true, '등록하는 중…');
+      req('setMonthSubj', { cls: code, month: month, subj: subj, swap: swap ? 1 : 0 }).then(function (r) {
+        if (r.ok) D = normSubj(r.data);
+        vExams();
+        var twin = r.ok && activeCls.filter(function (c) { return c.code !== code && subjIn(c.code, month) === subj; })[0];
+        msg($('#ga-nMsg'), r.ok, r.ok ? UI.monthLabel(month) + ' ' + subj + ' — ' + r.added + '개 등록했어요.' + (twin ? ' (' + twin.name + '도 ' + subj + '예요)' : '') : r.error);
+      });
+    }
     all('#ga-view [data-prep]').forEach(function (b) {
-      b.onclick = function () {
-        var code = b.getAttribute('data-prep'), subj = $('#ga-view [data-subsel="' + code + '"]').value;
-        if (!subj) return msg($('#ga-nMsg'), false, '과목을 먼저 골라 주세요.');
-        var other = activeCls.filter(function (c) { return c.code !== code && subjNow(c.code) === subj; })[0];
-        if (other && !b.getAttribute('data-armed')) { b.setAttribute('data-armed', '1'); b.textContent = other.name + '도 ' + subj + '예요. 그래도 준비'; return; }
-        var set = papers.filter(function (p) { return p.ban === examKind && p.subj === subj; });
-        var tasks = [];
-        set.forEach(function (p) {
-          if (hasPaper(code, p)) return;
-          if (p.kind === '일문일답') { if (examKind === '개념') tasks.push(addHwTo(code, p)); }
-          else if (p.kind === '소테스트' || p.kind === '월말테스트') tasks.push(addExamTo(code, p));
-        });
-        if (!tasks.length) return msg($('#ga-nMsg'), true, '이미 다 준비돼 있어요.');
-        b.disabled = true; b.textContent = '준비하는 중…';
-        chain(tasks, finish);
-      };
+      b.onclick = function () { var code = b.getAttribute('data-prep'); setSubj(code, subjNow(code)); };
     });
     all('#ga-view [data-subsel]').forEach(function (sel) {
-      sel.onchange = function () { var b = $('#ga-view [data-prep="' + sel.getAttribute('data-subsel') + '"]'); if (b) { b.removeAttribute('data-armed'); b.textContent = '준비하기'; } };
+      sel.onchange = function () {
+        var code = sel.getAttribute('data-subsel'), cur = subjNow(code), subj = sel.value;
+        if (!subj || subj === cur) return vExams();
+        if (!cur) return setSubj(code, subj);
+        var box = sel.parentNode; all('#ga-view [data-prep="' + code + '"], #ga-view [data-swap="' + code + '"]').forEach(function (x) { x.remove(); });
+        var pill = box.querySelector('.pill'); if (pill) pill.remove();
+        box.insertAdjacentHTML('beforeend', '<button type="button" class="btn sm danger" data-swap="' + esc(code) + '">' + esc(cur) + ' 지우고 ' + esc(subj) + '로 바꾸기</button>');
+        box.querySelector('[data-swap]').onclick = function () { setSubj(code, subj, true); };
+      };
     });
     all('#ga-view [data-reg]').forEach(function (b) {
       b.onclick = function () {
