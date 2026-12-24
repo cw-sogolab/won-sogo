@@ -63,6 +63,13 @@ t('수업 달력 계산이 연간 계획표 횟수와 같음, 미리보기 「�
   assert.strictEqual(mt.length, Object.keys(j).length);
   for (const r of mt) { const c = cal[r['월']]; assert.ok(c, r['월']); assert.strictEqual(r['개강'], c.start); assert.strictEqual(r['종강'], c.end); assert.deepStrictEqual(r['휴강'] ? r['휴강'].split(', ') : [], c.off); }
 });
+t('2027 연간 계획표: 요일별 횟수가 맞고, 달 사이에 빈 날이 없음', () => {
+  const j = JSON.parse(fs.readFileSync(path.join(__dirname, '../tools/class-plan/calendar_2027.json'), 'utf8')).months, cal = {}, yms = Object.keys(j);
+  for (const ym of yms) cal[ym] = { start: j[ym].start, end: j[ym].end, off: j[ym].off.map(x => x[0]) };
+  assert.strictEqual(yms.length, 12);
+  for (const ym of yms) for (const [pat, n] of Object.entries(j[ym].counts)) assert.strictEqual(Core.lessons(ym, Core.classDays(pat).days, cal).length, n, ym + ' ' + pat);
+  yms.slice(1).forEach((ym, i) => assert.strictEqual(new Date(j[ym].start) - new Date(j[yms[i]].end), 86400000, ym));
+});
 t('숙제 마감: 숙제 k = 2k+1번째 수업 시작, 넘치면 다음 달 첫 수업', () => {
   const cal = CAL26[1];
   assert.strictEqual(Core.hwDue('2026-10', '토일 15:00', 1, cal), '2026-10-10 15:00');
