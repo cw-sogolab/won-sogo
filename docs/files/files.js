@@ -174,7 +174,7 @@
       list.className = data.docs.length ? '' : 'dc-empty';
       list.innerHTML = data.docs.length ? '<ul class="dc-list">' + data.docs.map(function (d) {
         return row(d, '<span class="dc-acts"><button type="button" class="dc-btn ghost" data-act="get">받기</button><button type="button" class="dc-btn ghost" data-act="edit">고치기</button><button type="button" class="dc-btn ghost warn" data-act="del">지우기</button></span>',
-          monthName(d.month || '') + ' · ' + (d.classes.length ? d.classes.map(function (c) { return name[c] || c; }).join(', ') : '모든 반') + (d.until ? ' · ' + (d.until < data.today ? '기한 지남(' + md(d.until) + ')' : md(d.until) + '까지') : ''));
+          (d.got || 0) + '명 받음 · ' + monthName(d.month || '') + ' · ' + (d.classes.length ? d.classes.map(function (c) { return name[c] || c; }).join(', ') : '모든 반') + (d.until ? ' · ' + (d.until < data.today ? '기한 지남(' + md(d.until) + ')' : md(d.until) + '까지') : ''));
       }).join('') + '</ul>' : '아직 올린 자료가 없어요.';
     }
     function load(keepForm) {
