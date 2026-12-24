@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'd490d7bb75';
+  var VERSION = '0a5bed31ea';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1060,6 +1060,50 @@ var Logic = (function () {
     return ok(homework(env).filter(function (x) { return x.id === h['숙제ID']; })[0]);
   }
 
+  /** 그 달 과목만 고르면 시험·숙제를 한꺼번에 등록 (2026-12-24 선생님): 소테스트·월말·EJU 기출(숙제 줄도 같이), 개념반은 일문일답 숙제까지. 이미 있는 것은 두고 빠진 것만.
+   *  다른 과목이 이미 등록돼 있으면 swap 일 때만, 그것도 낸 기록이 하나도 없을 때만 지우고 바꿈 */
+  function setMonthSubj(env, p) {
+    var c = classes(env).filter(function (x) { return x.code === S(p.cls); })[0], ym = S(p.month), subj = subjNorm(p.subj);
+    if (!c || (c.kind !== '개념' && c.kind !== '단풀')) return fail('반을 골라 주세요.');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return fail('달을 골라 주세요.');
+    var set = papers(env).filter(function (x) { return x.ban === c.kind && subjNorm(x.subj) === subj &&
+      (((x.kind === '소테스트' || x.kind === '월말테스트') && x.key.length === x.total) || (c.kind === '개념' && x.kind === '일문일답')); })
+      .sort(function (a, b) { return (a.round || 99) - (b.round || 99) || a.id.localeCompare(b.id); });
+    if (!subj || !set.length) return fail('이 과목은 등록할 시험지가 없어요.');
+    function here(x) { return x.cls === c.code && x.month === ym; }
+    function subjOfRow(x) { var w = S(x.label).split(' ')[0]; return SUBJ_LIST.indexOf(w) >= 0 ? subjNorm(w) : ''; }
+    function other(x) { var s = subjOfRow(x); return here(x) && s && s !== subj; }
+    var oe = exams(env).filter(other), oh = homework(env).filter(other), gone = {};
+    if (oe.length || oh.length) {
+      if (!p.swap) return fail('이미 ' + subjShow(subjOfRow(oe[0] || oh[0])) + '이 등록돼 있어요.');
+      oe.concat(oh).forEach(function (x) { gone[x.id] = 1; });
+      if (results(env).some(function (r) { return gone[r.exam]; }) || hwSubs(env).some(function (s) { return gone[s.hw]; }) ||
+        env.store.all('숙제사진').some(function (r) { return gone[S(r['숙제ID'])]; })) return fail('학생이 낸 기록이 있어서 과목을 바꿀 수 없어요.');
+      if (oe.length) env.store.remove('시험', function (r) { return !!gone[S(r['시험ID'])]; });
+      if (oh.length) env.store.remove('숙제', function (r) { return !!gone[S(r['숙제ID'])]; });
+      M = {};
+    }
+    var used = {}, added = 0;
+    exams(env).concat(homework(env)).forEach(function (x) { used[x.id] = 1; });
+    function id(prefix) { var v = newId(env, prefix); while (used[v]) v = newId(env, prefix); used[v] = 1; return v; }   // 한꺼번에 여러 줄이라 같은 시각의 ID 가 겹치지 않게
+    function flat(a) { return S(a).replace(/현대사회/g, '현사').replace(/^세계사/, '역사').replace(/\s+/g, ''); }
+    var he = exams(env).filter(here), hh = homework(env).filter(here);
+    function has(list, x) { return list.some(function (y) { return flat(y.label) === flat(x.label); }); }
+    set.forEach(function (x) {
+      var isHw = x.kind === '일문일답';
+      if ((isHw || /EJU 기출/.test(x.label)) && !has(hh, x)) {   // EJU 기출은 시험이면서 숙제 (practiceHwId 와 같은 줄)
+        env.store.append('숙제', { '숙제ID': id('H'), '반코드': c.code, '월': ym, '이름': x.label, '교재': '', '시작쪽': '', '끝쪽': '', '문항수': x.total, '등록일': stamp(env) });
+        added++;
+      }
+      if (!isHw && !has(he, x)) {
+        env.store.append('시험', { '시험ID': id('E'), '반코드': c.code, '월': ym, '종류': x.kind, '이름': x.label, '문항수': x.total, '정답': x.key, '시험일': C.dateOf(env.now()), '등록일': stamp(env) });
+        added++;
+      }
+    });
+    M = {};
+    var r = bootstrap(env); r.added = added; return r;
+  }
+
   function deleteHomework(env, p) {
     var id = S(p.hw);
     if (hwSubs(env).some(function (s) { return s.hw === id; })) return fail('제출이 있는 숙제는 지울 수 없어요.');
@@ -1859,7 +1903,7 @@ var Logic = (function () {
   var STUDENT = { docWho: docWho, login: login, hwPhoto: hwPhoto, hwFinish: hwFinish, hwAnswers: hwAnswers, practiceList: practiceList, practiceSubmit: practiceSubmit,
     curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, qnaView: qnaView, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank, starLog: starLog };
   var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
-    deleteExam: deleteExam, addHomework: addHomework, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
+    deleteExam: deleteExam, addHomework: addHomework, setMonthSubj: setMonthSubj, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
     hwPhotos: hwPhotos, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,
     docMonth: docMonth, qnaAdminList: qnaAdminList, qnaPost: qnaPost, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto, guestCode: guestCode, starRankAll: starRankAll };
 
@@ -1895,7 +1939,7 @@ var Logic = (function () {
   }
 
   /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용). adminLogin 은 틀린 횟수를 세므로 한 번에 하나씩(동시에 여러 번 넣어 보기 방지, 2026-11-30) */
-  var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework',
+  var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework', 'setMonthSubj',
     'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaPost', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
   return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, leftClass: leftClass, hwExams: hwAsExams };

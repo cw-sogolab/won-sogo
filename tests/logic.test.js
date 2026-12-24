@@ -399,6 +399,25 @@ t('사진: 3MB 넘거나 사진이 아니면 거절, 숙제 하나에 24장까�
   for (let i = 0; i < 24; i++) assert.ok(R('hwPhoto', { tok, hw: 'H3', order: i + 1, b64: '/9j/AAAA' }).ok);
   assert.ok(/24장까지/.test(R('hwPhoto', { tok, hw: 'H3', order: 25, b64: '/9j/AAAA' }).error));
 });
+t('그 달 과목만 고르면 시험·숙제 한꺼번에: 빠진 것만, 과목 바꾸기는 낸 기록이 없을 때만', () => {
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-12-24T17:00:00+09:00') })), R = (a, p) => Logic.handle(e, a, p);
+  const token = R('adminLogin', { password: 'demo', dev: 'c' }).data.token, c = e._tables['반'].find(r => r['종류'] === '개념' && r['활성'] === 'Y')['반코드'];
+  const go = (subj, swap) => R('setMonthSubj', { token, cls: c, month: '2027-01', subj, swap });
+  const rows = tb => e._tables[tb].filter(r => r['반코드'] === c && r['월'] === '2027-01');
+  const set = s => e._tables['시험지'].filter(r => r['반종류'] === '개념' && r['과목'] === s && ['소테스트', '월말테스트', '일문일답'].includes(r['종류'])), eju = r => /EJU 기출/.test(r['이름']), cnt = s => set(s).length + set(s).filter(eju).length;   // EJU 기출은 시험 + 숙제
+  assert.ok(R('setMonthSubj', { cls: c, month: '2027-01', subj: '경제' }).needLogin);
+  assert.ok(!go('수학').ok);
+  assert.strictEqual(go('경제').added, cnt('경제')); assert.ok(set('경제').some(eju));
+  assert.strictEqual(rows('숙제').length, set('경제').filter(p => p['종류'] === '일문일답' || eju(p)).length);
+  const ids = e._tables['시험'].map(x => x['시험ID']).concat(e._tables['숙제'].map(x => x['숙제ID'])); assert.strictEqual(new Set(ids).size, ids.length, 'ID 안 겹침');
+  assert.strictEqual(go('경제').added, 0, '두 번 눌러도 그대로');
+  R('deleteExam', { token, exam: rows('시험')[0]['시험ID'] }); assert.strictEqual(go('경제').added, 1, '빠진 것만');
+  assert.ok(/이미 경제/.test(go('정치').error)); assert.strictEqual(rows('시험').length + rows('숙제').length, cnt('경제'), '그대로');
+  assert.strictEqual(go('정치', 1).added, cnt('정치')); assert.ok(rows('시험').concat(rows('숙제')).every(r => /^정치/.test(r['이름'])), '경제는 지워짐');
+  const x = rows('시험')[0], code = R('bootstrap', { token }).data.students[0].code;
+  assert.ok(R('saveResult', { token, exam: x['시험ID'], code, answers: x['정답'] }).ok);
+  assert.ok(/낸 기록/.test(go('경제', 1).error)); assert.ok(rows('시험').every(r => /^정치/.test(r['이름'])));
+});
 t('3개월 지난 사진 지우기: 휴지통으로, 시트에는 지운 표시', () => {
   let now = new Date('2026-10-21T10:00:00+09:00');
   const e = Mock.seed(Mock.createEnv({ now: () => now })), R = (a, p) => Logic.handle(e, a, p);

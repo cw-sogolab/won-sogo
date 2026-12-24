@@ -167,6 +167,23 @@ delete mem._props.CHAR_UNLOCK_ALL; await q("delete from public.kv_props where k=
 await both('accessLog', withTok({ code: 'KM482919' }), '강사 접속기록 요약');
 { const r = await pg.run('accessLog', { token: T[1], code: 'KM482919' }, {}); assert.ok(r.data.sum.KM482919 && r.data.rows.length >= 3, '접속기록 요약이 비지 않음'); }
 await both('adminLogin', { password: 'nope', dev: 'x' }, '틀린 비밀번호');
+// 과목만 골라 한꺼번에 등록 · 바꾸기 (2026-12-24)
+{
+  seq = 900000; const ta = Logic.handle(mem, 'adminLogin', { password: 'demo', dev: 'ms' }).data.token;
+  seq = 900000; const tb = (await pg.run('adminLogin', { password: 'demo', dev: 'ms' }, { write: true })).data.token;
+  const cls = mem._tables['반'].find(r => r['종류'] === '개념' && r['활성'] === 'Y')['반코드'];
+  for (const [subj, swap] of [['경제', 0], ['경제', 0], ['정치', 0], ['정치', 1]]) {
+    seq = 910000; const a = Logic.handle(mem, 'setMonthSubj', { token: ta, cls, month: '2027-01', subj, swap });
+    seq = 910000; const b = await pg.run('setMonthSubj', { token: tb, cls, month: '2027-01', subj, swap }, { write: WR.has('setMonthSubj') });
+    assert.strictEqual(b.ok, a.ok, subj); assert.strictEqual(b.added, a.added, subj); assert.strictEqual(b.error, a.error);
+  }
+  for (const [t, c] of [['시험', '시험ID'], ['숙제', '숙제ID']]) {
+    const m = mem._tables[t].filter(r => r['월'] === '2027-01' && r['반코드'] === cls), d = await q(`select * from public.${Q(t)} where "월"='2027-01' and "반코드"=$1 order by id`, [cls]);
+    assert.deepStrictEqual(d.map(r => r['이름']), m.map(r => r['이름']), t); assert.strictEqual(new Set(d.map(r => r[c])).size, d.length); if (t === '시험') assert.ok(d.length > 0);
+    mem._tables[t] = mem._tables[t].filter(r => !m.includes(r)); await q(`delete from public.${Q(t)} where "월"='2027-01' and "반코드"=$1`, [cls]);
+  }
+  console.log('  ok  setMonthSubj: 메모리와 DB 가 같음');
+}
 // 최종 표 비교
 for (const t of Object.keys(Logic.TABLES)) {
   const c = Logic.TABLES[t];
