@@ -1206,6 +1206,20 @@ t('한 번호 = 브라우저 3개까지(ONE_DEVICE): 먼저 들어온 3개에 �
   e._props.ONE_DEVICE_SKIP = ' TR520615 ';
   assert.ok(R('login', { code: 'TR520615', dev: 'E' }).ok && R('login', { code: 'TR520615', dev: 'F' }).ok, '예외 번호는 계속 풀려 있음');
 });
+t('브라우저 3칸이 다 차도 7일 넘게 안 쓴 칸은 새 브라우저로 자동 교체 · 시각이 없는 옛 묶음은 바로 교체', () => {
+  let at = new Date('2026-12-01T10:00:00+09:00');
+  const e = Mock.seed(Mock.createEnv({ now: () => at })), R = (a, p) => Logic.handle(e, a, p), go = d => R('login', { code: 'TR520615', dev: d }).ok, day = n => { at = new Date(Date.parse('2026-12-01T10:00:00+09:00') + n * 86400000); };
+  e._props.ONE_DEVICE = 'Y';
+  assert.ok(go('A')); day(1); assert.ok(go('B')); day(2); assert.ok(go('C'));
+  day(6); assert.ok(!go('D'), '셋 다 7일 안에 씀');
+  assert.ok(go('A'), 'A 는 계속 씀');
+  day(8); assert.ok(go('D'), '7일 된 B 자리에 D'); assert.ok(!go('B'), 'B 는 빠졌고 나머지는 최근에 씀');
+  assert.ok(go('A') && go('C') && go('D'));
+  day(20); assert.ok(go('E') && go('F') && go('G'), '모두 오래되면 차례로 교체');
+  assert.ok(!go('H'), '방금 쓴 3개는 지킴');
+  e.cache.put('bind:TR520615', 'X', 999999); e.cache.put('bind+:TR520615', 'Y,Z', 999999); e.cache.remove('bind@:TR520615');
+  assert.ok(go('NEW'), '시각 없는 옛 묶음');
+});
 t('QA 계정(DEV_ONLY)은 평균·등수·인원·문항 분석·별 랭킹에서 빠짐 · 본인 점수는 보임 · 1~5등은 이름을 가려 보냄', () => {
   const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-20T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, p), T = e._tables;
   const view = c => X('login', { code: c, dev: 'qa-' + c }).data, tk = X('adminLogin', { password: 'demo', dev: 'qa' }).data.token;
