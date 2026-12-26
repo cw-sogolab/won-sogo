@@ -1270,7 +1270,7 @@
         '<div style="text-align:center"><b>' + esc(me.name) + '</b><div class="meta">' + esc(Core.fmtCode(me.code)) + (me.classes.length ? ' · ' + me.classes.map(function (c) { return esc(clsName(c)); }).join(', ') : ' · 지금 수강 없음') + '</div></div>' +
         '<button type="button" class="btn sub sm" data-oo="' + (next ? esc(next.code) : '') + '"' + (next ? '' : ' disabled') + '>' + (next ? esc(next.name) : '') + ' ›</button></div>' +
         '<div id="ga-oAcc" class="oacc" data-code="' + esc(me.code) + '"><span class="meta">접속 기록 불러오는 중…</span></div>' +
-        '<div class="ounbind"><button type="button" class="btn sub sm" data-unbind="' + esc(me.code) + '">기기 연결 풀기</button><span class="meta" id="ga-ubMsg">번호 하나에 브라우저 3개까지 — 풀면 모두 지워지고 다음에 들어오는 브라우저부터 다시 세요</span></div>';
+        '<div class="ounbind"><button type="button" class="btn sub sm" data-unbind="' + esc(me.code) + '">기기 연결 풀기</button><span class="meta" id="ga-ubMsg">번호 하나에 브라우저 3개까지(7일 넘게 안 쓴 것은 새 브라우저로 자동 교체) — 풀면 모두 지워지고 다음에 들어오는 브라우저부터 다시 세요</span></div>';
       if (acc.rows[me.code]) accDraw(me.code);
       else (function (c) { accLoad(c, function (err) { if (err) { var b = $('#ga-oAcc'); if (b && b.getAttribute('data-code') === c) b.innerHTML = '<span class="meta">접속 기록: ' + esc(err) + '</span>'; return; } accDraw(c); }); })(me.code);
       if (prevCode !== me.code || !$('#ga-oFr .ga-prev')) prevOpen(me.code);
