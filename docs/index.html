@@ -229,7 +229,7 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
-  var V = '20261224b';
+  var V = '20261226';
   var ENV = /\/dev\//.test(location.pathname) ? 'dev' : 'prod';   // 주소에 /dev/ 가 있으면 개발판, 없으면 본판 (본판 = tools/promote.sh 로 복사한 것)
   var API = (window.SEISEKI_CONFIG && window.SEISEKI_CONFIG.API_URL && window.SEISEKI_CONFIG.API_URL[ENV]) || '';   // 판마다 서버 주소가 다름
   var KEY = ENV === 'dev' ? 'hub-dev.sid' : 'hub.sid';
@@ -387,7 +387,8 @@ body.hub{margin:0;display:flex;flex-direction:column;height:100dvh;background:va
     tabsHtml(); var h = (location.hash || '').slice(1);
     if (!guestMode) showNotice();
     if (guestMode) { show(GUEST.some(function (x) { return x.id === h; }) ? h : 'quiz'); return; }   // 원외생: 홈·성적·꾸미기 없음
-    show(STUDENT.some(function (x) { return x.id === h; }) || SUB[h] ? h : 'home');
+    var qr = /[?&]set=/.test(location.search);   // 수업 QR(?set=)로 들어오면 홈이 아니라 퇴근 미션 탭 (2026-12-26)
+    show(STUDENT.some(function (x) { return x.id === h; }) || SUB[h] ? h : qr ? 'quiz' : 'home');
     loadOnce('home/home.js?v=' + V).then(meBtn, meBtn);
   }
   function leave() {
