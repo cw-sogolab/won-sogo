@@ -162,6 +162,8 @@ if(!CONFIG.worldChrono){   // 세계 연표: 준비 중 — 범위 선택에서 
 const CUSTOM = {};
 // 선지가 일본 지명(지방·도시·강·해류·공업지대·구조선 등)인 개념 문항
 const JP_PLACE_Q = new Set("2017-1-Q01 2017-2-Q20 2018-1-Q02 2019-1-Q22 2020-2-Q22 2021-1-Q15 2021-2-Q03 2023-1-Q36 2023-2-Q37 2024-1-Q03 2024-2-Q05 2025-1-Q02 2025-1-Q21 2026-1-Q03 2026-2-Q23".split(" "));
+// 선지가 일본 고유명사(시대·사건·법·제도·정당·조약 이름)인 개념 문항 — 지명과 같이 한국어 모드에서도 일본어를 아래에 (2026-12-26 선생님)
+const JP_PROPER_Q = new Set("2017-1-Q37 2018-1-Q01 2018-1-Q30 2018-2-Q02 2018-2-Q16 2018-2-Q31 2019-1-Q14 2019-1-Q15 2019-2-Q06 2019-2-Q07 2019-2-Q17 2019-2-Q29 2019-2-Q37 2020-2-Q12 2020-2-Q19 2020-2-Q38 2021-2-Q30 2022-2-Q35 2022-2-Q37 2023-1-Q16 2023-1-Q30 2023-1-Q38 2023-2-Q15 2023-2-Q21 2024-1-Q12 2024-1-Q23 2024-1-Q28 2024-1-Q29 2024-2-Q16 2024-2-Q30 2024-2-Q37 2025-1-Q37 2026-1-Q27 2026-1-Q36 2026-2-Q28 2026-2-Q31".split(" "));
 function customSet(ids){
   const subs = SETS.filter(x=>ids.includes(x.id) && !x.soon);   // 순서는 목록 순서로 고정 (암호·기록이 같은 세트로 묶이게)
   if(subs.length<=1) return subs[0] || SETS[0];
@@ -782,7 +784,7 @@ const BUILD = {
     const tr = isJa()? JA().c[x.src] : null;
     const src = tr || x;
     // 한국어 모드라도 선지가 일본 지명이면 일본어를 아래에 같이 (2026-12-23 선생님: 「일본 지명은 다 일본어로 나와야지」) — 지도·이름 문제의 koJa 와 같은 꼴
-    const sub = !tr && JP_PLACE_Q.has(x.src) && JA() && JA().c[x.src];
+    const sub = !tr && (JP_PLACE_Q.has(x.src) || JP_PROPER_Q.has(x.src)) && JA() && JA().c[x.src];
     const choices = ord.map(i=>({main:src.c[i], ja:!!tr, ...(sub? {sub:sub.c[i]} : {})}));
     const cm = CMAP[x.src];
     return {tag:(tr? T(x.subj) : x.subj)+LX(" · 개념"," · 概念"), prompt:`<span class="qtext">${esc(src.q)}</span>`, choices, answer: ord.indexOf(x.a), svgAfter: cm? gmap(cm) : null,
