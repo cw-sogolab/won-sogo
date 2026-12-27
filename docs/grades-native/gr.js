@@ -491,8 +491,8 @@
     return '';
   }
 
-  /** noWrong: 개념반 월말테스트는 틀린 문항을 안 보여 줌 (2026-10-22 사용자). 단풀반 월말은 보여 줌 (2026-10-31 사용자).  prac: 단풀반 EJU 기출 — 아직 안 냈으면 이 줄 안에서 바로 답안 입력 (2026-10-26 사용자) */
-  function testItem(t, extra, noDate, noWrong, prac) {
+  /** 틀린 문항은 개념반·단풀반 월말까지 모두 보여 줌 (2026-12-27 선생님 — 개념반 월말을 숨기던 10-22 규칙은 없앰).  prac: 단풀반 EJU 기출 — 아직 안 냈으면 이 줄 안에서 바로 답안 입력 (2026-10-26 사용자) */
+  function testItem(t, extra, noDate, prac) {
     // 시안 ②: 이름 아래 작은 줄에 날짜 · 등수, 오른쪽에 점수 크게
     var sub = [];
     var dd = t.at || (t.score !== null && t.at === undefined ? t.date : '');   // 성적 입력일 (옛 서버면 시험일)
@@ -512,7 +512,7 @@
     if (t.cum && my !== null) cells.push(st('누적 평균', t.cum.pct + '%', t.cum.n + '명'));   // 내가 아직 안 본 시험에는 안 붙임 (2026-10-26 사용자)
     if (t.conv !== null) cells.push(st('환산점수', t.conv, t.convAvg !== null ? ban + ' 평균 ' + Math.round(t.convAvg) : ''));
     if (cells.length) h += '<div class="stats">' + cells.join('') + '</div>';
-    if (!noWrong) h += wrongBlock(t);
+    h += wrongBlock(t);
     if (prac && t.score === null) h += '<div class="upbox"></div>';
     return h + '</div>';
   }
@@ -675,9 +675,9 @@
         ms.forEach(function (m) {
           var l = all.filter(function (x) { return x.t.month === m; }), pi = '';
           if (canP && m === pm && !l.some(function (x) { return /EJU 기출/.test(x.t.label); }))   // 이번 달 기출이 아직 시험으로 등록 안 됐으면 입력할 줄을 먼저 보여 줌 (낼 때 서버가 등록)
-            pi = testItem({ id: '', month: pm, kind: '소테스트', label: s + ' EJU 기출', date: '', total: 0, score: null, avg: null, n: 0, rank: null, conv: null, convAvg: null, wrong: [], cum: null }, null, true, false, s + '|' + k);
+            pi = testItem({ id: '', month: pm, kind: '소테스트', label: s + ' EJU 기출', date: '', total: 0, score: null, avg: null, n: 0, rank: null, conv: null, convAvg: null, wrong: [], cum: null }, null, true, s + '|' + k);
           c2 += '<h3 class="mhd">' + esc(m ? monthLabel(m) : '') + '</h3>' + l.map(function (x) {
-            return testItem(x.t, null, false, k !== '단풀' && (x.t.kind === '월말테스트' || /월말/.test(x.t.label)), canP && /EJU 기출/.test(x.t.label) && x.t.month === pm ? s + '|' + k : '');
+            return testItem(x.t, null, false, canP && /EJU 기출/.test(x.t.label) && x.t.month === pm ? s + '|' + k : '');
           }).join('') + pi;
         });
         return c2 + '</div>';
@@ -685,7 +685,7 @@
       var list = all.filter(function (x) { return x.t.month === tmSel; });
       var pracItems = '';
       if (canP && tmSel === pm && !list.some(function (x) { return /EJU 기출/.test(x.t.label); }))   // 이번 달 기출이 아직 시험으로 등록 안 됐으면 입력할 줄을 먼저 보여 줌 (낼 때 서버가 등록)
-        pracItems = testItem({ id: '', month: pm, kind: '소테스트', label: s + ' EJU 기출', date: '', total: 0, score: null, avg: null, n: 0, rank: null, conv: null, convAvg: null, wrong: [], cum: null }, null, true, false, s + '|' + k);
+        pracItems = testItem({ id: '', month: pm, kind: '소테스트', label: s + ' EJU 기출', date: '', total: 0, score: null, avg: null, n: 0, rank: null, conv: null, convAvg: null, wrong: [], cum: null }, null, true, s + '|' + k);
       var c = '<div class="card"><h2>' + (real ? '' : '<i class="kdot" style="background:' + toneOf(k, s) + '"></i>') + esc(ttl) + ' <span class="meta">' + esc(tmSel ? monthLabel(tmSel) : '') + '</span></h2>';
       var rm = real && view.realMonth && view.realMonth[tmSel];   // 실전반: 이 달 환산점수 평균·등수 (D·E 합쳐서)
       if (rm) c += '<p class="mlbl">이 달 종합 · 환산점수</p><div class="stats mstats">' +
@@ -693,7 +693,7 @@
         '<div class="st"' + topAttr(rm.top, '이 달 1~5등 · 환산점수 평균', 0) + '><span>등수</span><b>' + rm.rank + '등</b><em>' + rm.n + '명 중</em></div>' +
         '<div class="st"><span>실전반 평균</span><b>' + rm.classAvg + '</b><em>' + (rm.avg - rm.classAvg >= 0 ? '+' : '') + Math.round((rm.avg - rm.classAvg) * 10) / 10 + '</em></div></div>';
       c += list.length || pracItems ? list.map(function (x) {
-        return testItem(x.t, null, real, !real && k !== '단풀' && (x.t.kind === '월말테스트' || /월말/.test(x.t.label)), canP && /EJU 기출/.test(x.t.label) && x.t.month === pm ? s + '|' + k : '');
+        return testItem(x.t, null, real, canP && /EJU 기출/.test(x.t.label) && x.t.month === pm ? s + '|' + k : '');
       }).join('') + pracItems : '<p class="empty">이 달에는 ' + esc(ttl) + ' 기록이 없어요.</p>';
       return c + '</div>';
     }

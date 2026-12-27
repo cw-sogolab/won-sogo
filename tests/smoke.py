@@ -34,7 +34,7 @@ with sync_playwright() as p:
         check('3주차 숙제' in txt or '3주차 일문일답' in txt, '숙제 목록 표시')
         check(('1등' in txt or '2등' in txt or '3등' in txt) and ('명 중' in txt or '등 /' in txt), '시험마다 내 등수')
         dp = pg.evaluate("[...document.querySelectorAll('#panel .kgrp .item')].filter(c => c.closest('.kgrp').querySelector('.kh').innerText.includes('단풀반') && c.querySelector('b').innerText.includes('월말')).map(c => c.innerText).join('|')")
-        check(dp and '경제 월말' in dp and '틀린 문항' not in dp, '단풀·개념 월말은 틀린 문항 안 보임')
+        check(dp and '경제 월말' in dp and '틀린 문항' in dp, '월말도 틀린 문항 보임')
         pg.click('#panel button[data-hw="H3"]')
         if pg.get_attribute('#ph', 'multiple') is not None: pg.set_input_files('#ph', [str(tmp), str(tmp2)])
         else:   # 카메라 버튼: 한 장씩 찍어 쌓기
