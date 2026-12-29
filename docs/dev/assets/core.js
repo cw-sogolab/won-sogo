@@ -170,6 +170,8 @@ var Core = (function () {
    * 화면이 사진을 17×16 회색으로 줄여 옆 칸과 밝기를 비교한 256비트(16진수 64자) 지문을 보냄.
    * 같은 사진을 다시 보내거나 카톡으로 받아 올리면 거의 같고(몇 비트 차이), 새로 찍은 사진은 수십 비트 넘게 다름. */
   var DUP_BITS = 20;
+  /* 다른 학생 사진과 비교할 때는 더 엄격하게 (2026-12-29): 같은 PDF 쪽에 각자 필기한 스크린샷은 인쇄가 같아 15~20비트밖에 안 다름. 시험: 다른 필기 최소 14, 같은 사진 다시 저장 0~10 */
+  var DUP_BITS_OTHER = 10;
   function hashDist(a, b) {
     a = S(a); b = S(b);
     if (!/^[0-9a-f]{64}$/.test(a) || !/^[0-9a-f]{64}$/.test(b)) return 999;
@@ -252,7 +254,7 @@ var Core = (function () {
     LETTERS: LETTERS, normCode: normCode, isValidCode: isValidCode, luhnOk: luhnOk, withCheck: withCheck, codeProblem: codeProblem, fmtCode: fmtCode, genCode: genCode,
     cleanAnswers: cleanAnswers, cleanKey: cleanKey, padAnswers: padAnswers,
     grade: grade, mean: mean, parseRoster: parseRoster, matchClass: matchClass, monthOf: monthOf, dateOf: dateOf, baseName: baseName, S: S,
-    classDays: classDays, lessons: lessons, nextMonth: nextMonth, hwDue: hwDue, fmtDue: fmtDue, hashDist: hashDist, sameHash: sameHash, DUP_BITS: DUP_BITS, equate: equate
+    classDays: classDays, lessons: lessons, nextMonth: nextMonth, hwDue: hwDue, fmtDue: fmtDue, hashDist: hashDist, sameHash: sameHash, DUP_BITS: DUP_BITS, DUP_BITS_OTHER: DUP_BITS_OTHER, equate: equate
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Core;

@@ -382,6 +382,22 @@ t('같은 사진: 같은 숙제는 다시 저장 안 함, 내 다른 숙제는 �
   assert.ok(X('hwPhoto', { code: 'FH109318', hw: hws[0].id, order: 2, b64: '/9j/AAAA', hash: B }).ok, '다른 사진은 그냥');
   assert.strictEqual(X('bootstrap', { token: tk }).data.photoWarns.filter(x => x.code === 'FH109318').length, 1);
 });
+t('다른 학생과 비교는 10비트까지만: 같은 PDF 쪽에 각자 필기한 스크린샷(15비트 차이)은 ⚠ 없음, 내 사진끼리는 20비트 그대로', () => {
+  const e = Mock.seed(Mock.createEnv()), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
+  const tk = X('adminLogin', { password: 'demo', dev: 'd' }).data.token;
+  const hw = X('bootstrap', { token: tk }).data.homework.filter(h => h.cls === 'GN-HM')[0].id;
+  const A = 'f'.repeat(64), D10 = 'f'.repeat(61) + '3' + '00', D11 = 'f'.repeat(61) + '1' + '00', D15 = 'f'.repeat(60) + '1000';
+  assert.deepStrictEqual([D10, D11, D15].map(h => Core.hashDist(A, h)), [10, 11, 15]);
+  const warns = () => X('bootstrap', { token: tk }).data.photoWarns.filter(x => x.code === 'FH109318').length;
+  const put = (code, hash) => X('hwPhoto', { code, hw, order: 1, b64: '/9j/AAAA', hash });
+  assert.ok(put('TR520615', A).ok);
+  assert.strictEqual(put('TR520615', D15).data.dup, 'same', '내 사진끼리는 20비트');
+  const w0 = warns();
+  for (const [h, n] of [[D15, 0], [D11, 0], [D10, 1]]) {
+    e._tables['숙제사진'] = e._tables['숙제사진'].filter(r => r['번호'] !== 'FH109318');
+    assert.ok(put('FH109318', h).ok); assert.strictEqual(warns() - w0, n, h.slice(-4));
+  }
+});
 t('숙제 제출은 로그인 열쇠로만 (번호만으로는 안 됨), 열쇠가 없으면 다시 로그인 요청', () => {
   const e = Mock.seed(Mock.createEnv()), R = (a, p) => Logic.handle(e, a, p);
   const byCode = R('hwPhoto', { code: 'TR520615', hw: 'H3', order: 1, b64: '/9j/AAAA' });
