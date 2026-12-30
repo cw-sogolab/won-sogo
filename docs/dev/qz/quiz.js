@@ -799,6 +799,23 @@ function itemId(setId, it){ return it.n ? "P"+String(it.n).padStart(2,"0") : it.
 function itemName(it){ return it.n ? it.ja : (it.ko || it.q || it.ja); }
 function itemLabel(it){ const t = it.n ? it.ko : it.fh ? it.ko+" — "+it.fh : (it.ko || it.q || it.ja); return t.length>42 ? t.slice(0,40)+"…" : t; }
 
+/* 문항 → 단원 번호 (2026-12-30): 실전 시험지 「문항단원」과 같은 번호(ECO-003 꼴). 개념·연표는 data.js 의 sec, 지리는 문항 종류로 정함. 없으면 "" */
+const REG_SEC = {"동아시아":"GEO-016","동남아시아":"GEO-016","남·중앙아시아":"GEO-016","서아시아":"GEO-016","유럽":"GEO-017","아프리카":"GEO-018","북아메리카":"GEO-019","남아메리카":"GEO-019","오세아니아":"GEO-020"};
+const WS_SEC = {"인구":"GEO-009","면적":"GEO-001","식량자급률":"ECO-023"};
+function itemSec(it){
+  if(!it) return "";
+  if(it.sec) return it.sec;                          // 개념(기출) · 일본 연표 · 세계 연표
+  if(it.n) return "GEO-013";                         // 토도부현(8지방·특징·현청소재지)
+  const id = String(it.id||"");
+  if(/^L\d{3}$/.test(id)) return "GEO-013";          // 일본 지형
+  if(/^GF?\d/.test(id)) return REG_SEC[(it.base||it).reg] || "";   // 나라 위치·수도·특징 → 지역별 단원
+  if(/^CL/.test(id)) return "GEO-006";               // 기후 그래프
+  if(/^LL/.test(id)) return "GEO-001";               // 위경도
+  if(/^WL/.test(id)) return it.t==="해류" ? "GEO-006" : "GEO-005";   // 세계 지형
+  if(/^WS/.test(id)) return it.cat==="경제" ? (/무역/.test(it.item) ? "ECO-026" : "ECO-009") : (WS_SEC[it.cat] || "GEO-011");   // 주요 통계
+  return "";
+}
+
 function planSet(set, n, seed){
   if(set.review){
     const r = rngFrom(seed);
@@ -848,7 +865,7 @@ function buildQ(set, plan, seed, lang){
 /* 서버 채점 (2026-12-01): 서버(supabase/functions/api-dev/qgen.js)가 이 파일을 화면 없이 읽어 같은 시드로 문제를 다시 만들고 첫 시도 답을 채점함.
    KQ_SERVER 일 때는 문제 만드는 부분까지만 읽고 여기서 멈춤 — 이 줄 위에는 화면(document·location 등)을 쓰는 코드를 두지 말 것 */
 const QSEED = (seed, idx, tries) => seed + idx*7919 + tries*104729;   // 문항 하나의 시드 (서버와 같은 식)
-if(window.KQ_SERVER){ window.KQ_GEN = { setById, planSet, buildQ, QSEED }; return; }
+if(window.KQ_SERVER){ window.KQ_GEN = { setById, planSet, buildQ, QSEED, itemSec }; return; }
 
 /* ───────── 상태 ───────── */
 const params = new URLSearchParams(location.search);
