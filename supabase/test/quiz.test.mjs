@@ -181,6 +181,19 @@ assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일�
   st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'c-pol', n: 10 }, NOW);
   r = await quiz.log(q, { rid: 'AB123450', cls: '화목반', setName: 'x', first: 10, n: 10, attempt: st.id, ans: [] }, NOW); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 다른 번호의 시도는 못 씀');
   r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 5, n: 5 }, new Date('2026-12-02T07:00:00+09:00')); assert.deepStrictEqual(r, { ok: false, error: 'attempt' }); ok('서버 채점: 시도 없는 기록은 안 받음');
+  // 약한 단원 먼저 (2026-12-30)
+  {
+    const all = G.setById('all'), key = pl => (pl.sid || '') + '|' + (pl.it.n || pl.it.id), W = ['GEO-013', 'SOC-001'];
+    assert.deepStrictEqual(G.planSet(all, 20, 777).map(key), G.planSet(all, 20, 777, []).map(key)); ok('약한 단원: 없으면 예전과 같은 문제');
+    const share = wk => { let k = 0, n = 0; for (let s = 1; s <= 40; s++) G.planSet(all, 20, s * 7919, wk).forEach(pl => { n++; if (W.includes(G.itemSec(pl.it))) k++; }); return k / n; };
+    const s0 = share(null), s1 = share(W); assert.ok(s1 > s0 * 1.15, '약한 단원 문항 비율이 늘어야 함: ' + s0.toFixed(3) + ' → ' + s1.toFixed(3)); ok('약한 단원: 그 단원 문항이 더 자주 나옴 (' + Math.round(s0 * 100) + '% → ' + Math.round(s1 * 100) + '%)');
+    let asked = ''; const weakOf = async code => { asked = code; return ['GEO-013', 'SOC-001', '이상한 값']; };
+    st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 20 }, NOW, null, weakOf); assert.strictEqual(st.weak, undefined); assert.strictEqual(asked, ''); ok('약한 단원: 옛 화면(wk 없음)에는 주지 않음');
+    st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 20, wk: 1 }, NOW, null, weakOf); assert.deepStrictEqual(st.weak, W); assert.strictEqual(asked, 'KM482919'); ok('약한 단원: 아는 화면에는 단원 번호만 걸러서 줌');
+    const right2 = G.planSet(all, 20, st.seed, st.weak).map((pl, i) => { const x = G.buildQ(all, pl, G.QSEED(st.seed, i, 1)); return x.order ? x.correctOrder.join('.') : String(x.answer); });
+    r = await quiz.log(q, { rid: 'KM482919', cls: '화목반', setName: 'x', first: 0, n: 20, attempt: st.id, ans: right2 }, NOW); assert.deepStrictEqual(r, { ok: true }); assert.strictEqual((await last()).f, '20/20'); ok('약한 단원: 서버가 같은 약한 단원으로 다시 만들어 채점');
+    st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 20, wk: 1 }, NOW, null, async () => { throw new Error('x'); }); assert.ok(st.ok && st.weak === undefined); ok('약한 단원: 계산이 실패해도 시작은 됨');
+  }
   assert.deepStrictEqual(await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'nope', n: 10 }, NOW), { ok: false, error: 'set' }); assert.deepStrictEqual(await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 500 }, NOW), { ok: false, error: 'set' }); ok('서버 채점: 없는 범위·너무 많은 문항은 거절');
 }
 // 원외생 임시 코드 (2026-12-01): who 가 guest 로 알려 주고, 24시간 지나면 expired · 이름으로는 잇지 않음

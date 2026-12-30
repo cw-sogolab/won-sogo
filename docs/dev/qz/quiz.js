@@ -816,17 +816,22 @@ function itemSec(it){
   return "";
 }
 
-function planSet(set, n, seed){
+/* 약한 단원 먼저 (2026-12-30): 서버가 시작할 때 준 내 약한 단원(weak = ["ECO-003", …])의 문항은 뽑힐 비율이 WEAK_BOOST 배.
+   weak 가 없으면 예전과 한 글자도 다르지 않게 뽑음. 서버 채점도 같은 weak 로 다시 만듦(시도에 같이 기억) */
+const WEAK_BOOST = 3;
+function planSet(set, n, seed, weak){
+  const wk = Array.isArray(weak) && weak.length ? new Set(weak) : null;
+  const wOf = wk ? (it => set.w(it) * (wk.has(itemSec(it)) ? WEAK_BOOST : 1)) : set.w;
   if(set.review){
     const r = rngFrom(seed);
     return shuffle(set.review, r).slice(0, n).map(({it,sid})=>{ const own=setById(sid);
       const pl = planSet({...own, uniq:null, w:()=>1, pool:()=>[it]}, 1, Math.floor(r()*1e9))[0];
       return {...pl, sid}; });
   }
-  if(set.composite) return planComposite(set, n, seed);
+  if(set.composite) return planComposite(set, n, seed, weak);
   const r = rngFrom(seed);
   const pool = set.pool();
-  let items = weightedSample(pool, set.w, Math.min(set.uniq? n*4 : n, pool.length), r);
+  let items = weightedSample(pool, wOf, Math.min(set.uniq? n*4 : n, pool.length), r);
   if(set.uniq){ const seen=new Set(); items = items.filter(it=>{ const k=set.uniq(it); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); }
   return items.map(it=>{
     let kind;
@@ -837,7 +842,7 @@ function planSet(set, n, seed){
     return {it, kind};
   });
 }
-function planComposite(set, n, seed){
+function planComposite(set, n, seed, weak){
   const r = rngFrom(seed);
   // 부분별 문항 수: 비율대로 나누고 남는 건 소수점이 큰 쪽부터
   const raw = set.composite.map(p=>p.share*n), q = raw.map(Math.floor);
@@ -849,7 +854,7 @@ function planComposite(set, n, seed){
     for(let k=0;k<q[pi];k++){
       const sub = weightedSample(subs, s=>part.wts? (part.wts[s.id]||0) : s.size? s.size() : s.pool().length, 1, r)[0];   // wts가 있으면 그 비율, 없으면 문항 수 비례
       const cand = sub.pool().filter(it=>!used.has(itemId(sub.id,it)) && !(sub.uniq && used.has("u:"+sub.id+":"+sub.uniq(it))) && !(sub.id.startsWith("w-") && it.jp && hasJH));   // 통합본: 일본연표에 있는 사건은 세계연표 쪽에서 빼서 중복 방지
-      const pl = planSet({...sub, pool:()=>cand}, 1, Math.floor(r()*1e9))[0];
+      const pl = planSet({...sub, pool:()=>cand}, 1, Math.floor(r()*1e9), weak)[0];
       if(!pl) continue;
       used.add(itemId(sub.id, pl.it)); if(sub.uniq) used.add("u:"+sub.id+":"+sub.uniq(pl.it)); out.push({...pl, sid:sub.id});
     }
@@ -1139,11 +1144,12 @@ async function startQuiz(practice){
   const lang = langFor(practice);
   const disp = me.nm, rid = me.guest? me.nm : me.id;   // 화면엔 가린 이름, 기록엔 일련번호(원외생은 쓴 이름)
   // 서버 채점 (2026-12-01): 시드는 서버가 정해 줌(기록할 때 서버가 같은 문제를 다시 만들어 첫 시도 답을 채점). 서버에 못 닿으면 기기에서 정함(기록은 「미검증」)
-  const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice});
+  const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice, wk:1});   // wk:1 = 약한 단원 가중을 아는 화면(옛 화면에는 서버가 주지 않음)
   if(att && att.err){ alert(att.err); return; }   // 허브: 번호로 로그인한 브라우저에서만 시작 (2026-12-02 선생님)
   const seed = att ? att.seed : hashStr(today()+"|"+set.id+"|"+rid+"|"+Date.now());
-  const plans = planSet(set, nWant, seed);
-  S = { set, lang, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
+  const weak = att && Array.isArray(att.weak) ? att.weak : [];
+  const plans = planSet(set, nWant, seed, weak);
+  S = { set, lang, weak, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
         round:1, queue:plans.map((_,i)=>i), pos:0, next:[], cleared:new Set(), firstOk:new Set(), firstWrong:[],
         streak:{}, tries:{}, startAt:Date.now(), done:false, q:null, sel:[] };
   loadQ(); go("quiz");
@@ -1162,7 +1168,7 @@ async function quizAttempt(p){
     const r = await fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizStart",payload:{...p, env:DEV?"dev":"prod"}}),signal:ac?ac.signal:undefined}).then(x=>x.json());
     clearTimeout(tm);
     if(r && r.error==="login") return {err:"이 브라우저에서는 퇴근 미션을 시작할 수 없어요. 내 번호로 들어갈 수 있는 브라우저에서 해 주세요. (안 되면 선생님께 말해 주세요)"};
-    if(r && r.ok && r.id && Number.isInteger(r.seed)) return {id:r.id, seed:r.seed};
+    if(r && r.ok && r.id && Number.isInteger(r.seed)) return {id:r.id, seed:r.seed, weak:Array.isArray(r.weak)? r.weak.filter(x=>typeof x==="string") : []};
     return window.HUB ? {err:"지금은 퇴근 미션을 시작할 수 없어요. 잠시 뒤 다시 눌러 주세요."} : null;
   }catch(e){ return window.HUB ? {err:"인터넷 연결을 확인하고 다시 눌러 주세요."} : null; }
   finally{ starting=false; }
@@ -1349,6 +1355,12 @@ function renderTicket(){   // 퇴근증 = 시안 A 「클레이 카드」(2026-1
     <div class="tk-links"><button class="linkbtn" id="to-mine">내 기록 보기</button><button class="linkbtn" id="again">처음 화면으로</button></div>
   </div>`;
 }
+// 약한 단원 먼저(2026-12-30): 이번 판에 내 약한 단원 문항이 몇 개 섞였는지 한 줄 (연습 결과에만)
+function weakLine(){
+  if(!S.weak || !S.weak.length || S.set.review) return "";
+  const k = S.plans.filter(pl=>S.weak.includes(itemSec(pl.it))).length;
+  return k? `<div class="muted" style="font-size:13px">시험에서 약했던 단원 문제가 ${k}개 섞여 나왔어요.</div>` : "";
+}
 function renderResult(){
   let growth = "이 범위 첫 기록이에요";
   if(S.prev){ const d=S.firstOk.size-S.prev.first; growth = d>0? `지난번 ${S.prev.first}/${S.prev.n} → <span class="up">+${d}</span>` : d===0? `지난번과 같아요 (${S.prev.first}/${S.prev.n})` : `지난번 ${S.prev.first}/${S.prev.n}`; }
@@ -1358,7 +1370,7 @@ function renderResult(){
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="prac-tag">${S.set.review?"오답 복습":"연습"}${S.lang==="ja"?" · 日本語":""}</span><span class="muted" style="font-size:12px">${korDate(new Date(S.endAt))}</span></div>
       <div><span class="chip" style="--c:${SUBJ[S.set.subj][1]}">${esc(S.set.group)}</span></div>
       <h1 style="font-size:22px">${esc(S.set.name)} 다 맞혔어요</h1>
-      <div class="muted" style="font-size:13px">${esc(mixLine())}</div>
+      <div class="muted" style="font-size:13px">${esc(mixLine())}</div>${weakLine()}
       <div class="t-grid">
         <div class="f"><span>이름</span><b>${esc(S.name)}</b></div>
         <div class="f mono"><span>시도 횟수</span><b>${S.round}회</b></div>

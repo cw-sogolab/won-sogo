@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <title>[개발판] 퇴근 미션 화면 시험</title>
 <!-- 허브 없이 퇴근 미션 학생 화면만 확인하는 시험 페이지. 서버로는 아무것도 보내지 않음(fetch 가짜), 학생은 가상 인물.
-     ?view=entry|practice|quiz|wrong|lock|lap|ticket|result|rank|mine  ?theme=light|dark  ?nochar=1(캐릭터 끈 학생)  ?nomongle=1(몽글이 없을 때 대체) -->
+     ?view=entry|practice|quiz|wrong|lock|lap|ticket|result|rank|mine  ?weak=GEO-013,SOC-001(약한 단원 먼저)  ?theme=light|dark  ?nochar=1(캐릭터 끈 학생)  ?nomongle=1(몽글이 없을 때 대체) -->
 <script>
 var P=new URLSearchParams(location.search);
 document.documentElement.setAttribute('data-theme', P.get('theme')==='dark'?'dark':'light');
@@ -52,7 +52,7 @@ var RANK={ok:true, at:new Date().toISOString(), weekStart:W, monthStart:T.slice(
 var F0=window.fetch.bind(window);
 window.fetch=function(u,o){ u=String(u);
   if(/supabase|script\.google|docs\.google/.test(u)){ var pb={}; try{ pb=JSON.parse((o&&o.body)||'{}'); }catch(e){}
-    var body=/mode=rank/.test(u)? RANK : pb.action==='quizStart'? {ok:true,id:'t1',seed:777} : {ok:true};   // 서버 채점: 시드 777
+    var body=/mode=rank/.test(u)? RANK : pb.action==='quizStart'? (window.__lastStart=pb.payload, {ok:true,id:'t1',seed:777, weak:P.get('weak')? P.get('weak').split(',') : undefined}) : {ok:true};   // 서버 채점: 시드 777 · ?weak=GEO-013,SOC-001 = 약한 단원 먼저
     if(pb.action==='quizLog') window.__lastLog=pb.payload;
     return Promise.resolve(new Response(JSON.stringify(body),{status:200,headers:{'content-type':'application/json'}})); }
   return F0(u,o); };

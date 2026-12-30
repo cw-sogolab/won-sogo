@@ -98,6 +98,17 @@ async function backupDb() {
   return { file: name, bytes: gz.length, tables: BACKUP_TABLES.length, removed };
 }
 let rankMemo: { at: number; v: unknown } | null = null;
+// 퇴근 미션 「약한 단원 먼저」 (2026-12-30): 학생 번호 → 약한 단원 번호들. 성적 표를 통째로 읽어야 해서 학생마다 WEAK_MIN 분 기억(kv_cache wk:<번호>)
+const WEAK_MIN = 180;
+async function weakOf(code: string): Promise<string[]> {
+  const k = "wk:" + code;
+  const hit = await q("select v from public.kv_cache where k=$1 and exp>now()", [k]);
+  if (hit.length) { try { const a = JSON.parse(String(hit[0].v)); if (Array.isArray(a)) return a; } catch (_e) { /* 아래에서 다시 계산 */ } }
+  const list = (await run("weakUnits", {}, { fn: (env: unknown) => Logic.weakUnits(env, code) })) as string[];
+  const out = Array.isArray(list) ? list : [];
+  await q("insert into public.kv_cache(k,v,exp) values($1,$2,now()+make_interval(mins=>$3)) on conflict (k) do update set v=excluded.v, exp=excluded.exp", [k, JSON.stringify(out), WEAK_MIN]);
+  return out;
+}
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey", "access-control-allow-methods": "POST, OPTIONS" };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
@@ -119,7 +130,7 @@ Deno.serve(async (req) => {
   let body: { action?: string; payload?: Record<string, unknown> } = {};
   try { body = await req.json(); } catch { return json({ ok: false, error: "요청을 읽지 못했어요." }); }
   const action = String(body.action || ""), payload = body.payload || {};
-  if (action === "quizStart") { try { return json(await quiz.start(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 퇴근 미션 시작: 서버가 시드를 정함(서버 채점)
+  if (action === "quizStart") { try { return json(await quiz.start(q, payload as never, new Date(), await devOnly(), weakOf)); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 퇴근 미션 시작: 서버가 시드를 정함(서버 채점)
   if (action === "quizLog") { try { return json(await quiz.log(q, payload as never, new Date(), await devOnly())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }
   if (action === "quizMine") { try { return json(await quiz.mine(q, payload as never)); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 학생 본인 기록(내 기록 화면) — 번호는 로그인 열쇠에서
   if (action === "quizStats") { try { return json(await quiz.stats(q, String(payload.token || ""), await qaSet())); } catch (e) { console.error(e); return json({ ok: false, error: "server" }); } }   // 허브 강사 화면(관리자 토큰) — 응답 {ok,head,rows,at}

@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '8fec2a191d';
+  var VERSION = 'b97789e8a7';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -364,6 +364,22 @@ var Logic = (function () {
       return { id: id, subj: top, items: Object.keys(o.items).length, exams: Object.keys(o.exams).length, here: h, cum: c, flags: f };
     });
     return { kind: kind, month: month, tagged: tagged, untagged: untagged, min: UNIT_MIN, units: units };
+  }
+  /** 학생 한 명의 약한 단원 (퇴근 미션 개인화, 2026-12-30): 단원이 붙은 시험(반 종류 상관없이)의 내 문항별 기록을 단원으로 묶어,
+   *  WEAK_MIN(4)문항 이상 풀었고 정답률이 WEAK_RATE(60)% 미만인 단원을 낮은 순으로 WEAK_MAX(12)개까지. 빈칸은 틀린 것으로. → ['ECO-003', ...] */
+  var WEAK_MIN = 4, WEAK_RATE = 60, WEAK_MAX = 12;
+  function weakUnits(env, code) {
+    loadCore();
+    var norm = function (v) { return S(v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }, me = norm(code), P = papers(env), exOf = {}, U = {};
+    if (!me) return [];
+    exams(env).forEach(function (e) { if (!e.total) return; var u = unitsFor(P, e); if (u) exOf[e.id] = { e: e, u: u }; });
+    results(env).forEach(function (r) {
+      var x = exOf[r.exam]; if (!x || norm(r.code) !== me || r.score > x.e.total) return;
+      var v = itemVec(r, x.e); if (!v) return;
+      for (var i = 0; i < x.e.total; i++) { var id = x.u[i]; if (!id) continue; var o = U[id] || (U[id] = [0, 0]); if (v.x[i] === 1) o[0]++; o[1]++; }
+    });
+    return Object.keys(U).filter(function (id) { return U[id][1] >= WEAK_MIN && U[id][0] / U[id][1] * 100 < WEAK_RATE; })
+      .sort(function (a, b) { return U[a][0] / U[a][1] - U[b][0] / U[b][1] || U[b][1] - U[a][1] || (a < b ? -1 : 1); }).slice(0, WEAK_MAX);
   }
   function itemStats(D, id, only) {
     loadCore();
@@ -2040,6 +2056,6 @@ var Logic = (function () {
   var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'setExamUnits', 'deleteExam', 'addHomework', 'setMonthSubj',
     'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaPost', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
-  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, unitStats: unitStats, leftClass: leftClass, hwExams: hwAsExams };
+  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, unitStats: unitStats, weakUnits: weakUnits, leftClass: leftClass, hwExams: hwAsExams };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Logic;

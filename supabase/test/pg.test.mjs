@@ -223,5 +223,8 @@ console.log('  ok  오래된 사진 정리(파일 지움·표시)');
   assert.strictEqual((await pollCheck(q, { code: 'KM482919', poll: 1, tok: t0, dver: a.ver }, T)).same, false, '저장 뒤에는 새로 받음');
   console.log('  ok  성적 탭 갱신 빠른 길(DATA_VER · 열쇠 · 10분 칸)');
 }
+// 약한 단원 (2026-12-30): 서버(index.ts weakOf)가 쓰는 길 — 러너의 fn 으로 Logic.weakUnits 를 부르면 메모리판과 같은 결과
+{ const code = 'KM482919', r = await pg.run('weakUnits', {}, { fn: env => Logic.weakUnits(env, code) });
+  assert.ok(Array.isArray(r)); assert.deepStrictEqual(r, Logic.weakUnits(mem, code)); console.log('  ok  약한 단원: 러너로 읽은 결과 = 메모리판 (' + r.length + '개)'); }
 console.log('passes of last run', pg.stats.passes);
 console.log('PASS');

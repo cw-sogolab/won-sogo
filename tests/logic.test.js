@@ -621,6 +621,25 @@ t('문항 단원 저장(setExamUnits): 쉼표·띄어쓰기 입력, 빈칸 문�
   assert.ok(R('setExamUnits', { exam: 'MU', units: '' }).ok); assert.strictEqual(rows[0]['문항단원'], '');
   assert.ok(Logic.WRITES.includes('setExamUnits'));
 });
+t('약한 단원(weakUnits): 4문항 이상 풀고 60% 미만인 단원만 낮은 순, 반 종류 상관없이, 다른 학생·단원 없는 시험은 안 봄', () => {
+  const e = Mock.seed(Mock.createEnv()), T = e._tables, key = '1234123412341234';
+  T['시험지'].forEach(x => { x['문항단원'] = ''; });
+  const u = ['ECO-003', 'ECO-003', 'ECO-003', 'ECO-003', 'POL-002', 'POL-002', 'POL-002', 'POL-002', 'GEO-013', 'GEO-013', 'GEO-013', 'GEO-013', 'HIS-006', 'HIS-006', 'HIS-006', ''];
+  T['시험지'].push({ '시험지ID': 'WA', '반종류': '실전', '과목': '종합과목', '종류': '모의고사', '회차': '1', '이름': 'EJU 2014-1', '문항수': '16', '정답': key, '출처': '', '문항과목': '', '문항단원': u.join(',') });
+  T['시험'].push({ '시험ID': 'W1', '반코드': 'SJ-D', '월': '2026-11', '종류': '모의고사', '이름': 'EJU 2014(1)', '문항수': '16', '정답': key, '시험일': '2026-11-03', '등록일': '' });
+  T['시험'].push({ '시험ID': 'W2', '반코드': 'SJ-D', '월': '2026-11', '종류': '모의고사', '이름': '단원 없는 시험', '문항수': '16', '정답': key, '시험일': '2026-11-04', '등록일': '' });
+  // ECO-003 0/4 · POL-002 2/4(50%) · GEO-013 3/4(75%) · HIS-006 0/3(3문항뿐) · 16번은 단원 없음
+  T['시험결과'].push({ '시험ID': 'W1', '번호': 'BD774119', '답안': '4321' + '1200' + '1230' + '4321', '맞은개수': '5', '틀린번호': '', '환산점수': '', '입력일': '' });
+  T['시험결과'].push({ '시험ID': 'W2', '번호': 'BD774119', '답안': '4321432143214321', '맞은개수': '0', '틀린번호': '', '환산점수': '', '입력일': '' });
+  T['시험결과'].push({ '시험ID': 'W1', '번호': 'CZ297510', '답안': key, '맞은개수': '16', '틀린번호': '', '환산점수': '', '입력일': '' });
+  // 답안 없이 틀린 번호만 있는 성적도 셈
+  T['시험결과'].push({ '시험ID': 'W1', '번호': 'JS603412', '답안': '', '맞은개수': '13', '틀린번호': '9,10,11', '환산점수': '', '입력일': '' });
+  assert.deepStrictEqual(Logic.weakUnits(e, 'BD774119'), ['ECO-003', 'POL-002']);
+  assert.deepStrictEqual(Logic.weakUnits(e, 'bd-774119'), ['ECO-003', 'POL-002'], '번호 표기가 달라도 같은 학생');
+  assert.deepStrictEqual(Logic.weakUnits(e, 'CZ297510'), [], '다 맞힌 학생은 없음');
+  assert.deepStrictEqual(Logic.weakUnits(e, ''), []);
+  assert.deepStrictEqual(Logic.weakUnits(e, 'JS603412'), ['GEO-013']);
+});
 t('단원별 정답률(unitStats)·문항 분석의 단원: 이 달·누적, 답안 없는 성적은 틀린 번호로, 빈칸은 틀림, QA·단원 없는 시험 제외', () => {
   const e = Mock.seed(Mock.createEnv()), T = e._tables, key = '12341234';
   const tk = Logic.handle(e, 'adminLogin', { password: 'demo', dev: 's' }).data.token, R = (a, p) => Logic.handle(e, a, Object.assign({ token: tk }, p));
