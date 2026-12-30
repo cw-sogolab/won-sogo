@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '4580408cbe';
+  var VERSION = '503ddd44c9';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -340,10 +340,12 @@ var Logic = (function () {
       if (!u) return;
       (D.papers || []).forEach(function (p) { if (!sj && labelKey(p.label) === labelKey(e.label) && p.subjs && p.subjs.length === e.total) sj = p.subjs; });
       exOf[e.id] = { e: e, u: u, sj: sj, lk: lk };
+      var isNow = e.month === month && (!only || e.cls === only);
       u.forEach(function (id, i) {
         if (!id) return;
-        var o = U[id] || (U[id] = { id: id, subj: {}, items: {}, exams: {}, here: [0, 0], cum: [0, 0] });
+        var o = U[id] || (U[id] = { id: id, subj: {}, items: {}, now: {}, exams: {}, here: [0, 0], cum: [0, 0] });
         o.items[lk + '#' + i] = 1; o.exams[lk] = 1;
+        if (isNow) o.now[lk + '#' + i] = 1;   // 고른 달(· 그 반) 시험에 나온 문항 수
         var nm = sj ? SUBJ_CODE[sj.charAt(i)] : ''; if (nm) o.subj[nm] = (o.subj[nm] || 0) + 1;
       });
     });
@@ -364,7 +366,7 @@ var Logic = (function () {
       Object.keys(o.subj).forEach(function (nm) { if (!top || o.subj[nm] > o.subj[top]) top = nm; });
       if (h.t >= UNIT_MIN && h.rate < ITEM_LOW) f.push('low');
       if (c.t >= UNIT_MIN && c.rate < ITEM_LOW) f.push('cumLow');
-      return { id: id, subj: top, items: Object.keys(o.items).length, exams: Object.keys(o.exams).length, here: h, cum: c, flags: f };
+      return { id: id, subj: top, now: Object.keys(o.now).length, items: Object.keys(o.items).length, exams: Object.keys(o.exams).length, here: h, cum: c, flags: f };
     });
     return { kind: kind, month: month, tagged: tagged, untagged: untagged, min: UNIT_MIN, units: units };
   }

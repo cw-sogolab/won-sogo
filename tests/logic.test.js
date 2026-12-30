@@ -639,6 +639,16 @@ t('이름·문항 수가 같은 개념·단풀 시험지(「경제 월말」): �
   assert.ok(Logic.handle(e, 'setExamUnits', { token: tk, exam: 'XG', units: Array(8).fill('ECO-005').join(',') }).ok);
   assert.deepStrictEqual(['X1', 'X2'].map(id => T['시험지'].find(x => x['시험지ID'] === id)['문항단원'].split(',')[0]), ['ECO-005', 'ECO-016']);
 });
+t('단원 집계: 고른 달·반 시험에 나온 문항 수(now)를 따로 셈', () => {
+  const D = { classes: [{ code: 'A', kind: '개념' }, { code: 'B', kind: '개념' }], students: [], qa: [],
+    papers: [{ label: '지리 월말', total: 2, key: '11', ban: '개념', units: 'GEO-001,GEO-002' }, { label: '정치 월말', total: 2, key: '22', ban: '개념', units: 'POL-001,GEO-001' }],
+    exams: [{ id: 'g', cls: 'A', month: '2026-11', label: '지리 월말', total: 2, key: '11' }, { id: 'p', cls: 'B', month: '2026-11', label: '정치 월말', total: 2, key: '22' }, { id: 'o', cls: 'A', month: '2026-08', label: '지리 월말', total: 2, key: '11' }],
+    results: [] };
+  const now = (month, ban) => Logic.unitStats(D, '개념', month, ban).units.filter(u => u.now).map(u => u.id + ':' + u.now);
+  assert.deepStrictEqual(now('2026-11', 'A'), ['GEO-001:1', 'GEO-002:1']);
+  assert.deepStrictEqual(now('2026-11', 'B'), ['GEO-001:1', 'POL-001:1']);
+  assert.deepStrictEqual(now('2026-12', 'A'), []);
+});
 t('약한 단원(weakUnits): 4문항 이상 풀고 60% 미만인 단원만 낮은 순, 반 종류 상관없이, 다른 학생·단원 없는 시험은 안 봄', () => {
   const e = Mock.seed(Mock.createEnv()), T = e._tables, key = '1234123412341234';
   T['시험지'].forEach(x => { x['문항단원'] = ''; });

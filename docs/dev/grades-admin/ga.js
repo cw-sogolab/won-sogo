@@ -1563,7 +1563,16 @@
   }
   /* ---------- 문항 분석: 시험 하나의 문항마다 이 반 정답률 vs 누적 정답률, 많이 고른 오답 (계산은 Logic.itemStats) ---------- */
   var itemKind = '', itemExam = '', itemSort = 'n', itemBan = '', itemType = 'exam';   // itemType: 'exam' = 시험 · 'hw' = 숙제 (2026-12-17) · 'unit' = 단원별 정답률 (2026-12-30)
-  var unitSort = 'c';   // 단원 보기 정렬: c = 누적 낮은 순 · h = 이 달 낮은 순 · n = 단원 번호순
+  var unitSort = 'h';   // 단원 보기 정렬: c = 누적 낮은 순 · h = 이 달 낮은 순 · n = 단원 번호순
+  var unitScope = 'now', unitBan = '';   // 개념·단풀반 단원 보기 (2026-12-30): now = 그 달에 열린 과목(반 하나씩) · all = 전체 누적
+  var UNIT_SUBJ = { ECO: '경제', POL: '정치', SOC: '현사', GEO: '지리', HIS: '역사' };
+  function unitSubj(u) { return u.subj || UNIT_SUBJ[u.id.slice(0, 3)] || ''; }
+  /** 그 달 그 반 종류에서 열린 반(과목) */
+  function unitBans() {
+    return D.classes.filter(function (c) { return c.kind === itemKind && subjIn(c.code, month); })
+      .map(function (c) { return { code: c.code, subj: subjIn(c.code, month), time: c.time }; })
+      .sort(function (a, b) { return a.code.localeCompare(b.code); });
+  }
   /** 단원 번호 → 이름 (서버 설정 UNIT_NAMES. 이름이 없으면 번호 그대로) */
   function unitName(id) { return id ? ((D.units || {})[id] || id) : ''; }
   function unitCell(id) { return id ? '<span title="' + esc(id) + '">' + esc(unitName(id)) + '</span>' : ''; }
@@ -1656,28 +1665,44 @@
   /** 단원별 정답률 (2026-12-30): 그 반 종류에서 단원이 붙은 시험 전부를 단원으로 묶어, 고른 달과 누적(모든 달)을 나란히. 낮은 순.
    *  응답이 적은 단원(서버 기준 A.min 미만)은 흐리게 — 한두 문항으로 단원을 판단하지 않게. */
   function unitView() {
-    var A = Logic.unitStats ? Logic.unitStats(D, itemKind, month) : null;
-    if (!A || !A.tagged) return blank(esc(itemKind) + '반에는 아직 단원이 붙은 시험이 없어요. 「시험」 탭 「등록된 시험」에서 「문항 단원」을 넣으면 여기에 단원별 정답률이 나와요.') + '</div>';
-    var rows = A.units.slice();
+    var split = itemKind !== '실전', now = split && unitScope === 'now', all_ = split && unitScope === 'all';
+    var bans = split ? unitBans() : [];
+    if (!bans.some(function (x) { return x.code === unitBan; })) unitBan = bans.length ? bans[0].code : '';
+    var ban = bans.filter(function (x) { return x.code === unitBan; })[0];
+    var h = !split ? '' : '<div class="seg" role="tablist" aria-label="이 달 과목·전체 누적" style="margin-top:8px">' + [['now', '이 달 과목'], ['all', '전체 누적']].map(function (o) { return '<button type="button" role="tab" data-uc="' + o[0] + '" aria-selected="' + (o[0] === unitScope) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    if (now && bans.length) h += '<div class="chiprow" aria-label="이 달 과목">' + bans.map(function (x) { return '<button type="button" class="tab" data-ub="' + esc(x.code) + '" aria-selected="' + (x.code === unitBan) + '">' + esc(x.subj) + (x.time ? '<small>' + esc(x.time) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+    if (now && !ban) return h + blank(esc(UI.monthLabel(month)) + ' ' + esc(itemKind) + '반에 열린 과목이 없어요. 달을 바꾸거나 「전체 누적」을 눌러 주세요.') + '</div>';
+    var A = Logic.unitStats ? Logic.unitStats(D, itemKind, month, now ? ban.code : '') : null;
+    if (!A || !A.tagged) return h + blank(esc(itemKind) + '반에는 아직 단원이 붙은 시험이 없어요. 「시험」 탭 「등록된 시험」에서 「문항 단원」을 넣으면 여기에 단원별 정답률이 나와요.') + '</div>';
+    var rows = now ? A.units.filter(function (u) { return u.now; }) : A.units.slice();
+    if (now && !rows.length) return h + blank(esc(UI.monthLabel(month)) + ' ' + esc(ban.subj) + ' 시험에는 아직 단원이 붙은 문항이 없어요.') + '</div>';
+    var sorts = all_ ? [['c', '누적 낮은 순'], ['n', '단원 번호순']] : now ? [['h', '이 달 낮은 순'], ['c', '누적 낮은 순'], ['n', '단원 번호순']] : [['c', '누적 낮은 순'], ['h', '이 달 낮은 순'], ['n', '단원 번호순']];
+    var sort = sorts.some(function (o) { return o[0] === unitSort; }) ? unitSort : sorts[0][0];
     function rate(x) { return x.rate === null ? 101 : x.rate; }
-    if (unitSort === 'c') rows.sort(function (a, b) { return (a.cum.t < A.min) - (b.cum.t < A.min) || rate(a.cum) - rate(b.cum) || a.id.localeCompare(b.id); });
-    if (unitSort === 'h') rows.sort(function (a, b) { return (a.here.t ? 0 : 1) - (b.here.t ? 0 : 1) || (a.here.t < A.min) - (b.here.t < A.min) || rate(a.here) - rate(b.here) || a.id.localeCompare(b.id); });
+    if (sort === 'c') rows.sort(function (a, b) { return (a.cum.t < A.min) - (b.cum.t < A.min) || rate(a.cum) - rate(b.cum) || a.id.localeCompare(b.id); });
+    if (sort === 'h') rows.sort(function (a, b) { return (a.here.t ? 0 : 1) - (b.here.t ? 0 : 1) || (a.here.t < A.min) - (b.here.t < A.min) || rate(a.here) - rate(b.here) || a.id.localeCompare(b.id); });
+    if (sort === 'n') rows.sort(function (a, b) { return a.id.localeCompare(b.id); });
     var hereAny = rows.some(function (u) { return u.here.t; });
     function cell(x, low) { return '<td class="num' + (low ? ' bad' : '') + (x.t && x.t < A.min ? ' few' : '') + '">' + (x.rate === null ? '-' : x.rate + '% <small class="meta">' + x.c + '/' + x.t + '</small>') + '</td>'; }
-    var h = '<div class="tiles four itiles">' +
-      '<div class="tile"><span>단원이 붙은 시험</span><b>' + A.tagged + '<small>개</small></b><em>' + (A.untagged ? '아직 안 붙은 시험 ' + A.untagged + '개' : '모든 시험에 붙어 있어요') + '</em></div>' +
-      '<div class="tile"><span>단원</span><b>' + rows.length + '<small>개</small></b><em>문항 ' + rows.reduce(function (n, u) { return n + u.items; }, 0) + '개</em></div>' +
-      '<div class="tile"><span>이 달 낮은 단원</span><b>' + rows.filter(function (u) { return u.flags.indexOf('low') >= 0; }).length + '<small>개</small></b><em>정답률 50% 미만 · 응답 ' + A.min + '개 이상</em></div>' +
-      '<div class="tile"><span>누적 낮은 단원</span><b>' + rows.filter(function (u) { return u.flags.indexOf('cumLow') >= 0; }).length + '<small>개</small></b><em>모든 달 · 나간 학생 포함</em></div></div></div>';
-    h += '<div class="card"><h2>단원별 정답률 <span class="meta">' + esc(UI.monthLabel(month)) + ' · ' + esc(itemKind) + '반 전체</span></h2>' +
-      '<div class="chiprow" aria-label="정렬">' + [['c', '누적 낮은 순'], ['h', '이 달 낮은 순'], ['n', '단원 번호순']].map(function (o) { return '<button type="button" class="tab" data-us="' + o[0] + '" aria-selected="' + (o[0] === unitSort) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="meta" style="margin-top:8px">맞힌 수 / 응답 수(학생 × 문항). 빈칸은 틀린 것으로 셈. 응답이 ' + A.min + '개가 안 되는 칸은 흐리게 보여요 — 문항이 적어서 단원 전체로 보기 어려워요.' + (hereAny ? '' : ' 이 달에는 단원이 붙은 시험 기록이 없어 누적만 나와요.') + '</p>' +
-      '<div class="tw" style="margin-top:10px"><table class="itab"><thead><tr><th>단원</th><th>과목</th><th class="num">문항</th><th class="num">시험</th><th class="num">이 달</th><th class="num">누적</th><th class="num">차이</th></tr></thead><tbody>' +
+    var qn = rows.reduce(function (n, u) { return n + (now ? u.now : u.items); }, 0);
+    var tHere = '<div class="tile"><span>이 달 낮은 단원</span><b>' + rows.filter(function (u) { return u.flags.indexOf('low') >= 0; }).length + '<small>개</small></b><em>정답률 50% 미만 · 응답 ' + A.min + '개 이상</em></div>';
+    var tCum = '<div class="tile"><span>누적 낮은 단원</span><b>' + rows.filter(function (u) { return u.flags.indexOf('cumLow') >= 0; }).length + '<small>개</small></b><em>모든 달 · 나간 학생 포함</em></div>';
+    var tUnit = '<div class="tile"><span>' + (now ? '이 달 시험에 나온 단원' : '단원') + '</span><b>' + rows.length + '<small>개</small></b><em>문항 ' + qn + '개</em></div>';
+    var tExam = '<div class="tile"><span>단원이 붙은 시험</span><b>' + A.tagged + '<small>개</small></b><em>' + (A.untagged ? '아직 안 붙은 시험 ' + A.untagged + '개' : '모든 시험에 붙어 있어요') + '</em></div>';
+    h += '<div class="tiles four itiles">' + (now ? tUnit + tHere + tCum : all_ ? tExam + tUnit + tCum : tExam + tUnit + tHere + tCum) + '</div></div>';
+    var title = now ? UI.monthLabel(month) + ' · ' + itemKind + '반 ' + ban.subj : all_ ? '전체 누적 · ' + itemKind + '반' : UI.monthLabel(month) + ' · ' + itemKind + '반 전체';
+    var note = '맞힌 수 / 응답 수(학생 × 문항). 빈칸은 틀린 것으로 셈. 응답이 ' + A.min + '개가 안 되는 칸은 흐리게 보여요 — 문항이 적어서 단원 전체로 보기 어려워요.' +
+      (now ? ' 「이 달」은 이 반의 이 달 시험, 「누적」은 ' + itemKind + '반의 모든 달이에요.' + (hereAny ? '' : ' 이 달 기록이 아직 없어 누적만 나와요.') : all_ ? ' ' + itemKind + '반의 모든 달 · 모든 과목이에요.' : (hereAny ? '' : ' 이 달에는 단원이 붙은 시험 기록이 없어 누적만 나와요.'));
+    h += '<div class="card"><h2>단원별 정답률 <span class="meta">' + esc(title) + '</span></h2>' +
+      '<div class="chiprow" aria-label="정렬">' + sorts.map(function (o) { return '<button type="button" class="tab" data-us="' + o[0] + '" aria-selected="' + (o[0] === sort) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="meta" style="margin-top:8px">' + note + '</p>' +
+      '<div class="tw" style="margin-top:10px"><table class="itab"><thead><tr><th>단원</th>' + (now ? '' : '<th>과목</th>') + '<th class="num">문항</th>' + (now ? '' : '<th class="num">시험</th>') + (all_ ? '' : '<th class="num">이 달</th>') + '<th class="num">누적</th>' + (all_ ? '' : '<th class="num">차이</th>') + '</tr></thead><tbody>' +
       rows.map(function (u) {
         var g = u.here.rate !== null && u.cum.rate !== null && u.cum.t > u.here.t ? Math.round((u.here.rate - u.cum.rate) * 10) / 10 : null;
-        return '<tr class="' + (u.flags.length ? 'flag' : '') + '"><td class="ucell"><b>' + esc(unitName(u.id)) + '</b>' + (unitName(u.id) !== u.id ? ' <small class="meta">' + esc(u.id) + '</small>' : '') + '</td><td>' + esc(u.subj) + '</td><td class="num">' + u.items + '</td><td class="num">' + u.exams + '</td>' +
-          cell(u.here, u.flags.indexOf('low') >= 0) + cell(u.cum, u.flags.indexOf('cumLow') >= 0) +
-          '<td class="num' + (g !== null && g <= -15 ? ' bad' : g !== null && g >= 0 ? ' good' : '') + '">' + (g === null ? '' : (g > 0 ? '+' : '') + g) + '</td></tr>';
+        var flag = all_ ? u.flags.indexOf('cumLow') >= 0 : u.flags.length;
+        return '<tr class="' + (flag ? 'flag' : '') + '"><td class="ucell"><b>' + esc(unitName(u.id)) + '</b>' + (unitName(u.id) !== u.id ? ' <small class="meta">' + esc(u.id) + '</small>' : '') + '</td>' + (now ? '' : '<td>' + esc(unitSubj(u)) + '</td>') + '<td class="num">' + (now ? u.now : u.items) + '</td>' + (now ? '' : '<td class="num">' + u.exams + '</td>') +
+          (all_ ? '' : cell(u.here, u.flags.indexOf('low') >= 0)) + cell(u.cum, u.flags.indexOf('cumLow') >= 0) +
+          (all_ ? '' : '<td class="num' + (g !== null && g <= -15 ? ' bad' : g !== null && g >= 0 ? ' good' : '') + '">' + (g === null ? '' : (g > 0 ? '+' : '') + g) + '</td>') + '</tr>';
       }).join('') + '</tbody></table></div></div>';
     return h;
   }
@@ -1702,6 +1727,8 @@
     all('#ga-view [data-ib]').forEach(function (b) { b.onclick = function () { itemBan = b.getAttribute('data-ib'); vItem(); }; });
     all('#ga-view [data-is]').forEach(function (b) { b.onclick = function () { itemSort = b.getAttribute('data-is'); vItem(); }; });
     all('#ga-view [data-us]').forEach(function (b) { b.onclick = function () { unitSort = b.getAttribute('data-us'); vItem(); }; });
+    all('#ga-view [data-uc]').forEach(function (b) { b.onclick = function () { unitScope = b.getAttribute('data-uc'); unitSort = unitScope === 'now' ? 'h' : 'c'; vItem(); }; });
+    all('#ga-view [data-ub]').forEach(function (b) { b.onclick = function () { unitBan = b.getAttribute('data-ub'); vItem(); }; });
     var sel = $('#ga-iE'); if (sel) sel.onchange = function () { itemExam = sel.value; itemBan = ''; vItem(); };
   }
 
