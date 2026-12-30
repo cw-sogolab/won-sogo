@@ -799,18 +799,60 @@ function itemId(setId, it){ return it.n ? "P"+String(it.n).padStart(2,"0") : it.
 function itemName(it){ return it.n ? it.ja : (it.ko || it.q || it.ja); }
 function itemLabel(it){ const t = it.n ? it.ko : it.fh ? it.ko+" — "+it.fh : (it.ko || it.q || it.ja); return t.length>42 ? t.slice(0,40)+"…" : t; }
 
-function planSet(set, n, seed){
+/* 문항 → 단원 번호 (2026-12-30): 실전 시험지 「문항단원」과 같은 번호(ECO-003 꼴). 개념·연표는 data.js 의 sec, 지리는 문항 종류로 정함. 없으면 "" */
+const REG_SEC = {"동아시아":"GEO-016","동남아시아":"GEO-016","남·중앙아시아":"GEO-016","서아시아":"GEO-016","유럽":"GEO-017","아프리카":"GEO-018","북아메리카":"GEO-019","남아메리카":"GEO-019","오세아니아":"GEO-020"};
+const WS_SEC = {"인구":"GEO-009","면적":"GEO-001","식량자급률":"ECO-023"};
+function itemSec(it){
+  if(!it) return "";
+  if(it.sec) return it.sec;                          // 개념(기출) · 일본 연표 · 세계 연표
+  if(it.n) return "GEO-013";                         // 토도부현(8지방·특징·현청소재지)
+  const id = String(it.id||"");
+  if(/^L\d{3}$/.test(id)) return "GEO-013";          // 일본 지형
+  if(/^GF?\d/.test(id)) return REG_SEC[(it.base||it).reg] || "";   // 나라 위치·수도·특징 → 지역별 단원
+  if(/^CL/.test(id)) return "GEO-006";               // 기후 그래프
+  if(/^LL/.test(id)) return "GEO-001";               // 위경도
+  if(/^WL/.test(id)) return it.t==="해류" ? "GEO-006" : "GEO-005";   // 세계 지형
+  if(/^WS/.test(id)) return it.cat==="경제" ? (/무역/.test(it.item) ? "ECO-026" : "ECO-009") : (WS_SEC[it.cat] || "GEO-011");   // 주요 통계
+  return "";
+}
+
+/* 약한 단원 먼저 (2026-12-30): 서버가 시작할 때 준 내 약한 단원(weak = ["ECO-003", …])의 문항은 뽑힐 비율이 WEAK_BOOST 배.
+   약한 단원 문항은 한 세트에 최대 WEAK_CAP 개 (그 범위에 다른 단원 문항이 남아 있지 않을 때만 넘음).
+   weak 가 없으면 예전과 한 글자도 다르지 않게 뽑음. 서버 채점도 같은 weak 로 다시 만듦(시도에 같이 기억) */
+const WEAK_BOOST = 3, WEAK_CAP = 10;
+/* 가중치로 하나씩 뽑되, 약한 단원이 WEAK_CAP 개가 되면 그 뒤로는 다른 단원에서만 (uniq 가 있으면 같은 열쇠는 한 번만) */
+function weakSample(items, wfn, n, r, isWeak, uniq){
+  let pool = items.map(it => ({it, w: wfn(it)})).filter(x => x.w>0), k = 0;
+  const out = [];
+  while(out.length<n && pool.length){
+    let cand = pool;
+    if(k>=WEAK_CAP){ const o = pool.filter(x=>!isWeak(x.it)); if(o.length) cand = o; }
+    const tot = cand.reduce((s,x)=>s+x.w,0); let t = r()*tot, i = 0;
+    for(;i<cand.length;i++){ t -= cand[i].w; if(t<=0) break; }
+    const x = cand[Math.min(i,cand.length-1)]; out.push(x.it); if(isWeak(x.it)) k++;
+    const key = uniq ? uniq(x.it) : null;
+    pool = pool.filter(y => y!==x && !(uniq && uniq(y.it)===key));
+  }
+  return out;
+}
+function planSet(set, n, seed, weak){
+  const wk = Array.isArray(weak) && weak.length ? new Set(weak) : null;
+  const wOf = wk ? (it => set.w(it) * (wk.has(itemSec(it)) ? WEAK_BOOST : 1)) : set.w;
   if(set.review){
     const r = rngFrom(seed);
     return shuffle(set.review, r).slice(0, n).map(({it,sid})=>{ const own=setById(sid);
       const pl = planSet({...own, uniq:null, w:()=>1, pool:()=>[it]}, 1, Math.floor(r()*1e9))[0];
       return {...pl, sid}; });
   }
-  if(set.composite) return planComposite(set, n, seed);
+  if(set.composite) return planComposite(set, n, seed, weak);
   const r = rngFrom(seed);
   const pool = set.pool();
-  let items = weightedSample(pool, set.w, Math.min(set.uniq? n*4 : n, pool.length), r);
-  if(set.uniq){ const seen=new Set(); items = items.filter(it=>{ const k=set.uniq(it); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); }
+  let items;
+  if(wk) items = weakSample(pool, wOf, n, r, it=>wk.has(itemSec(it)), set.uniq);
+  else {
+    items = weightedSample(pool, set.w, Math.min(set.uniq? n*4 : n, pool.length), r);
+    if(set.uniq){ const seen=new Set(); items = items.filter(it=>{ const k=set.uniq(it); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); }
+  }
   return items.map(it=>{
     let kind;
     if(set.kinds==="chrono"){
@@ -820,8 +862,9 @@ function planSet(set, n, seed){
     return {it, kind};
   });
 }
-function planComposite(set, n, seed){
+function planComposite(set, n, seed, weak){
   const r = rngFrom(seed);
+  const wk = Array.isArray(weak) && weak.length ? new Set(weak) : null, isWeak = it => wk.has(itemSec(it));
   // 부분별 문항 수: 비율대로 나누고 남는 건 소수점이 큰 쪽부터
   const raw = set.composite.map(p=>p.share*n), q = raw.map(Math.floor);
   let left = n - q.reduce((a,b)=>a+b,0);
@@ -832,7 +875,9 @@ function planComposite(set, n, seed){
     for(let k=0;k<q[pi];k++){
       const sub = weightedSample(subs, s=>part.wts? (part.wts[s.id]||0) : s.size? s.size() : s.pool().length, 1, r)[0];   // wts가 있으면 그 비율, 없으면 문항 수 비례
       const cand = sub.pool().filter(it=>!used.has(itemId(sub.id,it)) && !(sub.uniq && used.has("u:"+sub.id+":"+sub.uniq(it))) && !(sub.id.startsWith("w-") && it.jp && hasJH));   // 통합본: 일본연표에 있는 사건은 세계연표 쪽에서 빼서 중복 방지
-      const pl = planSet({...sub, pool:()=>cand}, 1, Math.floor(r()*1e9))[0];
+      // 약한 단원이 이미 WEAK_CAP 개면 이 자리는 다른 단원에서 (그 부분에 다른 단원이 없으면 그대로)
+      const full = wk && out.filter(x=>isWeak(x.it)).length >= WEAK_CAP, others = full ? cand.filter(it=>!isWeak(it)) : [];
+      const pl = planSet({...sub, pool:()=>others.length? others : cand}, 1, Math.floor(r()*1e9), full? null : weak)[0];
       if(!pl) continue;
       used.add(itemId(sub.id, pl.it)); if(sub.uniq) used.add("u:"+sub.id+":"+sub.uniq(pl.it)); out.push({...pl, sid:sub.id});
     }
@@ -848,7 +893,7 @@ function buildQ(set, plan, seed, lang){
 /* 서버 채점 (2026-12-01): 서버(supabase/functions/api-dev/qgen.js)가 이 파일을 화면 없이 읽어 같은 시드로 문제를 다시 만들고 첫 시도 답을 채점함.
    KQ_SERVER 일 때는 문제 만드는 부분까지만 읽고 여기서 멈춤 — 이 줄 위에는 화면(document·location 등)을 쓰는 코드를 두지 말 것 */
 const QSEED = (seed, idx, tries) => seed + idx*7919 + tries*104729;   // 문항 하나의 시드 (서버와 같은 식)
-if(window.KQ_SERVER){ window.KQ_GEN = { setById, planSet, buildQ, QSEED }; return; }
+if(window.KQ_SERVER){ window.KQ_GEN = { setById, planSet, buildQ, QSEED, itemSec }; return; }
 
 /* ───────── 상태 ───────── */
 const params = new URLSearchParams(location.search);
@@ -1122,11 +1167,12 @@ async function startQuiz(practice){
   const lang = langFor(practice);
   const disp = me.nm, rid = me.guest? me.nm : me.id;   // 화면엔 가린 이름, 기록엔 일련번호(원외생은 쓴 이름)
   // 서버 채점 (2026-12-01): 시드는 서버가 정해 줌(기록할 때 서버가 같은 문제를 다시 만들어 첫 시도 답을 채점). 서버에 못 닿으면 기기에서 정함(기록은 「미검증」)
-  const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice});
+  const att = await quizAttempt({rid, set:set.id, n:nWant, practice:!!practice, wk:1});   // wk:1 = 약한 단원 가중을 아는 화면(옛 화면에는 서버가 주지 않음)
   if(att && att.err){ alert(att.err); return; }   // 허브: 번호로 로그인한 브라우저에서만 시작 (2026-12-02 선생님)
   const seed = att ? att.seed : hashStr(today()+"|"+set.id+"|"+rid+"|"+Date.now());
-  const plans = planSet(set, nWant, seed);
-  S = { set, lang, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
+  const weak = att && Array.isArray(att.weak) ? att.weak : [];
+  const plans = planSet(set, nWant, seed, weak);
+  S = { set, lang, weak, practice:!!practice, cls: practice? (isGuest()? "원외생" : "연습") : entry.cls, name:disp, rid, n:plans.length, plans, seed, attempt: att ? att.id : "", ans:{},
         round:1, queue:plans.map((_,i)=>i), pos:0, next:[], cleared:new Set(), firstOk:new Set(), firstWrong:[],
         streak:{}, tries:{}, startAt:Date.now(), done:false, q:null, sel:[] };
   loadQ(); go("quiz");
@@ -1145,7 +1191,7 @@ async function quizAttempt(p){
     const r = await fetch(CONFIG.statsUrl,{method:"POST",headers:{"content-type":"text/plain"},body:JSON.stringify({action:"quizStart",payload:{...p, env:DEV?"dev":"prod"}}),signal:ac?ac.signal:undefined}).then(x=>x.json());
     clearTimeout(tm);
     if(r && r.error==="login") return {err:"이 브라우저에서는 퇴근 미션을 시작할 수 없어요. 내 번호로 들어갈 수 있는 브라우저에서 해 주세요. (안 되면 선생님께 말해 주세요)"};
-    if(r && r.ok && r.id && Number.isInteger(r.seed)) return {id:r.id, seed:r.seed};
+    if(r && r.ok && r.id && Number.isInteger(r.seed)) return {id:r.id, seed:r.seed, weak:Array.isArray(r.weak)? r.weak.filter(x=>typeof x==="string") : []};
     return window.HUB ? {err:"지금은 퇴근 미션을 시작할 수 없어요. 잠시 뒤 다시 눌러 주세요."} : null;
   }catch(e){ return window.HUB ? {err:"인터넷 연결을 확인하고 다시 눌러 주세요."} : null; }
   finally{ starting=false; }

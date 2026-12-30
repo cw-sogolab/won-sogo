@@ -179,7 +179,7 @@ export async function stats(q, token, hide = null) {
  *   시도 없는 기록은 받지 않음 (전환 직후까지 받던 ATTEMPT_FROM 갈래는 2026-12-15 뺌) */
 const ATTEMPT_MIN = 180, START_PER_MIN = 600;
 const randU32 = () => crypto.getRandomValues(new Uint32Array(1))[0];
-export async function start(q, p, now = new Date(), hide = null) {
+export async function start(q, p, now = new Date(), hide = null, weakOf = null) {
   const n = Number(p.n), G = gen(), set = G.setById(String(p.set || ''));
   if (!(Number.isInteger(n) && n > 0 && n <= LOG_MAX_N) || set.id !== String(p.set || '')) return { ok: false, error: 'set' };
   // 번호로 로그인한 사람만 (2026-12-02 선생님): 로그인 열쇠(tok)는 로그인(한 번호 = 브라우저 3개까지 검사)을 통과해야 받음.
@@ -192,13 +192,19 @@ export async function start(q, p, now = new Date(), hide = null) {
   else { const R = await roster(q, hide, now), r = R.ids[code]; if (!r || !r.guest || r.expired) return { ok: false, error: 'login' }; }
   if (await bump(q, 'qstart:' + Math.floor(now.getTime() / 60000), 2) > START_PER_MIN) return { ok: false, error: 'busy' };
   const id = crypto.randomUUID(), seed = randU32();
+  // 약한 단원 먼저 (2026-12-30): 원생이고 화면이 안다고 할 때(p.wk)만. 시도에 같이 기억해 채점 때 같은 문제를 다시 만듦. 못 구하면 없이 진행
+  let weak = [];
+  if (weakOf && p.wk && SID_RE.test(ridN) && !String(set.id).startsWith('rv:')) {
+    try { weak = (await weakOf(code) || []).filter(u => /^[A-Z]{2,4}-\d{1,3}$/.test(String(u))).slice(0, 20); } catch (e) { console.error('weak', e); weak = []; }
+  }
   const att = { rid: String(p.rid || '').slice(0, 40), set: set.id, n, seed, t0: now.getTime(), practice: !!p.practice };
+  if (weak.length) att.weak = weak;
   await q(`insert into public.kv_cache(k,v,exp) values($1,$2,now()+make_interval(mins=>$3))`, ['qa:' + id, JSON.stringify(att), ATTEMPT_MIN]);
-  return { ok: true, id, seed };
+  return weak.length ? { ok: true, id, seed, weak } : { ok: true, id, seed };
 }
 /** 시도(att)와 첫 시도 답(ans) → { first, n }. 답은 객관식 = 고른 번호, 순서 맞히기 = 고른 순서를 「.」으로 이은 것 */
 export function grade(att, ans) {
-  const G = gen(), set = G.setById(att.set), plans = G.planSet(set, att.n, att.seed);
+  const G = gen(), set = G.setById(att.set), plans = G.planSet(set, att.n, att.seed, att.weak);
   let first = 0;
   plans.forEach((pl, i) => {
     const qq = G.buildQ(set, pl, G.QSEED(att.seed, i, 1)), a = String((ans || [])[i] ?? '');

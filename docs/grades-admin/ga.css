@@ -212,6 +212,9 @@
 .ga table.itab th{height:30px}
 .ga table.itab td{font-size:13px}
 .ga table.itab td small{margin-left:5px;font-size:11px;font-weight:600}
+/* 단원 (2026-12-30): 이름이 길면 줄을 바꾸고, 응답이 적은 칸은 흐리게 */
+.ga table.itab td.ucell{white-space:normal;min-width:110px;max-width:240px}
+.ga table.itab td.few{opacity:.5}
 .ga table.itab td.ch{color:var(--sub)}
 .ga table.itab td.ch.ok{color:var(--ok);font-weight:800;background:var(--ok-l)}
 .ga table.itab td.ch.tr{color:var(--no-t);font-weight:800;background:var(--no-b)}

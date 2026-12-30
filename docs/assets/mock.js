@@ -10,7 +10,7 @@ var SeisekiMock = (function () {
     opts = opts || {};
     var tables = {}, cache = {}, images = {}, imgSeq = 0, accessLog = [], clock = opts.now || function () { return new Date(); };
     Object.keys(L.TABLES).concat(Object.keys(L.READONLY || {})).forEach(function (t) { tables[t] = []; });   // READONLY = 퀴즈기록(퇴근 미션 기록, 읽기만)
-    var props = { ADMIN_PASSWORD: 'demo', SHOW_KEY: 'N' };   // 테스트는 env._props 로 바꿈 (예: CHAR_UNLOCK_ALL)
+    var props = { ADMIN_PASSWORD: 'demo', SHOW_KEY: 'N', UNIT_NAMES: JSON.stringify((function () { var o = {}; [['ECO', '경제'], ['POL', '정치'], ['SOC', '현대사회'], ['GEO', '지리'], ['HIS', '역사']].forEach(function (x) { for (var i = 1; i <= 3; i++) o[x[0] + '-00' + i] = x[1] + ' 예시 단원 ' + i; }); return o; })()) };   // 테스트는 env._props 로 바꿈 (예: CHAR_UNLOCK_ALL)
     function rand32() {
       if (typeof crypto !== 'undefined' && crypto.getRandomValues) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; }
       return Math.floor(Math.random() * 4294967296);
@@ -59,6 +59,8 @@ var SeisekiMock = (function () {
     T['수강'] = S.map(function (s) { return { '번호': s[0], '반코드': s[2], '수정일': '2026-10-01' }; });
     function key(n, seed) { var s = seed, out = ''; for (var i = 0; i < n; i++) { s = (s * 48271) % 2147483647; out += 1 + (s % 4); } return out; }
     function fakeSubj(n) { var o = ''; for (var i = 0; i < n; i++) o += '지현경정역'.charAt(Math.floor(i * 5 / n)); return o; }   // 문항과목 예시(가짜)
+    // 문항단원 예시(가짜 번호 — 과목마다 3개씩 돌려 씀)
+    function fakeUnits(n) { var sj = fakeSubj(n), pre = { '지': 'GEO', '현': 'SOC', '경': 'ECO', '정': 'POL', '역': 'HIS' }, o = []; for (var i = 0; i < n; i++) o.push(pre[sj.charAt(i)] + '-00' + (i % 3 + 1)); return o.join(','); }
     function ans(k, wrongs) { var a = k.split(''); wrongs.forEach(function (i) { a[i - 1] = String((+a[i - 1]) % 4 + 1); }); return a.join(''); }
     var ex = [
       ['E1', 'GN-HM', '2026-10', '소테스트', '경제 1주차', 15, '243123223334213', '2026-10-06'],
@@ -126,7 +128,7 @@ var SeisekiMock = (function () {
       ['EJU-2024-2', '실전', '종합과목', '모의고사', 2, 'EJU 2024-2', 40], ['EJU-2025-2', '실전', '종합과목', '모의고사', 2, 'EJU 2025-2', 40],
       ['EJU-2019-1', '실전', '종합과목', '모의고사', 1, 'EJU 2019-1', 38], ['EJU-2008-2', '실전', '종합과목', '모의고사', 2, 'EJU 2008-2', 38]].map(function (p, i) {
       return { '시험지ID': p[0], '반종류': p[1], '과목': p[2], '종류': p[3], '회차': p[4], '이름': p[5], '문항수': p[6],
-        '정답': p[3] === '일문일답' ? '' : key(p[6], 31 + i), '출처': '예시', '문항과목': p[1] === '실전' ? fakeSubj(p[6]) : '' };
+        '정답': p[3] === '일문일답' ? '' : key(p[6], 31 + i), '출처': '예시', '문항과목': p[1] === '실전' ? fakeSubj(p[6]) : '', '문항단원': p[1] === '실전' ? fakeUnits(p[6]) : '' };
     });
     // 달력: 학원 2026 연간 계획표 (tools/class-plan/calendar_2026.json 과 같음 — 테스트가 확인)
     T['달력'] = [
