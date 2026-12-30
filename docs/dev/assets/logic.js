@@ -37,7 +37,7 @@ var Logic = (function () {
     '숙제사진': ['숙제ID', '번호', '순서', '파일ID', '올린시각', '검사', '검사메모', '해시'],
     '평가': ['월', '번호', '코멘트', '수정일'],
     // 시험지: 수업 폴더 답지에서 뽑은 정답·문항 수 (강사 화면에서 시험·숙제 등록 때 골라 씀). 학생에게는 보내지 않음
-    '시험지': ['시험지ID', '반종류', '과목', '종류', '회차', '이름', '문항수', '정답', '출처', '문항과목'],   // 문항과목: 실전 시험 문항마다 정·경·현·지·역 한 글자 (취약 과목용)
+    '시험지': ['시험지ID', '반종류', '과목', '종류', '회차', '이름', '문항수', '정답', '출처', '문항과목', '문항단원'],   // 문항과목: 실전 시험 문항마다 정·경·현·지·역 한 글자 (취약 과목용) · 문항단원: 문항마다 단원 번호(ECO-003 꼴)를 쉼표로 (단원별 정답률, 2026-12-30)
     // 달력: 학원 연간 계획표 (숙제 마감 계산). 월 = 'YYYY-MM', 휴강 = 날짜를 쉼표로 (예: 2026-11-08, 2026-11-09)
     '달력': ['월', '개강', '종강', '휴강', '메모'],
     // 계획서: 지난 월간 강의계획서의 일정 줄 (월초 강의계획서 내려받기가 내용·교재 범위를 이어서 씀). 반 = 실전 D·E
@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'd8a26df576';
+  var VERSION = '8fec2a191d';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -305,6 +305,66 @@ var Logic = (function () {
     if (kindOf[e.cls] === '실전' && !only) return !s.classes.some(function (c) { return kindOf[c] === '실전'; });
     return s.classes.indexOf(e.cls) < 0;
   }
+  /* ---------- 단원별 정답률 (2026-12-30) ----------
+   * 시험지 「문항단원」 = 문항마다 단원 번호(ECO-003 꼴)를 쉼표로 이은 글. 모르는 문항은 빈칸으로 둠(쉼표만).
+   * 문항 수와 개수가 같을 때만 씀. 단원 이름은 공개 저장소에 두지 않고 설정 UNIT_NAMES(JSON)에서 읽어 강사 화면에만 보냄. */
+  var UNIT_RE = /^[A-Z]{2,4}-\d{1,3}$/;
+  function unitList(s, n) { var a = S(s).replace(/\s+/g, '').split(','); return S(s) && a.length === n ? a : null; }
+  function unitNames(env) {
+    var o = {}, j; try { j = JSON.parse(S(env.props.get('UNIT_NAMES')) || '{}'); } catch (e) { j = {}; }
+    if (j && typeof j === 'object') Object.keys(j).forEach(function (k) { if (UNIT_RE.test(k)) o[k] = S(j[k]); });
+    return o;
+  }
+  /** 이름·문항 수가 같은 시험지의 단원 목록 (없으면 null) */
+  function unitsFor(papers, e) {
+    var lk = labelKey(e.label), hit = null;
+    (papers || []).forEach(function (p) { if (!hit && labelKey(p.label) === lk && p.total === e.total) hit = unitList(p.units, e.total); });
+    return hit;
+  }
+  /** 단원별 정답률 (강사 화면 「문항 분석」→「단원」): 그 반 종류에서 단원이 붙은 시험 전부를 단원으로 묶음.
+   *  here = 고른 달(실전반은 only 가 있으면 그 반만) · cum = 모든 달(나간 학생 포함). 문항별 기록(답안 또는 틀린 번호)이 있는 성적만 셈. 빈칸은 틀린 것으로(문항 분석과 같게).
+   *  → { kind, month, tagged(단원이 붙은 시험 수), untagged, units: [{ id, subj, items(문항 수), exams(시험 수), here:{c,t,rate}, cum:{c,t,rate}, flags }] }
+   *  flags: low(이 달 50% 미만) · cumLow(누적 50% 미만) — 응답이 UNIT_MIN(20) 이상일 때만 */
+  var UNIT_MIN = 20;
+  function unitStats(D, kind, month, only) {
+    loadCore();
+    var kindOf = {}, exOf = {}, U = {}, tagged = 0, untagged = 0, skip = D.qa || [], seenLabel = {};
+    (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
+    (D.exams || []).forEach(function (e) {
+      if (kindOf[e.cls] !== kind || !e.total) return;
+      var u = unitsFor(D.papers, e), lk = labelKey(e.label) + '|' + e.total, sj = '';
+      if (!seenLabel[lk]) { seenLabel[lk] = 1; if (u) tagged++; else untagged++; }
+      if (!u) return;
+      (D.papers || []).forEach(function (p) { if (!sj && labelKey(p.label) === labelKey(e.label) && p.subjs && p.subjs.length === e.total) sj = p.subjs; });
+      exOf[e.id] = { e: e, u: u, sj: sj, lk: lk };
+      u.forEach(function (id, i) {
+        if (!id) return;
+        var o = U[id] || (U[id] = { id: id, subj: {}, items: {}, exams: {}, here: [0, 0], cum: [0, 0] });
+        o.items[lk + '#' + i] = 1; o.exams[lk] = 1;
+        var nm = sj ? SUBJ_CODE[sj.charAt(i)] : ''; if (nm) o.subj[nm] = (o.subj[nm] || 0) + 1;
+      });
+    });
+    (D.results || []).forEach(function (r) {
+      var x = exOf[r.exam]; if (!x || skip.indexOf(r.code) >= 0 || r.score > x.e.total) return;
+      var v = itemVec(r, x.e); if (!v) return;
+      var here = x.e.month === month && (!only || x.e.cls === only) && !leftClass(D, x.e, r.code, only);
+      for (var i = 0; i < x.e.total; i++) {
+        var o = U[x.u[i]]; if (!o) continue;
+        var c = v.x[i] === 1 ? 1 : 0;   // 빈칸(null)도 틀린 것으로
+        o.cum[0] += c; o.cum[1]++;
+        if (here) { o.here[0] += c; o.here[1]++; }
+      }
+    });
+    function pack(a) { return { c: a[0], t: a[1], rate: a[1] ? Math.round(a[0] / a[1] * 1000) / 10 : null }; }
+    var units = Object.keys(U).sort().map(function (id) {
+      var o = U[id], h = pack(o.here), c = pack(o.cum), f = [], top = '';
+      Object.keys(o.subj).forEach(function (nm) { if (!top || o.subj[nm] > o.subj[top]) top = nm; });
+      if (h.t >= UNIT_MIN && h.rate < ITEM_LOW) f.push('low');
+      if (c.t >= UNIT_MIN && c.rate < ITEM_LOW) f.push('cumLow');
+      return { id: id, subj: top, items: Object.keys(o.items).length, exams: Object.keys(o.exams).length, here: h, cum: c, flags: f };
+    });
+    return { kind: kind, month: month, tagged: tagged, untagged: untagged, min: UNIT_MIN, units: units };
+  }
   function itemStats(D, id, only) {
     loadCore();
     if (/^hw:/.test(id)) { var H = hwAsExams(D); D = { classes: D.classes, papers: D.papers, qa: D.qa, students: D.students, today: D.today, exams: (D.exams || []).concat(H.exams), results: (D.results || []).concat(H.results) }; }
@@ -312,7 +372,7 @@ var Logic = (function () {
     (D.classes || []).forEach(function (c) { kindOf[c.code] = c.kind; });
     (D.exams || []).forEach(function (x) { if (x.id === id) e = x; });
     if (!e || !e.total) return null;
-    var n = e.total, kind = kindOf[e.cls], lk = labelKey(e.label), subjs = '';
+    var n = e.total, kind = kindOf[e.cls], lk = labelKey(e.label), subjs = '', units = unitsFor(D.papers, e);
     (D.papers || []).forEach(function (p) { if (labelKey(p.label) === lk && p.subjs && p.subjs.length === n) subjs = p.subjs; });
     var same = (D.exams || []).filter(function (x) {
       return kindOf[x.cls] === kind && !!x.hw === !!e.hw && labelKey(x.label) === lk && x.total === n && (!e.key || !x.key || x.key === e.key);   // 정답이 다르면 다른 버전
@@ -360,9 +420,9 @@ var Logic = (function () {
       if (c.t >= ITEM_MIN_CUM && c.rate < ITEM_LOW) f.push('cumLow');
       // 오답 쏠림: 한 오답을 30% 이상이 고름 (이 반은 2명 이상, 누적은 3명 이상이 같은 오답)
       if ((h.trap && h.d >= ITEM_MIN && h.trap.cnt >= 2 && h.trap.pct >= ITEM_TRAP) || (c.trap && c.d >= ITEM_MIN_CUM && c.trap.cnt >= 3 && c.trap.pct >= ITEM_TRAP)) f.push('trap');
-      items.push({ i: i + 1, key: k, subj: subjs ? (SUBJ_CODE[subjs.charAt(i)] || '') : '', here: h, cum: c, flags: f });
+      items.push({ i: i + 1, key: k, subj: subjs ? (SUBJ_CODE[subjs.charAt(i)] || '') : '', unit: units ? units[i] : '', here: h, cum: c, flags: f });
     }
-    return { id: e.id, label: e.label, month: e.month, cls: e.cls, kind: kind, total: n,
+    return { id: e.id, label: e.label, month: e.month, cls: e.cls, kind: kind, total: n, hasUnits: !!units,
       here: { n: here.n, avg: here.n ? Math.round(here.sum / here.n * 1000) / 10 : null },
       cum: { n: cum.n, avg: cum.n ? Math.round(cum.sum / cum.n * 1000) / 10 : null, exams: same.length, months: Object.keys(cum.months).sort() },
       items: items };
@@ -465,7 +525,7 @@ var Logic = (function () {
     try { rows = env.store.all('시험지'); } catch (e) { return []; }
     return rows.map(function (r) {
       return { id: S(r['시험지ID']), ban: S(r['반종류']), subj: S(r['과목']), kind: S(r['종류']), round: num(r['회차']),
-        label: S(r['이름']), total: num(r['문항수']), key: C.cleanKey(r['정답']), src: S(r['출처']), subjs: S(r['문항과목']).replace(/\s+/g, '') };
+        label: S(r['이름']), total: num(r['문항수']), key: C.cleanKey(r['정답']), src: S(r['출처']), subjs: S(r['문항과목']).replace(/\s+/g, ''), units: S(r['문항단원']).replace(/\s+/g, '') };
     }).filter(function (p) { return p.id && p.label && p.total > 0; });
   }
   /* ---------- 단풀반 EJU 기출: 학생이 직접 입력 (2026-10-25) ----------
@@ -882,7 +942,7 @@ var Logic = (function () {
     var subs = hwSubs(env);
     subs.forEach(function (s) { s.late = isLate(byId[s.hw], s); });
     return ok({ qa: Object.keys(qaCodes(env)), classes: classes(env), students: students(env), exams: exams(env), results: results(env),
-      homework: hw, hwSubs: subs, photoWarns: photoWarns(env), evals: evals(env), papers: papers(env), plans: planBank(env), cal: calendar(env), today: C.dateOf(env.now()), now: stamp(env),
+      homework: hw, hwSubs: subs, photoWarns: photoWarns(env), evals: evals(env), papers: papers(env), units: unitNames(env), plans: planBank(env), cal: calendar(env), today: C.dateOf(env.now()), now: stamp(env),
       warnings: warnings(env) });
   }
 
@@ -1050,7 +1110,32 @@ var Logic = (function () {
     } else if (sj) {
       var kind = ''; classes(env).forEach(function (c) { if (c.code === e.cls) kind = c.kind; });
       env.store.append('시험지', { '시험지ID': newId(env, 'P'), '반종류': kind, '과목': '', '종류': e.kind, '회차': '', '이름': e.label,
-        '문항수': e.total, '정답': e.key, '출처': '강사 화면', '문항과목': sj });
+        '문항수': e.total, '정답': e.key, '출처': '강사 화면', '문항과목': sj, '문항단원': '' });
+    }
+    return bootstrap(env);
+  }
+
+  /** 시험 문항 단원 (2026-12-30): 시험 하나를 골라 문항마다 단원 번호(ECO-003 꼴)를 쉼표로 이어 적음. 모르는 문항은 비워 둠(쉼표만).
+   *  저장 자리는 「시험지」 탭 「문항단원」 — 문항 과목과 같게 이름(labelKey)·문항 수가 같은 시험지 줄을 모두 고치고, 없으면 새 줄. 빈 값이면 지움. */
+  function setExamUnits(env, p) {
+    var e = exams(env).filter(function (x) { return x.id === S(p.exam); })[0];
+    if (!e) return fail('시험을 찾지 못했어요.');
+    // 쉼표로 적었으면 쉼표 사이 빈칸(모르는 문항)을 살리고, 쉼표가 없으면 띄어쓰기·줄바꿈으로 나눔
+    var txt = S(p.units).toUpperCase().replace(/[，、]/g, ',').trim(), u = '';
+    if (txt.replace(/[\s,]/g, '')) {
+      var a = txt.indexOf(',') >= 0 ? txt.replace(/\s+/g, '').split(',') : txt.split(/\s+/);
+      var bad = a.filter(function (x) { return x && !UNIT_RE.test(x); });
+      if (bad.length) return fail('단원 번호 꼴이 아니에요: ' + bad.slice(0, 3).join(', ') + ' (ECO-003 처럼 적어요)');
+      if (a.length !== e.total) return fail('단원 수가 문항 수와 달라요. (' + a.length + '/' + e.total + ')');
+      u = a.join(',');
+    }
+    var lk = labelKey(e.label), hit = papers(env).filter(function (x) { return labelKey(x.label) === lk && x.total === e.total; });
+    if (hit.length) {
+      hit.forEach(function (x) { env.store.update('시험지', function (r) { return S(r['시험지ID']) === x.id; }, { '문항단원': u }); });
+    } else if (u) {
+      var kind = ''; classes(env).forEach(function (c) { if (c.code === e.cls) kind = c.kind; });
+      env.store.append('시험지', { '시험지ID': newId(env, 'P'), '반종류': kind, '과목': '', '종류': e.kind, '회차': '', '이름': e.label,
+        '문항수': e.total, '정답': e.key, '출처': '강사 화면', '문항과목': '', '문항단원': u });
     }
     return bootstrap(env);
   }
@@ -1915,7 +2000,7 @@ var Logic = (function () {
 
   var STUDENT = { docWho: docWho, login: login, hwPhoto: hwPhoto, hwFinish: hwFinish, hwAnswers: hwAnswers, practiceList: practiceList, practiceSubmit: practiceSubmit,
     curriculum: curriculum, qnaList: qnaList, qnaAsk: qnaAsk, qnaPhoto: qnaPhoto, qnaDelete: qnaDelete, qnaView: qnaView, charGet: charGet, charSet: charSet, charBuy: charBuy, starRank: starRank, starLog: starLog };
-  var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs,
+  var ADMIN = { bootstrap: bootstrap, saveResult: saveResult, saveRetry: saveRetry, deleteResult: deleteResult, addExam: addExam, updateExamKey: updateExamKey, setExamSubjs: setExamSubjs, setExamUnits: setExamUnits,
     deleteExam: deleteExam, addHomework: addHomework, setMonthSubj: setMonthSubj, deleteHomework: deleteHomework, setChecked: setChecked, proxyHw: proxyHw,
     hwPhotos: hwPhotos, importRoster: importRoster, setClasses: setClasses, saveEval: saveEval, setHwDue: setHwDue, studentAs: studentAs, unbindDevice: unbindDevice, accessLog: accessLog, photo: photo,
     docMonth: docMonth, qnaAdminList: qnaAdminList, qnaPost: qnaPost, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto, guestCode: guestCode, starRankAll: starRankAll };
@@ -1952,9 +2037,9 @@ var Logic = (function () {
   }
 
   /** 쓰기 요청인지 (서버에서 잠금 걸 때 사용). adminLogin 은 틀린 횟수를 세므로 한 번에 하나씩(동시에 여러 번 넣어 보기 방지, 2026-11-30) */
-  var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'deleteExam', 'addHomework', 'setMonthSubj',
+  var WRITES = ['adminLogin', 'hwPhoto', 'hwFinish', 'hwAnswers', 'practiceSubmit', 'saveResult', 'saveRetry', 'deleteResult', 'addExam', 'updateExamKey', 'setExamSubjs', 'setExamUnits', 'deleteExam', 'addHomework', 'setMonthSubj',
     'deleteHomework', 'setChecked', 'proxyHw', 'importRoster', 'setClasses', 'saveEval', 'setHwDue', 'qnaAsk', 'qnaDelete', 'qnaPost', 'qnaAnswer', 'qnaAdminDelete', 'charSet', 'charBuy', 'guestCode'];
 
-  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, leftClass: leftClass, hwExams: hwAsExams };
+  return { TABLES: TABLES, READONLY: READONLY, CHAR_ITEMS: CHAR_ITEMS, CHAR_DEFAULT: CHAR_DEFAULT, ACCESS_HEAD: ACCESS_HEAD, TEXT_COLS: TEXT_COLS, WRITES: WRITES, VERSION: VERSION, handle: handle, cleanupPhotos: cleanupPhotos, itemStats: itemStats, unitStats: unitStats, leftClass: leftClass, hwExams: hwAsExams };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Logic;

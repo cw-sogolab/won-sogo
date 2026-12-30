@@ -593,6 +593,70 @@ t('문항 과목 고르기(setExamSubjs): 같은 이름 시험지 줄을 고치�
   assert.ok(R('setExamSubjs', { exam: 'MZ', subjs: '' }).ok); assert.strictEqual(rows[0]['문항과목'], '');
   assert.ok(Logic.WRITES.includes('setExamSubjs'));
 });
+console.log('단원별 정답률 (문항단원)');
+t('문항 단원 저장(setExamUnits): 쉼표·띄어쓰기 입력, 빈칸 문항, 같은 이름 시험지 줄 고침, 형식이 틀리면 거절, 지우기', () => {
+  const e = Mock.seed(Mock.createEnv()), T = e._tables, key = '1234123412341234';
+  const tk = Logic.handle(e, 'adminLogin', { password: 'demo', dev: 's' }).data.token, R = (a, p) => Logic.handle(e, a, Object.assign({ token: tk }, p));
+  T['시험'].push({ '시험ID': 'MU', '반코드': 'SJ-D', '월': '2026-11', '종류': '모의고사', '이름': 'EJU 2016(1)', '문항수': '16', '정답': key, '시험일': '2026-11-03', '등록일': '' });
+  const u = ['ECO-003', 'ECO-003', 'ECO-016', 'ECO-016', 'POL-002', 'POL-002', 'POL-009', 'POL-009', 'GEO-013', 'GEO-013', 'GEO-001', 'GEO-001', 'HIS-006', 'HIS-006', 'SOC-009', 'SOC-009'];
+  // 시험지 줄이 없으면 새로 만듦. 띄어쓰기·줄바꿈으로 적어도 됨, 소문자도 받음
+  let r = R('setExamUnits', { exam: 'MU', units: u.join('\n').toLowerCase() }); assert.ok(r.ok, r.error);
+  let rows = T['시험지'].filter(x => x['이름'] === 'EJU 2016(1)');
+  assert.strictEqual(rows.length, 1); assert.deepStrictEqual([rows[0]['반종류'], rows[0]['문항단원'], rows[0]['문항과목'], rows[0]['출처']], ['실전', u.join(','), '', '강사 화면']);
+  assert.ok(r.data.papers.some(p => p.label === 'EJU 2016(1)' && p.units === u.join(',')), '응답(bootstrap)에 바로 반영');
+  // 쉼표로 적으면 모르는 문항을 비워 둘 수 있음. 이름 표기가 달라도(EJU 2016-1) 같은 줄을 고침. 문항 과목은 그대로
+  rows[0]['문항과목'] = '경경경경정정정정지지지지역역현현';
+  T['시험'].push(Object.assign({}, T['시험'].find(x => x['시험ID'] === 'MU'), { '시험ID': 'MU2', '이름': 'EJU 2016-1', '월': '2026-12' }));
+  const u2 = u.slice(); u2[3] = '';
+  r = R('setExamUnits', { exam: 'MU2', units: u2.join(', ') }); assert.ok(r.ok, r.error);
+  rows = T['시험지'].filter(x => x['이름'] === 'EJU 2016(1)');
+  assert.strictEqual(rows.length, 1); assert.deepStrictEqual([rows[0]['문항단원'], rows[0]['문항과목']], [u2.join(','), '경경경경정정정정지지지지역역현현']);
+  // 거절: 개수·꼴, 관리자 아님
+  assert.ok(!R('setExamUnits', { exam: 'MU', units: 'ECO-003,ECO-004' }).ok, '개수');
+  assert.ok(!R('setExamUnits', { exam: 'MU', units: u.map(() => '경제').join(',') }).ok, '꼴');
+  assert.ok(!Logic.handle(e, 'setExamUnits', { exam: 'MU', units: u.join(',') }).ok, '관리자 아님');
+  // 문항 과목을 저장해도 단원은 그대로
+  assert.ok(R('setExamSubjs', { exam: 'MU', subjs: '정'.repeat(16) }).ok); assert.strictEqual(rows[0]['문항단원'], u2.join(','));
+  // 빈 값이면 지움
+  assert.ok(R('setExamUnits', { exam: 'MU', units: '' }).ok); assert.strictEqual(rows[0]['문항단원'], '');
+  assert.ok(Logic.WRITES.includes('setExamUnits'));
+});
+t('단원별 정답률(unitStats)·문항 분석의 단원: 이 달·누적, 답안 없는 성적은 틀린 번호로, 빈칸은 틀림, QA·단원 없는 시험 제외', () => {
+  const e = Mock.seed(Mock.createEnv()), T = e._tables, key = '12341234';
+  const tk = Logic.handle(e, 'adminLogin', { password: 'demo', dev: 's' }).data.token, R = (a, p) => Logic.handle(e, a, Object.assign({ token: tk }, p));
+  // 가짜 시험지의 단원은 지우고(계산을 손으로 맞추기 쉽게) 새 시험 둘만 단원을 붙임
+  T['시험지'].forEach(x => { x['문항단원'] = ''; });
+  T['시험지'].push({ '시험지ID': 'UA', '반종류': '실전', '과목': '종합과목', '종류': '모의고사', '회차': '1', '이름': 'EJU 2015-1', '문항수': '8', '정답': key, '출처': '', '문항과목': '경경경경정정정정', '문항단원': 'ECO-003,ECO-003,ECO-016,ECO-016,POL-002,POL-002,,POL-009' });
+  T['시험'].push({ '시험ID': 'U1', '반코드': 'SJ-D', '월': '2026-11', '종류': '모의고사', '이름': 'EJU 2015(1)', '문항수': '8', '정답': key, '시험일': '2026-11-03', '등록일': '' });
+  T['시험'].push({ '시험ID': 'U0', '반코드': 'SJ-D', '월': '2026-09', '종류': '모의고사', '이름': 'EJU 2015-1', '문항수': '8', '정답': key, '시험일': '2026-09-03', '등록일': '' });
+  // 11월: 답안 2명 (한 명은 1번 틀림 + 3번 빈칸, 한 명은 만점) · 9월: 답안 없이 틀린 번호만(1·2번)
+  T['시험결과'].push({ '시험ID': 'U1', '번호': 'BD774119', '답안': '22041234', '맞은개수': '6', '틀린번호': '1,3', '환산점수': '', '입력일': '' });
+  T['시험결과'].push({ '시험ID': 'U1', '번호': 'CZ297510', '답안': key, '맞은개수': '8', '틀린번호': '', '환산점수': '', '입력일': '' });
+  T['시험결과'].push({ '시험ID': 'U0', '번호': 'JS603412', '답안': '', '맞은개수': '6', '틀린번호': '1,2', '환산점수': '', '입력일': '' });
+  const D = R('bootstrap', {}).data;
+  assert.strictEqual(D.units['ECO-001'], '경제 예시 단원 1', '단원 이름은 설정 UNIT_NAMES 에서');
+  const A = Logic.unitStats(D, '실전', '2026-11');
+  assert.deepStrictEqual([A.tagged, A.min], [1, 20]); assert.ok(A.untagged >= 1, '단원 없는 시험 수도 알려 줌');
+  const U = id => A.units.find(x => x.id === id);
+  assert.deepStrictEqual(A.units.map(x => x.id), ['ECO-003', 'ECO-016', 'POL-002', 'POL-009'], '빈칸 문항(7번)은 어느 단원에도 안 들어감');
+  // ECO-003 = 1·2번: 11월 4칸 중 3칸 맞음(1번 한 명 틀림) · 누적은 9월 2칸(둘 다 틀림)을 더해 6칸 중 3
+  assert.deepStrictEqual([U('ECO-003').here, U('ECO-003').cum], [{ c: 3, t: 4, rate: 75 }, { c: 3, t: 6, rate: 50 }]);
+  // ECO-016 = 3·4번: 3번 빈칸은 틀린 것으로 → 11월 4칸 중 3
+  assert.deepStrictEqual([U('ECO-016').here, U('ECO-016').cum], [{ c: 3, t: 4, rate: 75 }, { c: 5, t: 6, rate: 83.3 }]);
+  assert.deepStrictEqual([U('POL-009').items, U('POL-009').exams, U('POL-009').subj, U('ECO-003').items, U('ECO-003').subj], [1, 1, '정치', 2, '경제']);
+  assert.deepStrictEqual(U('ECO-003').flags, [], '응답이 적으면 표시 안 함');
+  // 다른 달을 고르면 이 달 칸만 달라짐
+  assert.deepStrictEqual(Logic.unitStats(D, '실전', '2026-09').units.find(x => x.id === 'ECO-003').here, { c: 0, t: 2, rate: 0 });
+  // QA 계정은 뺌
+  assert.deepStrictEqual(Logic.unitStats(Object.assign({}, D, { qa: ['CZ297510'] }), '실전', '2026-11').units.find(x => x.id === 'ECO-003').here, { c: 1, t: 2, rate: 50 });
+  // 문항 분석: 문항마다 단원 번호
+  const I = Logic.itemStats(D, 'U1');
+  assert.strictEqual(I.hasUnits, true); assert.deepStrictEqual(I.items.map(x => x.unit), ['ECO-003', 'ECO-003', 'ECO-016', 'ECO-016', 'POL-002', 'POL-002', '', 'POL-009']);
+  // 개수가 문항 수와 다르면 안 씀
+  T['시험지'].find(x => x['시험지ID'] === 'UA')['문항단원'] = 'ECO-003,ECO-003';
+  const D2 = R('bootstrap', {}).data;
+  assert.strictEqual(Logic.itemStats(D2, 'U1').hasUnits, false); assert.strictEqual(Logic.unitStats(D2, '실전', '2026-11').units.length, 0);
+});
 console.log('학생 화면 등수');
 t('시험마다 내 등수(같은 점수는 같은 등수)·인원, 다른 학생 점수는 안 보냄', () => {
   const e = Mock.seed(Mock.createEnv());

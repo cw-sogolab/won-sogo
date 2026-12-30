@@ -758,6 +758,50 @@
       '<div class="sjact"><button type="button" class="btn sm" id="ga-sjSave" data-exam="' + esc(e.id) + '">과목 저장</button> <button type="button" class="btn sub sm" id="ga-sjClose">닫기</button></div>' +
       '<p id="ga-sjMsg" class="msg" role="status"></p></div>';
   }
+  /* ---------- 시험 문항 단원 (2026-12-30) ----------
+   * 문항마다 단원 번호(ECO-003 꼴)를 쉼표나 줄바꿈으로 이어 적음. 저장하면 서버 setExamUnits → 「시험지」 「문항단원」.
+   * 같은 이름 시험(다른 달·다른 반)에도 그대로 쓰임. EJU 기출은 문제DB에서 한꺼번에 넣어 두므로 여기서는 확인·고치기용. */
+  var unOpen = '';
+  function unitsOf(e) {
+    var hit = (D.papers || []).filter(function (p) { return sjKey(p.label) === sjKey(e.label) && p.total === e.total && p.units && p.units.split(',').length === e.total; })[0];
+    return hit ? hit.units : '';
+  }
+  function unCell(e) {
+    var u = unitsOf(e), n = u ? u.split(',').filter(Boolean).length : 0;
+    return '<td class="sjcell">' + (u ? '<span class="meta">' + n + '/' + e.total + '문항</span>' : '<span class="pill wait">아직 없음</span>') +
+      ' <button class="btn soft sm" type="button" data-uned="' + esc(e.id) + '"' + (unOpen === e.id ? ' aria-pressed="true"' : '') + '>' + (u ? '고치기' : '넣기') + '</button></td>';
+  }
+  function unEditor(e) {
+    var u = unitsOf(e);
+    return '<div class="sjed" id="ga-unEd"><h3 class="grp">' + esc(e.label) + ' — 문항 단원</h3>' +
+      '<p class="meta">1번부터 순서대로 단원 번호를 적어요(예: ECO-003). 쉼표나 줄바꿈으로 나누고, 모르는 문항은 쉼표 사이를 비워 두면 돼요. 엑셀 한 열을 그대로 붙여 넣어도 돼요. 같은 이름 시험(다른 달·다른 반)에도 그대로 쓰여요.</p>' +
+      '<textarea id="ga-unTxt" class="tsv" rows="4" spellcheck="false" aria-label="' + esc(e.label) + ' 문항 단원">' + esc(u.split(',').join(', ')) + '</textarea>' +
+      '<p class="meta" id="ga-unCnt"></p>' +
+      '<div class="sjact"><button type="button" class="btn sm" id="ga-unSave">단원 저장</button> <button type="button" class="btn sub sm" id="ga-unClose">닫기</button></div>' +
+      '<p id="ga-unMsg" class="msg" role="status"></p></div>';
+  }
+  function bindUn(e) {
+    var ta = $('#ga-unTxt'); if (!ta) return;
+    function parts() { var v = ta.value.toUpperCase().replace(/[，、]/g, ',').trim(); if (!v.replace(/[\s,]/g, '')) return []; return v.indexOf(',') >= 0 ? v.replace(/\s+/g, '').split(',') : v.split(/\s+/); }
+    function count() {
+      var a = parts(), named = a.filter(Boolean), miss = named.filter(function (x) { return !(D.units || {})[x]; });
+      $('#ga-unCnt').innerHTML = a.length ? a.length + ' / ' + e.total + '문항' + (a.length !== e.total ? ' · <b>개수가 달라요</b>' : '') + (a.length - named.length ? ' · 빈칸 ' + (a.length - named.length) : '') +
+        (miss.length ? ' · 이름을 모르는 번호 ' + esc(miss.filter(function (x, i) { return miss.indexOf(x) === i; }).slice(0, 5).join(', ')) : '') : '비워서 저장하면 단원을 지워요.';
+    }
+    ta.oninput = count; count();
+    $('#ga-unClose').onclick = function () { unOpen = ''; vExams(); };
+    $('#ga-unSave').onclick = function () {
+      var a = parts();
+      if (a.length && a.length !== e.total) return msg($('#ga-unMsg'), false, '단원이 ' + a.length + '개예요. 문항은 ' + e.total + '개라 개수를 맞춘 뒤 저장해 주세요.');
+      var b = this; b.disabled = true; b.textContent = '저장하는 중…';
+      req('setExamUnits', { exam: e.id, units: a.join(',') }).then(function (r) {
+        b.disabled = false; b.textContent = '단원 저장';
+        if (!r.ok) return msg($('#ga-unMsg'), false, r.error);
+        D = normSubj(r.data); vExams();
+        msg($('#ga-unMsg'), true, a.length ? '저장했어요. 「문항 분석」→「단원」에 바로 반영돼요.' : '단원을 지웠어요.');
+      });
+    };
+  }
   function vExams() {
     var exs = examsOfMonth(), papers = D.papers || [];
     if (!KINDS.some(function (k) { return k[0] === examKind; })) examKind = entryKind || '개념';
@@ -814,38 +858,51 @@
         var labels = []; ofKind.forEach(function (e) { if (labels.indexOf(e.label) < 0) labels.push(e.label); });
         var bans = []; ofKind.forEach(function (e) { if (bans.indexOf(e.cls) < 0) bans.push(e.cls); });
         h += '<p class="sub">' + bans.sort().map(function (c) { return esc(clsName(c)); }).join(' · ') + '</p>';
-        h += '<div class="tw"><table><thead><tr><th>시험</th><th>종류</th><th class="num">문항</th><th>입력</th><th>문항 과목</th><th>정답</th><th></th></tr></thead><tbody>' + labels.map(function (lb) {
+        h += '<div class="tw"><table><thead><tr><th>시험</th><th>종류</th><th class="num">문항</th><th>입력</th><th>문항 과목</th><th>문항 단원</th><th>정답</th><th></th></tr></thead><tbody>' + labels.map(function (lb) {
           var es = ofKind.filter(function (e) { return e.label === lb; }), ids = es.map(function (e) { return e.id; });
           var cnt = es.map(function (e) { return realSuffix(e.cls) + ' ' + D.results.filter(function (r) { return r.exam === e.id && counted(r); }).length + '명'; }).join(' · ');
           var any = es.some(function (e) { return D.results.some(function (r) { return r.exam === e.id; }); });
           var sj = subjsOf(es[0]);
           return '<tr><td><b>' + esc(lb) + '</b></td><td>' + esc(es[0].kind) + '</td><td class="num">' + es[0].total + '</td><td>' + cnt + '</td>' +
             '<td class="sjcell">' + (sj ? '<span class="meta">' + sjCount(sj) + '</span>' : '<span class="pill wait">아직 없음</span>') +
-            ' <button class="btn soft sm" type="button" data-sjed="' + esc(es[0].id) + '"' + (sjOpen === es[0].id ? ' aria-pressed="true"' : '') + '>' + (sj ? '고치기' : '고르기') + '</button></td>' + keyCell(ids, es[0]) +
+            ' <button class="btn soft sm" type="button" data-sjed="' + esc(es[0].id) + '"' + (sjOpen === es[0].id ? ' aria-pressed="true"' : '') + '>' + (sj ? '고치기' : '고르기') + '</button></td>' + unCell(es[0]) + keyCell(ids, es[0]) +
             '<td>' + (any ? '' : '<button class="btn sm danger" type="button" data-del="' + esc(ids.join(',')) + '">삭제</button>') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
         var open = ofKind.filter(function (e) { return e.id === sjOpen; })[0];
         if (open) h += sjEditor(open);
+        var uopen = ofKind.filter(function (e) { return e.id === unOpen; })[0];
+        if (uopen) h += unEditor(uopen);
         return;
       }
       var cl = []; ofKind.forEach(function (e) { if (cl.indexOf(e.cls) < 0) cl.push(e.cls); });
       cl.forEach(function (code) {
-        h += '<p class="sub">' + esc(clsName(code)) + '</p><div class="tw"><table><thead><tr><th>시험</th><th>종류</th><th class="num">문항</th><th class="num">입력</th><th>정답</th><th></th></tr></thead><tbody>' +
+        h += '<p class="sub">' + esc(clsName(code)) + '</p><div class="tw"><table><thead><tr><th>시험</th><th>종류</th><th class="num">문항</th><th class="num">입력</th><th>문항 단원</th><th>정답</th><th></th></tr></thead><tbody>' +
           ofKind.filter(function (e) { return e.cls === code; }).map(function (e) {
             var n = D.results.filter(function (r) { return r.exam === e.id && counted(r); }).length, any = D.results.some(function (r) { return r.exam === e.id; });
-            return '<tr><td><b>' + esc(e.label) + '</b></td><td>' + esc(e.kind) + '</td><td class="num">' + e.total + '</td><td class="num">' + n + '명</td>' + keyCell([e.id], e) +
+            return '<tr><td><b>' + esc(e.label) + '</b></td><td>' + esc(e.kind) + '</td><td class="num">' + e.total + '</td><td class="num">' + n + '명</td>' + unCell(e) + keyCell([e.id], e) +
               '<td>' + (any ? '' : '<button class="btn sm danger" type="button" data-del="' + esc(e.id) + '">삭제</button>') + '</td></tr>';
           }).join('') + '</tbody></table></div>';
+        var uo = ofKind.filter(function (e) { return e.cls === code && e.id === unOpen; })[0];
+        if (uo) h += unEditor(uo);
       });
     });
     if (exs.length) h += '<p class="meta" style="margin-top:10px">정답을 고쳐 저장하면 이미 입력한 답안을 새 정답으로 다시 채점해요.</p>';
     h += '<p id="ga-xMsg" class="msg" role="status"></p></div>';
     $('#ga-view').innerHTML = h;
 
+    all('#ga-view [data-uned]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-uned');
+        unOpen = unOpen === id ? '' : id; if (unOpen) { sjOpen = ''; sjDraft = []; } vExams();
+        var ed = $('#ga-unEd'); if (ed && ed.scrollIntoView) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      };
+    });
+    var unExam = exs.filter(function (e) { return e.id === unOpen; })[0];
+    if (unExam) bindUn(unExam);
     all('#ga-view [data-sjed]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-sjed');
-        sjOpen = sjOpen === id ? '' : id; sjDraft = []; sjLast = -1; vExams();
+        sjOpen = sjOpen === id ? '' : id; sjDraft = []; sjLast = -1; if (sjOpen) unOpen = ''; vExams();
         var ed = $('#ga-sjEd'); if (ed && ed.scrollIntoView) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       };
     });
@@ -1505,7 +1562,11 @@
     return Plan.build({ ym: ym, kind: c.kind, subj: subj, ban: realSuffix(c.code), time: c.time, cal: D.cal || {}, bank: D.plans || {} });
   }
   /* ---------- 문항 분석: 시험 하나의 문항마다 이 반 정답률 vs 누적 정답률, 많이 고른 오답 (계산은 Logic.itemStats) ---------- */
-  var itemKind = '', itemExam = '', itemSort = 'n', itemBan = '', itemType = 'exam';   // itemType: 'exam' = 시험 · 'hw' = 숙제 (2026-12-17)
+  var itemKind = '', itemExam = '', itemSort = 'n', itemBan = '', itemType = 'exam';   // itemType: 'exam' = 시험 · 'hw' = 숙제 (2026-12-17) · 'unit' = 단원별 정답률 (2026-12-30)
+  var unitSort = 'c';   // 단원 보기 정렬: c = 누적 낮은 순 · h = 이 달 낮은 순 · n = 단원 번호순
+  /** 단원 번호 → 이름 (서버 설정 UNIT_NAMES. 이름이 없으면 번호 그대로) */
+  function unitName(id) { return id ? ((D.units || {})[id] || id) : ''; }
+  function unitCell(id) { return id ? '<span title="' + esc(id) + '">' + esc(unitName(id)) + '</span>' : ''; }
   //   // itemBan: 실전반만 — '' = D·E 통합, 아니면 반 코드
   var CIRC = { '1': '①', '2': '②', '3': '③', '4': '④', '5': '⑤', '6': '⑥' };
   function circ(ch) { return CIRC[ch] || ch; }
@@ -1532,7 +1593,8 @@
     if (!exs.some(function (e) { return e.id === itemExam; })) itemExam = exs.length ? exs.slice().sort(function (a, b) { return (b.date || b.created).localeCompare(a.date || a.created); })[0].id : '';
     var h = '<div class="card"><h2>' + esc(UI.monthLabel(month)) + ' 문항 분석</h2>' +
       '<div class="seg" role="tablist" aria-label="반 종류">' + KINDS.map(function (k) { return '<button type="button" role="tab" data-ik="' + k[0] + '" aria-selected="' + (k[0] === itemKind) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="seg" role="tablist" aria-label="시험 또는 숙제" style="margin-top:8px">' + [['exam', '시험'], ['hw', '숙제']].map(function (k) { return '<button type="button" role="tab" data-it="' + k[0] + '" aria-selected="' + (k[0] === itemType) + '">' + k[1] + '</button>'; }).join('') + '</div>';
+      '<div class="seg" role="tablist" aria-label="시험·숙제·단원" style="margin-top:8px">' + [['exam', '시험'], ['hw', '숙제'], ['unit', '단원']].map(function (k) { return '<button type="button" role="tab" data-it="' + k[0] + '" aria-selected="' + (k[0] === itemType) + '">' + k[1] + '</button>'; }).join('') + '</div>';
+    if (itemType === 'unit') { $('#ga-view').innerHTML = h + unitView(); bindItem(); return; }
     if (!exs.length) { $('#ga-view').innerHTML = h + blank('이 달 ' + esc(itemKind) + '반에 ' + (isHw ? '제출이 들어간 숙제가' : '답안이 들어간 시험이') + ' 없어요.', 'm-cactus') + '</div>'; bindItem(); return; }
     h += '<div class="fields" style="margin-top:14px"><div><label for="ga-iE">' + (isHw ? '숙제' : '시험') + '</label><select id="ga-iE">' + exs.map(function (e) {
       return '<option value="' + esc(e.id) + '"' + (e.id === itemExam ? ' selected' : '') + '>' + esc((itemKind === '실전' ? '실전반' : (subjOf(e.label) && cls(e.cls) && cls(e.cls).time ? '[' + cls(e.cls).time + '] ' + subjOf(e.label) : clsName(e.cls))) + ' · ' + e.label) + ' (' + withRes[e.id] + '명)</option>';
@@ -1565,7 +1627,7 @@
         var g = it.here.rate !== null && it.cum.rate !== null && A.cum.n > A.here.n ? Math.round((it.here.rate - it.cum.rate) * 10) / 10 : null;
         var tr = it.here.trap && it.here.trap.cnt >= 2 && it.here.trap.pct >= 30 ? it.here.trap : (hasCum && it.cum.trap && it.cum.trap.cnt >= 3 && it.cum.trap.pct >= 30 ? it.cum.trap : null), trIsCum = tr && tr !== it.here.trap;
         return '<div class="prow"><div><b>' + it.i + '번</b>' +
-          '<span class="meta">' + (it.subj ? esc(it.subj) + ' · ' : '') + '정답 ' + circ(it.key) + ' · 이 반 ' + (it.here.rate === null ? '-' : it.here.rate + '% (' + cnt(it.here) + ')') + (hasCum ? ' · 누적 ' + (it.cum.rate === null ? '-' : it.cum.rate + '% (' + cnt(it.cum) + ')') : '') + (g === null ? '' : ' (' + (g > 0 ? '+' : '') + g + '%p)') +
+          '<span class="meta">' + (it.subj ? esc(it.subj) + ' · ' : '') + (it.unit ? esc(unitName(it.unit)) + ' · ' : '') + '정답 ' + circ(it.key) + ' · 이 반 ' + (it.here.rate === null ? '-' : it.here.rate + '% (' + cnt(it.here) + ')') + (hasCum ? ' · 누적 ' + (it.cum.rate === null ? '-' : it.cum.rate + '% (' + cnt(it.cum) + ')') : '') + (g === null ? '' : ' (' + (g > 0 ? '+' : '') + g + '%p)') +
           (tr ? ' · 많이 고른 오답 ' + circ(tr.ch) + ' ' + tr.pct + '%' + (trIsCum ? '(누적)' : '') : '') + '</span></div>' +
           '<div class="pills">' + it.flags.map(function (f) { return '<span class="pill ' + FLAG[f][1] + '">' + FLAG[f][0] + '</span>'; }).join('') + '</div></div>';
       }).join('') + '</div>' + (flaggedAll.length > 10 ? '<p class="meta" style="margin-top:8px">나머지 ' + (flaggedAll.length - 10) + '개는 아래 전체 문항 표에서 왼쪽 빨간 줄로 보여요.</p>' : '') : '<p class="empty">특별히 낮거나 오답이 몰린 문항이 없어요.</p>') + '</div>';
@@ -1577,10 +1639,10 @@
       chs.sort();
       h += '<div class="card"><h2>전체 문항</h2><div class="chiprow" aria-label="정렬">' + [['n', '번호순'], ['r', '이 반 정답률 낮은 순'], ['g', '누적보다 많이 낮은 순']].map(function (o) { return '<button type="button" class="tab" data-is="' + o[0] + '" aria-selected="' + (o[0] === itemSort) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<p class="meta" style="margin-top:8px">고른 답은 답안이 입력된 학생 기준(이 반). 정답은 초록, 가장 많이 고른 오답은 빨강. 빈칸은 틀린 것으로 셈.</p>' +
-        '<div class="tw" style="margin-top:10px"><table class="itab"><thead><tr><th class="num">번호</th><th>정답</th>' + (real ? '<th>과목</th>' : '') + '<th class="num">이 반</th><th class="num">누적</th><th class="num">차이</th>' + chs.map(function (c) { return '<th class="num">' + circ(c) + '</th>'; }).join('') + '<th class="num">빈칸</th><th>누적 많이 고른 오답</th></tr></thead><tbody>' +
+        '<div class="tw" style="margin-top:10px"><table class="itab"><thead><tr><th class="num">번호</th><th>정답</th>' + (real ? '<th>과목</th>' : '') + (A.hasUnits ? '<th>단원</th>' : '') + '<th class="num">이 반</th><th class="num">누적</th><th class="num">차이</th>' + chs.map(function (c) { return '<th class="num">' + circ(c) + '</th>'; }).join('') + '<th class="num">빈칸</th><th>누적 많이 고른 오답</th></tr></thead><tbody>' +
         rows.map(function (it) {
           var g = it.here.rate !== null && it.cum.rate !== null && A.cum.n > A.here.n ? Math.round((it.here.rate - it.cum.rate) * 10) / 10 : null;
-          return '<tr class="' + (it.flags.length ? 'flag' : '') + '"><td class="num"><b>' + it.i + '</b></td><td>' + circ(it.key) + '</td>' + (real ? '<td>' + esc(it.subj) + '</td>' : '') +
+          return '<tr class="' + (it.flags.length ? 'flag' : '') + '"><td class="num"><b>' + it.i + '</b></td><td>' + circ(it.key) + '</td>' + (real ? '<td>' + esc(it.subj) + '</td>' : '') + (A.hasUnits ? '<td class="ucell">' + unitCell(it.unit) + '</td>' : '') +
             '<td class="num' + (it.flags.indexOf('low') >= 0 ? ' bad' : '') + '">' + (it.here.rate === null ? '-' : it.here.rate + '% <small class="meta">' + cnt(it.here) + '</small>') + '</td><td class="num' + (it.flags.indexOf('cumLow') >= 0 ? ' bad' : '') + '">' + (!hasCum || it.cum.rate === null ? '-' : it.cum.rate + '% <small class="meta">' + cnt(it.cum) + '</small>') + '</td>' +
             '<td class="num' + (g !== null && g <= -15 ? ' bad' : g !== null && g >= 0 ? ' good' : '') + '">' + (g === null ? '' : (g > 0 ? '+' : '') + g) + '</td>' +
             chs.map(function (c) { var v = it.here.dist[c]; var cl = c === it.key ? 'ok' : it.here.trap && it.here.trap.ch === c ? 'tr' : ''; return '<td class="num ch ' + cl + '">' + (v ? v + '%' : (it.here.d ? '<span class="z">0</span>' : '')) + '</td>'; }).join('') +
@@ -1590,6 +1652,34 @@
     }
     $('#ga-view').innerHTML = h;
     bindItem();
+  }
+  /** 단원별 정답률 (2026-12-30): 그 반 종류에서 단원이 붙은 시험 전부를 단원으로 묶어, 고른 달과 누적(모든 달)을 나란히. 낮은 순.
+   *  응답이 적은 단원(서버 기준 A.min 미만)은 흐리게 — 한두 문항으로 단원을 판단하지 않게. */
+  function unitView() {
+    var A = Logic.unitStats ? Logic.unitStats(D, itemKind, month) : null;
+    if (!A || !A.tagged) return blank(esc(itemKind) + '반에는 아직 단원이 붙은 시험이 없어요. 「시험」 탭 「등록된 시험」에서 「문항 단원」을 넣으면 여기에 단원별 정답률이 나와요.') + '</div>';
+    var rows = A.units.slice();
+    function rate(x) { return x.rate === null ? 101 : x.rate; }
+    if (unitSort === 'c') rows.sort(function (a, b) { return (a.cum.t < A.min) - (b.cum.t < A.min) || rate(a.cum) - rate(b.cum) || a.id.localeCompare(b.id); });
+    if (unitSort === 'h') rows.sort(function (a, b) { return (a.here.t ? 0 : 1) - (b.here.t ? 0 : 1) || (a.here.t < A.min) - (b.here.t < A.min) || rate(a.here) - rate(b.here) || a.id.localeCompare(b.id); });
+    var hereAny = rows.some(function (u) { return u.here.t; });
+    function cell(x, low) { return '<td class="num' + (low ? ' bad' : '') + (x.t && x.t < A.min ? ' few' : '') + '">' + (x.rate === null ? '-' : x.rate + '% <small class="meta">' + x.c + '/' + x.t + '</small>') + '</td>'; }
+    var h = '<div class="tiles four itiles">' +
+      '<div class="tile"><span>단원이 붙은 시험</span><b>' + A.tagged + '<small>개</small></b><em>' + (A.untagged ? '아직 안 붙은 시험 ' + A.untagged + '개' : '모든 시험에 붙어 있어요') + '</em></div>' +
+      '<div class="tile"><span>단원</span><b>' + rows.length + '<small>개</small></b><em>문항 ' + rows.reduce(function (n, u) { return n + u.items; }, 0) + '개</em></div>' +
+      '<div class="tile"><span>이 달 낮은 단원</span><b>' + rows.filter(function (u) { return u.flags.indexOf('low') >= 0; }).length + '<small>개</small></b><em>정답률 50% 미만 · 응답 ' + A.min + '개 이상</em></div>' +
+      '<div class="tile"><span>누적 낮은 단원</span><b>' + rows.filter(function (u) { return u.flags.indexOf('cumLow') >= 0; }).length + '<small>개</small></b><em>모든 달 · 나간 학생 포함</em></div></div></div>';
+    h += '<div class="card"><h2>단원별 정답률 <span class="meta">' + esc(UI.monthLabel(month)) + ' · ' + esc(itemKind) + '반 전체</span></h2>' +
+      '<div class="chiprow" aria-label="정렬">' + [['c', '누적 낮은 순'], ['h', '이 달 낮은 순'], ['n', '단원 번호순']].map(function (o) { return '<button type="button" class="tab" data-us="' + o[0] + '" aria-selected="' + (o[0] === unitSort) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="meta" style="margin-top:8px">맞힌 수 / 응답 수(학생 × 문항). 빈칸은 틀린 것으로 셈. 응답이 ' + A.min + '개가 안 되는 칸은 흐리게 보여요 — 문항이 적어서 단원 전체로 보기 어려워요.' + (hereAny ? '' : ' 이 달에는 단원이 붙은 시험 기록이 없어 누적만 나와요.') + '</p>' +
+      '<div class="tw" style="margin-top:10px"><table class="itab"><thead><tr><th>단원</th><th>과목</th><th class="num">문항</th><th class="num">시험</th><th class="num">이 달</th><th class="num">누적</th><th class="num">차이</th></tr></thead><tbody>' +
+      rows.map(function (u) {
+        var g = u.here.rate !== null && u.cum.rate !== null && u.cum.t > u.here.t ? Math.round((u.here.rate - u.cum.rate) * 10) / 10 : null;
+        return '<tr class="' + (u.flags.length ? 'flag' : '') + '"><td class="ucell"><b>' + esc(unitName(u.id)) + '</b>' + (unitName(u.id) !== u.id ? ' <small class="meta">' + esc(u.id) + '</small>' : '') + '</td><td>' + esc(u.subj) + '</td><td class="num">' + u.items + '</td><td class="num">' + u.exams + '</td>' +
+          cell(u.here, u.flags.indexOf('low') >= 0) + cell(u.cum, u.flags.indexOf('cumLow') >= 0) +
+          '<td class="num' + (g !== null && g <= -15 ? ' bad' : g !== null && g >= 0 ? ' good' : '') + '">' + (g === null ? '' : (g > 0 ? '+' : '') + g) + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+    return h;
   }
   /** 이 시험 등수 (2026-10-27 사용자): 그 반·그 시험 학생을 점수 높은 순으로, 같은 점수는 같은 등수 (학생 화면 등수와 같은 기준). 실전반은 D·E 합쳐서 */
   function rankCard(examId, only) {
@@ -1611,6 +1701,7 @@
     all('#ga-view [data-it]').forEach(function (b) { b.onclick = function () { itemType = b.getAttribute('data-it'); itemExam = ''; itemBan = ''; vItem(); }; });
     all('#ga-view [data-ib]').forEach(function (b) { b.onclick = function () { itemBan = b.getAttribute('data-ib'); vItem(); }; });
     all('#ga-view [data-is]').forEach(function (b) { b.onclick = function () { itemSort = b.getAttribute('data-is'); vItem(); }; });
+    all('#ga-view [data-us]').forEach(function (b) { b.onclick = function () { unitSort = b.getAttribute('data-us'); vItem(); }; });
     var sel = $('#ga-iE'); if (sel) sel.onchange = function () { itemExam = sel.value; itemBan = ''; vItem(); };
   }
 

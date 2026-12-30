@@ -23,6 +23,7 @@ await db.exec(fs.readFileSync(new URL('../migrations/005_char_bg.sql', import.me
 await db.exec(fs.readFileSync(new URL('../migrations/006_indexes.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../migrations/007_check_score.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(new URL('../migrations/008_hw_answers.sql', import.meta.url), 'utf8'));
+await db.exec(fs.readFileSync(new URL('../migrations/010_paper_units.sql', import.meta.url), 'utf8'));
 const q = async (t, p) => (await db.query(t, p)).rows;
 const tx = async fn => { await db.query('begin'); try { const r = await fn(q); await db.query('commit'); return r; } catch (e) { await db.query('rollback'); throw e; } };
 const Q = s => '"' + s + '"';
@@ -38,6 +39,7 @@ for (const r of seed._tables['퀴즈기록']) {
 }
 for (const r of seed._log) await q(`insert into public."접속기록"(${Logic.ACCESS_HEAD.map(Q).join(',')}) values(${Logic.ACCESS_HEAD.map((_, i) => '$' + (i + 1)).join(',')})`, Logic.ACCESS_HEAD.map(h => String(r[h] ?? '')));
 await q("insert into public.kv_props(k,v) values('ADMIN_PASSWORD','demo'),('SHOW_KEY','N')");
+await q("insert into public.kv_props(k,v) values('UNIT_NAMES',$1)", [seed._props.UNIT_NAMES]);   // 단원 이름 예시 (메모리 쪽과 같게)
 const files = new Map(); const removed = [];
 seq = 0;
 const pg = makeRunner({ Logic, q, tx, now: () => NOW, uuid: () => 'tok-' + (++seq), rand32: rnd,
