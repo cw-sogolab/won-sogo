@@ -621,6 +621,24 @@ t('문항 단원 저장(setExamUnits): 쉼표·띄어쓰기 입력, 빈칸 문�
   assert.ok(R('setExamUnits', { exam: 'MU', units: '' }).ok); assert.strictEqual(rows[0]['문항단원'], '');
   assert.ok(Logic.WRITES.includes('setExamUnits'));
 });
+t('이름·문항 수가 같은 개념·단풀 시험지(「경제 월말」): 반 종류·정답으로 골라 단원을 섞지 않음', () => {
+  const e = Mock.seed(Mock.createEnv()), T = e._tables, k1 = '11111111', k2 = '22222222';
+  T['시험지'].forEach(x => { x['문항단원'] = ''; });
+  const kindOf = {}; T['반'].forEach(c => { kindOf[c['반코드']] = c['종류']; });
+  const gn = T['반'].find(c => c['종류'] === '개념')['반코드'], dp = T['반'].find(c => c['종류'] === '단풀')['반코드'];
+  const paper = (id, ban, key, unit) => ({ '시험지ID': id, '반종류': ban, '과목': '경제', '종류': '월말테스트', '회차': '', '이름': '경제 월말', '문항수': '8', '정답': key, '출처': '', '문항과목': '', '문항단원': Array(8).fill(unit).join(',') });
+  T['시험지'].push(paper('X1', '개념', k1, 'ECO-003'), paper('X2', '단풀', k2, 'ECO-016'));
+  const exam = (id, cls, key) => ({ '시험ID': id, '반코드': cls, '월': '2026-11', '종류': '월말테스트', '이름': '경제 월말', '문항수': '8', '정답': key, '시험일': '2026-11-03', '등록일': '' });
+  T['시험'].push(exam('XG', gn, k1), exam('XD', dp, k2));
+  T['시험결과'].push({ '시험ID': 'XG', '번호': 'BD774119', '답안': '33333333', '맞은개수': '0', '틀린번호': '', '환산점수': '', '입력일': '' });
+  T['시험결과'].push({ '시험ID': 'XD', '번호': 'CZ297510', '답안': '33333333', '맞은개수': '0', '틀린번호': '', '환산점수': '', '입력일': '' });
+  assert.deepStrictEqual(Logic.weakUnits(e, 'BD774119'), ['ECO-003']);
+  assert.deepStrictEqual(Logic.weakUnits(e, 'CZ297510'), ['ECO-016']);
+  // 강사 화면에서 개념 시험의 단원을 고쳐도 단풀 시험지는 그대로
+  const tk = Logic.handle(e, 'adminLogin', { password: 'demo', dev: 's' }).data.token;
+  assert.ok(Logic.handle(e, 'setExamUnits', { token: tk, exam: 'XG', units: Array(8).fill('ECO-005').join(',') }).ok);
+  assert.deepStrictEqual(['X1', 'X2'].map(id => T['시험지'].find(x => x['시험지ID'] === id)['문항단원'].split(',')[0]), ['ECO-005', 'ECO-016']);
+});
 t('약한 단원(weakUnits): 4문항 이상 풀고 60% 미만인 단원만 낮은 순, 반 종류 상관없이, 다른 학생·단원 없는 시험은 안 봄', () => {
   const e = Mock.seed(Mock.createEnv()), T = e._tables, key = '1234123412341234';
   T['시험지'].forEach(x => { x['문항단원'] = ''; });

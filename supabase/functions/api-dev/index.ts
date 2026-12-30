@@ -98,15 +98,16 @@ async function backupDb() {
   return { file: name, bytes: gz.length, tables: BACKUP_TABLES.length, removed };
 }
 let rankMemo: { at: number; v: unknown } | null = null;
-// 퇴근 미션 「약한 단원 먼저」 (2026-12-30): 학생 번호 → 약한 단원 번호들. 성적 표를 통째로 읽어야 해서 학생마다 WEAK_MIN 분 기억(kv_cache wk:<번호>)
-const WEAK_MIN = 180;
+// 퇴근 미션 「약한 단원 먼저」 (2026-12-30): 학생 번호 → 약한 단원 번호들. 성적 표를 통째로 읽어야 해서 계산해 둔 것을 쓰되,
+// 자료 판 번호(DATA_VER = 성적·시험지가 저장될 때마다 +1)가 그대로일 때만 — 성적을 넣으면 다음 시작부터 바로 반영
 async function weakOf(code: string): Promise<string[]> {
   const k = "wk:" + code;
-  const hit = await q("select v from public.kv_cache where k=$1 and exp>now()", [k]);
-  if (hit.length) { try { const a = JSON.parse(String(hit[0].v)); if (Array.isArray(a)) return a; } catch (_e) { /* 아래에서 다시 계산 */ } }
+  const [row] = await q("select (select v from public.kv_props where k='DATA_VER') as dv, (select v from public.kv_cache where k=$1 and exp>now()) as hit", [k]);
+  const dv = String(row?.dv ?? "");
+  if (row?.hit) { try { const c = JSON.parse(String(row.hit)); if (c.dv === dv && Array.isArray(c.u)) return c.u; } catch (_e) { /* 아래에서 다시 계산 */ } }
   const list = (await run("weakUnits", {}, { fn: (env: unknown) => Logic.weakUnits(env, code) })) as string[];
   const out = Array.isArray(list) ? list : [];
-  await q("insert into public.kv_cache(k,v,exp) values($1,$2,now()+make_interval(mins=>$3)) on conflict (k) do update set v=excluded.v, exp=excluded.exp", [k, JSON.stringify(out), WEAK_MIN]);
+  await q("insert into public.kv_cache(k,v,exp) values($1,$2,now()+interval '1 day') on conflict (k) do update set v=excluded.v, exp=excluded.exp", [k, JSON.stringify({ dv, u: out })]);
   return out;
 }
 

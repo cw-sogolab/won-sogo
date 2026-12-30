@@ -817,8 +817,24 @@ function itemSec(it){
 }
 
 /* 약한 단원 먼저 (2026-12-30): 서버가 시작할 때 준 내 약한 단원(weak = ["ECO-003", …])의 문항은 뽑힐 비율이 WEAK_BOOST 배.
+   약한 단원 문항은 한 세트에 최대 WEAK_CAP 개 (그 범위에 다른 단원 문항이 남아 있지 않을 때만 넘음).
    weak 가 없으면 예전과 한 글자도 다르지 않게 뽑음. 서버 채점도 같은 weak 로 다시 만듦(시도에 같이 기억) */
-const WEAK_BOOST = 3;
+const WEAK_BOOST = 3, WEAK_CAP = 10;
+/* 가중치로 하나씩 뽑되, 약한 단원이 WEAK_CAP 개가 되면 그 뒤로는 다른 단원에서만 (uniq 가 있으면 같은 열쇠는 한 번만) */
+function weakSample(items, wfn, n, r, isWeak, uniq){
+  let pool = items.map(it => ({it, w: wfn(it)})).filter(x => x.w>0), k = 0;
+  const out = [];
+  while(out.length<n && pool.length){
+    let cand = pool;
+    if(k>=WEAK_CAP){ const o = pool.filter(x=>!isWeak(x.it)); if(o.length) cand = o; }
+    const tot = cand.reduce((s,x)=>s+x.w,0); let t = r()*tot, i = 0;
+    for(;i<cand.length;i++){ t -= cand[i].w; if(t<=0) break; }
+    const x = cand[Math.min(i,cand.length-1)]; out.push(x.it); if(isWeak(x.it)) k++;
+    const key = uniq ? uniq(x.it) : null;
+    pool = pool.filter(y => y!==x && !(uniq && uniq(y.it)===key));
+  }
+  return out;
+}
 function planSet(set, n, seed, weak){
   const wk = Array.isArray(weak) && weak.length ? new Set(weak) : null;
   const wOf = wk ? (it => set.w(it) * (wk.has(itemSec(it)) ? WEAK_BOOST : 1)) : set.w;
@@ -831,8 +847,12 @@ function planSet(set, n, seed, weak){
   if(set.composite) return planComposite(set, n, seed, weak);
   const r = rngFrom(seed);
   const pool = set.pool();
-  let items = weightedSample(pool, wOf, Math.min(set.uniq? n*4 : n, pool.length), r);
-  if(set.uniq){ const seen=new Set(); items = items.filter(it=>{ const k=set.uniq(it); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); }
+  let items;
+  if(wk) items = weakSample(pool, wOf, n, r, it=>wk.has(itemSec(it)), set.uniq);
+  else {
+    items = weightedSample(pool, set.w, Math.min(set.uniq? n*4 : n, pool.length), r);
+    if(set.uniq){ const seen=new Set(); items = items.filter(it=>{ const k=set.uniq(it); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); }
+  }
   return items.map(it=>{
     let kind;
     if(set.kinds==="chrono"){
@@ -844,6 +864,7 @@ function planSet(set, n, seed, weak){
 }
 function planComposite(set, n, seed, weak){
   const r = rngFrom(seed);
+  const wk = Array.isArray(weak) && weak.length ? new Set(weak) : null, isWeak = it => wk.has(itemSec(it));
   // 부분별 문항 수: 비율대로 나누고 남는 건 소수점이 큰 쪽부터
   const raw = set.composite.map(p=>p.share*n), q = raw.map(Math.floor);
   let left = n - q.reduce((a,b)=>a+b,0);
@@ -854,7 +875,9 @@ function planComposite(set, n, seed, weak){
     for(let k=0;k<q[pi];k++){
       const sub = weightedSample(subs, s=>part.wts? (part.wts[s.id]||0) : s.size? s.size() : s.pool().length, 1, r)[0];   // wts가 있으면 그 비율, 없으면 문항 수 비례
       const cand = sub.pool().filter(it=>!used.has(itemId(sub.id,it)) && !(sub.uniq && used.has("u:"+sub.id+":"+sub.uniq(it))) && !(sub.id.startsWith("w-") && it.jp && hasJH));   // 통합본: 일본연표에 있는 사건은 세계연표 쪽에서 빼서 중복 방지
-      const pl = planSet({...sub, pool:()=>cand}, 1, Math.floor(r()*1e9), weak)[0];
+      // 약한 단원이 이미 WEAK_CAP 개면 이 자리는 다른 단원에서 (그 부분에 다른 단원이 없으면 그대로)
+      const full = wk && out.filter(x=>isWeak(x.it)).length >= WEAK_CAP, others = full ? cand.filter(it=>!isWeak(it)) : [];
+      const pl = planSet({...sub, pool:()=>others.length? others : cand}, 1, Math.floor(r()*1e9), full? null : weak)[0];
       if(!pl) continue;
       used.add(itemId(sub.id, pl.it)); if(sub.uniq) used.add("u:"+sub.id+":"+sub.uniq(pl.it)); out.push({...pl, sid:sub.id});
     }
@@ -1355,12 +1378,6 @@ function renderTicket(){   // 퇴근증 = 시안 A 「클레이 카드」(2026-1
     <div class="tk-links"><button class="linkbtn" id="to-mine">내 기록 보기</button><button class="linkbtn" id="again">처음 화면으로</button></div>
   </div>`;
 }
-// 약한 단원 먼저(2026-12-30): 이번 판에 내 약한 단원 문항이 몇 개 섞였는지 한 줄 (연습 결과에만)
-function weakLine(){
-  if(!S.weak || !S.weak.length || S.set.review) return "";
-  const k = S.plans.filter(pl=>S.weak.includes(itemSec(pl.it))).length;
-  return k? `<div class="muted" style="font-size:13px">시험에서 약했던 단원 문제가 ${k}개 섞여 나왔어요.</div>` : "";
-}
 function renderResult(){
   let growth = "이 범위 첫 기록이에요";
   if(S.prev){ const d=S.firstOk.size-S.prev.first; growth = d>0? `지난번 ${S.prev.first}/${S.prev.n} → <span class="up">+${d}</span>` : d===0? `지난번과 같아요 (${S.prev.first}/${S.prev.n})` : `지난번 ${S.prev.first}/${S.prev.n}`; }
@@ -1370,7 +1387,7 @@ function renderResult(){
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="prac-tag">${S.set.review?"오답 복습":"연습"}${S.lang==="ja"?" · 日本語":""}</span><span class="muted" style="font-size:12px">${korDate(new Date(S.endAt))}</span></div>
       <div><span class="chip" style="--c:${SUBJ[S.set.subj][1]}">${esc(S.set.group)}</span></div>
       <h1 style="font-size:22px">${esc(S.set.name)} 다 맞혔어요</h1>
-      <div class="muted" style="font-size:13px">${esc(mixLine())}</div>${weakLine()}
+      <div class="muted" style="font-size:13px">${esc(mixLine())}</div>
       <div class="t-grid">
         <div class="f"><span>이름</span><b>${esc(S.name)}</b></div>
         <div class="f mono"><span>시도 횟수</span><b>${S.round}회</b></div>

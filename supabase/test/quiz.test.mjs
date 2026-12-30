@@ -187,6 +187,14 @@ assert.strictEqual(+(await q(`select count(*) c from public."원생" where "일�
     assert.deepStrictEqual(G.planSet(all, 20, 777).map(key), G.planSet(all, 20, 777, []).map(key)); ok('약한 단원: 없으면 예전과 같은 문제');
     const share = wk => { let k = 0, n = 0; for (let s = 1; s <= 40; s++) G.planSet(all, 20, s * 7919, wk).forEach(pl => { n++; if (W.includes(G.itemSec(pl.it))) k++; }); return k / n; };
     const s0 = share(null), s1 = share(W); assert.ok(s1 > s0 * 1.15, '약한 단원 문항 비율이 늘어야 함: ' + s0.toFixed(3) + ' → ' + s1.toFixed(3)); ok('약한 단원: 그 단원 문항이 더 자주 나옴 (' + Math.round(s0 * 100) + '% → ' + Math.round(s1 * 100) + '%)');
+    // 상한 10문항: 50문항을 뽑아도 약한 단원은 10개까지 (다른 단원이 있는 범위)
+    for (const sid of ['c-all', 'all', 'w-his', 'g-country']) {
+      const set = G.setById(sid), sec = [...new Set(set.pool().map(G.itemSec))].filter(Boolean).slice(0, 2);
+      let max = 0, len = 0; for (let s = 1; s <= 30; s++) { const pl = G.planSet(set, 40, s * 104729, sec); len = Math.max(len, pl.length); max = Math.max(max, pl.filter(p => sec.includes(G.itemSec(p.it))).length); }
+      assert.ok(max <= 10, sid + ' 약한 단원 ' + max + '개'); assert.strictEqual(len, G.planSet(set, 40, 1).length, sid + ' 문항 수');
+    }
+    ok('약한 단원: 한 세트에 최대 10문항 · 문항 수는 그대로');
+    { const set = G.setById('jp-pref'); assert.strictEqual(G.planSet(set, 20, 5, ['GEO-013']).length, 20); ok('약한 단원: 범위가 그 단원뿐이면 문항 수를 줄이지 않음'); }
     let asked = ''; const weakOf = async code => { asked = code; return ['GEO-013', 'SOC-001', '이상한 값']; };
     st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 20 }, NOW, null, weakOf); assert.strictEqual(st.weak, undefined); assert.strictEqual(asked, ''); ok('약한 단원: 옛 화면(wk 없음)에는 주지 않음');
     st = await quiz.start(q, { tok: 'T1', rid: 'KM482919', set: 'all', n: 20, wk: 1 }, NOW, null, weakOf); assert.deepStrictEqual(st.weak, W); assert.strictEqual(asked, 'KM482919'); ok('약한 단원: 아는 화면에는 단원 번호만 걸러서 줌');
