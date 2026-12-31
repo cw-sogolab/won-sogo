@@ -42,3 +42,7 @@
 .dc-line .dc-in{flex:1;min-width:0}
 .dc-line .dc-btn{height:44px}
 .dc-admin{max-width:900px}
+.dc-seg{display:flex;gap:4px;margin:0 0 12px;padding:4px;border-radius:14px;background:var(--track,var(--soft))}
+.dc-seg button{flex:1;min-width:0;border:0;border-radius:10px;padding:9px 4px;background:transparent;color:var(--sub);font:800 14px var(--f);cursor:pointer}
+.dc-seg button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:var(--sh-s)}
+.dc-month small{margin-left:4px;font-size:13px;color:var(--sub)}

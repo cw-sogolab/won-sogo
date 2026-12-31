@@ -9,7 +9,7 @@
   function day(at) { var m = /^\d{4}-(\d\d)-(\d\d)/.exec(at || ''); return m ? Number(m[1]) + '/' + Number(m[2]) : ''; }
   function errText(r) { return (r && r.error) || '잠시 뒤에 다시 해 주세요.'; }
   if (!document.querySelector('link[data-dc]')) {
-    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20261223y'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'files/files.css?v=20270101a'; l.setAttribute('data-dc', ''); document.head.appendChild(l);
   }
   function monthName(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5)) + '월' : '상시 자료'; }
   /* 받은 PDF 에 이름·번호를 찍고(연한 대각선 + 아래 한 줄), 비밀번호가 있으면 그 비밀번호로 잠금. 라이브러리는 받을 때만 불러옴 */
@@ -139,7 +139,7 @@
 
   /* ── 강사 ── */
   function mountAdmin(root, o) {
-    var data = null, edit = null, busy = false, month = '';
+    var data = null, edit = null, busy = false, month = '', tab = '', shown = '';
     var call = function (a, p) { return o.session.adminCall(a, p).then(function (r) { if (!r.ok && r.needLogin && o.onAuthError) o.onAuthError(); return r; }); };
     root.innerHTML = '<div class="dc dc-admin"><h1>자료실 관리</h1><p class="dc-sub">수업에서 배부하는 PDF를 올려 두면 원생이 받아 갑니다. 원외생에게는 보이지 않습니다.</p><div data-months></div><div data-form></div><div data-list class="dc-empty">불러오는 중…</div></div>';
     var form = root.querySelector('[data-form]'), list = root.querySelector('[data-list]'), months = root.querySelector('[data-months]');
@@ -169,13 +169,39 @@
         '<label class="dc-lb" for="dc-until">받을 수 있는 기한 <em>(비우면 계속)</em></label><input class="dc-in" id="dc-until" type="date" value="' + esc(d.until || '') + '">' +
         '<p class="dc-msg" role="status"></p><div class="dc-foot"><button type="submit" class="dc-btn">' + (edit ? '저장' : '올리기') + '</button>' + (edit ? '<button type="button" class="dc-btn ghost" data-act="cancel">취소</button>' : '') + '</div></form>';
     }
+    /* 목록: ① 반 종류(·상시 자료) ② 달 ③ 과목별 묶음 (2027-01-01 선생님: 한 줄로 늘어서 보기 어려움). 반 종류는 반 이름으로 가름 */
+    var KINDS = [['개념', '개념반'], ['단풀', '단풀반'], ['실전', '실전반'], ['특강', '특강'], ['상시', '상시 자료']];
+    function kindOf(code) { var c = data.classes.filter(function (x) { return x.code === code; })[0], n = c ? c.name : ''; return /개념/.test(n) ? '개념' : /단풀/.test(n) ? '단풀' : /실전/.test(n) ? '실전' : '특강'; }
+    function inKind(d, k) { return k === '상시' ? !d.month : !!d.month && (!d.classes.length || d.classes.some(function (c) { return kindOf(c) === k; })); }
     function drawList() {
       var name = {}; data.classes.forEach(function (c) { name[c.code] = c.name; });
       list.className = data.docs.length ? '' : 'dc-empty';
-      list.innerHTML = data.docs.length ? '<ul class="dc-list">' + data.docs.map(function (d) {
-        return row(d, '<span class="dc-acts"><button type="button" class="dc-btn ghost" data-act="get">받기</button><button type="button" class="dc-btn ghost" data-act="edit">고치기</button><button type="button" class="dc-btn ghost warn" data-act="del">지우기</button></span>',
-          (d.got || 0) + '명 받음 · ' + monthName(d.month || '') + ' · ' + (d.classes.length ? d.classes.map(function (c) { return name[c] || c; }).join(', ') : '모든 반') + (d.until ? ' · ' + (d.until < data.today ? '기한 지남(' + md(d.until) + ')' : md(d.until) + '까지') : ''));
-      }).join('') + '</ul>' : '아직 올린 자료가 없어요.';
+      if (!data.docs.length) { list.textContent = '아직 올린 자료가 없어요.'; return; }
+      var kinds = KINDS.filter(function (k) { return k[0] !== '특강' || data.docs.some(function (d) { return d.classes.some(function (c) { return kindOf(c) === '특강'; }); }); });
+      if (!kinds.some(function (k) { return k[0] === tab; })) tab = (kinds.filter(function (k) { return data.docs.some(function (d) { return inKind(d, k[0]); }); })[0] || kinds[0])[0];
+      var mine = data.docs.filter(function (d) { return inKind(d, tab); });
+      var ms = mine.map(function (d) { return d.month || ''; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort().reverse();
+      var cur = ms.indexOf(shown) >= 0 ? shown : ms.indexOf(data.month) >= 0 ? data.month : ms[0];
+      var here = mine.filter(function (d) { return (d.month || '') === cur; });
+      var cats = data.cats.filter(function (c) { return here.some(function (d) { return catsOf(d)[0] === c; }); });
+      list.innerHTML = '<div class="dc-seg" role="tablist" aria-label="반 종류">' + kinds.map(function (k) {
+        return '<button type="button" role="tab" data-tab="' + k[0] + '" aria-selected="' + (k[0] === tab) + '">' + k[1] + '</button>';
+      }).join('') + '</div>' + (tab !== '상시' && ms.length ? '<div class="dc-chips" aria-label="달">' + ms.map(function (m) {
+        return '<button type="button" class="dc-chip" data-mon="' + m + '" aria-pressed="' + (m === cur) + '">' + monthName(m) + '</button>';
+      }).join('') + '</div>' : '') + (here.length ? cats.map(function (cat) {
+        var g = here.filter(function (d) { return catsOf(d)[0] === cat; }).sort(function (a, b) { return a.title.localeCompare(b.title, 'ko', { numeric: true }); });
+        return '<h2 class="dc-month">' + esc(cat) + ' <small>' + g.length + '</small></h2><ul class="dc-list">' + g.map(function (d) {
+          return row(d, '<span class="dc-acts"><button type="button" class="dc-btn ghost" data-act="get">받기</button><button type="button" class="dc-btn ghost" data-act="edit">고치기</button><button type="button" class="dc-btn ghost warn" data-act="del">지우기</button></span>',
+            (d.got || 0) + '명 받음 · ' + (d.classes.length ? d.classes.map(function (c) { return name[c] || c; }).join(', ') : '모든 반') + (d.until ? ' · ' + (d.until < data.today ? '기한 지남(' + md(d.until) + ')' : md(d.until) + '까지') : ''));
+        }).join('') + '</ul>';
+      }).join('') : '<div class="dc-empty">올린 자료가 없어요.</div>');
+    }
+    /** 올리거나 고친 자료가 보이는 탭·달로 */
+    function showSaved(classes) {
+      shown = month;
+      if (!month) tab = '상시';
+      else if (classes.length) { if (!classes.some(function (c) { return kindOf(c) === tab; })) tab = kindOf(classes[0]); }
+      else if (tab === '상시') tab = '';
     }
     function load(keepForm) {
       return call('docAdminList', {}).then(function (r) {
@@ -208,12 +234,12 @@
       if (edit) {
         return void call('docSave', { id: edit.id, title: f.querySelector('#dc-title').value, cats: cats, classes: classes, month: month, until: until }).then(function (r) {
           if (!r.ok) return done(errText(r));
-          busy = false; edit = null; load();
+          busy = false; edit = null; showSaved(classes); load();
         });
       }
       var i = 0;
       (function next() {
-        if (i >= files.length) { busy = false; load().then(function () { var m = form.querySelector('.dc-msg'); if (m) m.textContent = files.length + '개를 올렸어요.'; }); return; }
+        if (i >= files.length) { busy = false; showSaved(classes); load().then(function () { var m = form.querySelector('.dc-msg'); if (m) m.textContent = files.length + '개를 올렸어요.'; }); return; }
         var file = files[i], head = (i + 1) + '/' + files.length + ' ' + file.name;
         say(head + ' — 준비 중');
         send(file, cats, classes, until, function (t) { say(head + ' — ' + t); }).then(function (r) {
@@ -233,6 +259,8 @@
     };
     root.onchange = function (e) { if (e.target.id === 'dc-month') { month = e.target.value; drawMonths(); if (!edit) drawForm(); } };
     root.onclick = function (e) {
+      var t = e.target.closest('button[data-tab],button[data-mon]');
+      if (t) { if (t.hasAttribute('data-tab')) { tab = t.getAttribute('data-tab'); shown = ''; } else shown = t.getAttribute('data-mon'); drawList(); return; }
       var b = e.target.closest('button[data-act]'); if (!b || busy) return;
       var act = b.getAttribute('data-act'), li = b.closest('[data-id]');
       if (act === 'cancel') { edit = null; drawForm(); return; }
