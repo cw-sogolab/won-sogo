@@ -4,12 +4,12 @@
 <script src="files.js"></script>
 <script>
 /* 가짜 서버 — ?view=admin 이면 강사 화면. 비밀번호 = dec1234. 받기는 가짜 PDF(sample) */
-var DOCS = [{ id: 'D1', title: '상시 자료', cat: '단어', size: 5200000, at: '2026-12-20 10:00', classes: [], month: '', lock: false }, { id: 'D2', title: '개념 1주차', cat: '지리', size: 2400000, at: '2026-12-23 09:00', classes: ['A'], month: '2026-12', lock: true }];
+var DOCS = [{ id: 'D1', title: '상시 자료', cat: '공통', size: 5200000, at: '2026-12-20 10:00', classes: [], month: '', lock: false }, { id: 'D2', title: '개념 1주차', cat: '지리', size: 2400000, at: '2026-12-23 09:00', classes: ['A'], month: '2026-12', lock: true }, { id: 'D3', title: '개념 2주차', cat: '지리', size: 2100000, at: '2026-12-23 09:00', classes: ['A'], month: '2026-12', lock: true }, { id: 'D4', title: '과거문 2010-1', cat: '공통', size: 7300000, at: '2026-12-27 09:00', classes: ['C'], month: '2026-11', lock: true }];
 var log = [];
 function fake(a, p) {
   log.push([a, p]);
   if (a === 'docUrl' && p.id === 'D2' && p.pw !== 'dec1234') return Promise.resolve({ ok: false, error: '비밀번호가 달라요.', badPw: true });
-  var data = a === 'docList' ? DOCS.slice().reverse() : a === 'docAdminList' ? { docs: DOCS.slice().reverse().map(function (d, i) { return Object.assign({ got: 12 - i * 5 }, d); }), classes: [{ code: 'A', name: '개념반 토일' }, { code: 'B', name: '단풀반 화목' }], cats: ['정치', '경제', '현대사회', '지리', '역사', '공통'], month: '2026-12', passwords: { '2026-12': 'dec1234' }, counts: { '2026-12': 42 } } : a === 'docUrl' ? { url: window.sample, name: '개념 1주차.pdf', stamp: 'KM482***' } : a === 'docUpload' ? { id: 'D9', url: 'data:,' } : {};
+  var data = a === 'docList' ? DOCS.slice().reverse() : a === 'docAdminList' ? { docs: DOCS.slice().reverse().map(function (d, i) { return Object.assign({ got: 12 - i * 5 }, d); }), classes: [{ code: 'A', name: '개념반 토일' }, { code: 'B', name: '단풀반 화목' }, { code: 'C', name: '실전문풀 A' }], cats: ['정치', '경제', '현대사회', '지리', '역사', '공통'], month: '2026-12', passwords: { '2026-12': 'dec1234' }, counts: { '2026-12': 42 } } : a === 'docUrl' ? { url: window.sample, name: '개념 1주차.pdf', stamp: 'KM482***' } : a === 'docUpload' ? { id: 'D9', url: 'data:,' } : {};
   return Promise.resolve({ ok: true, data: data });
 }
 var S = { call: fake, adminCall: fake };
