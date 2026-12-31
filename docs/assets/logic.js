@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '7b97397806';
+  var VERSION = 'fb6e315154';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -114,6 +114,13 @@ var Logic = (function () {
     var now = env.now(), today = C.dateOf(now), cal = calendar(env), hit = '';
     Object.keys(cal).forEach(function (m) { if (m.charAt(0) !== '_' && cal[m].start <= today && today <= cal[m].end && (!hit || m < hit)) hit = m; });
     return hit || C.monthOf(now);
+  }
+  /** 그 달 수강 기간(달력 종강일)이 지났는지 — 지나면 학생은 그 달 과제를 못 냄 (2026-12-31 선생님). 달력에 없는 달은 그 달 말일까지. 강사 대신 입력은 그대로 */
+  var CLOSED_MSG = '수강 기간이 끝난 달의 과제는 낼 수 없어요.';
+  function monthClosed(env, month) {
+    var m = /^(\d{4})-(\d{2})/.exec(S(month)); if (!m) return false;
+    var c = calendar(env)[m[1] + '-' + m[2]], today = C.dateOf(env.now());
+    return c ? today > c.end : today.slice(0, 7) > m[1] + '-' + m[2];
   }
   /** 화면에 보일 시험 날짜 = 점수를 입력한 날. 단 그 달 수업 기간(달력 개강 ~ 종강 + 7일) 안일 때만 — 옛 성적을 한꺼번에 옮겨 넣은 날(예: 8월 시험에 10/18)은
    *  시험 본 날이 아니므로 비움 (2026-12-01). 달력에 없으면 그 달 1일 ~ 다음 달 7일 */
@@ -494,6 +501,7 @@ var Logic = (function () {
   }
   function hwAnswers(env, p) {
     var stu = studentFor(env, p), h = hwFor(env, stu, p.hw);
+    if (monthClosed(env, h.month)) return fail(CLOSED_MSG);
     var cc = classes(env).filter(function (c) { return c.code === h.cls; })[0], pp = bookPaper(env, h.label, cc && cc.kind);
     if (!pp) return fail('답안을 입력하는 숙제가 아니에요.');
     if (hwSubs(env).some(function (x) { return x.hw === h.id && x.code === stu.code && x.count !== null; }))
@@ -597,6 +605,7 @@ var Logic = (function () {
     if (!pp) return fail('시험지를 찾지 못했어요.');
     if (!practiceAllowed(env, stu)(pp)) return fail('내 단풀반 과목의 기출만 입력할 수 있어요.');
     var month = courseMonth(env), ex = exams(env);
+    if (monthClosed(env, month)) return fail(CLOSED_MSG);
     // 이번 달 이 과목 시험이 이미 있는 내 단풀반을 먼저, 없으면 첫 단풀반
     var e = null;
     mine.forEach(function (cc) { if (!e) e = ex.filter(function (x) { return x.cls === cc && x.month === month && x.label === pp.label; })[0] || null; });
@@ -710,6 +719,7 @@ var Logic = (function () {
     return {
       name: stu.name, code: stu.code, subj: subjInfo, realMonth: realMonth, courseMonth: curMonth,
       danpul: danpulClasses(env, stu).length > 0 ? practiceSubjects(env, stu) : [],
+      monthClosed: monthClosed(env, curMonth),   // 이번 달 수강 기간이 끝남 → 기출 입력 버튼을 감춤
       pracBy: { '개념': danpulClasses(env, stu, ['개념']).length ? practiceSubjects(env, stu, ['개념']) : [], '단풀': danpulClasses(env, stu, ['단풀']).length ? practiceSubjects(env, stu, ['단풀']) : [] },
       classes: cls.filter(function (c) { return mine.indexOf(c.code) >= 0; }).sort(function (a, b) {
         return (stu.classes.indexOf(a.code) < 0) - (stu.classes.indexOf(b.code) < 0); // 지금 듣는 반 먼저
@@ -746,7 +756,7 @@ var Logic = (function () {
           var x = mySub[h.id];
           return { id: h.id, month: h.month, label: h.label, book: h.book, p0: h.p0, p1: h.p1, total: h.total,
             done: !!x, count: x ? x.count : null, checkTotal: h.checkTotal, check: x ? x.check : null, photos: x ? x.photos : 0, checked: x ? x.checked : false,
-            due: h.due, late: isLate(h, x), overdue: !x && !!h.due && nowStamp > h.due,
+            due: h.due, late: isLate(h, x), overdue: !x && !!h.due && nowStamp > h.due, closed: monthClosed(env, h.month),
             practice: (c.kind === '단풀' || c.kind === '개념') && /EJU 기출/.test(S(h.label)),   // 개념·단풀반 EJU 기출 숙제: 사진 없이 답안 입력 (개념반도 2026-12-17)
             auto: !!h.auto, choices: h.auto && own(BOOK_CHOICES, h.label) ? BOOK_CHOICES[h.label] : null, wrong: h.auto && x ? x.wrong : [] };   // 교재 숙제: 답안 입력 → 자동 채점
         }).filter(function (w) { return w.done || (w.month >= curMonth && current); });
@@ -866,6 +876,7 @@ var Logic = (function () {
   }
   function hwPhoto(env, p) {
     var stu = studentFor(env, p), h = hwFor(env, stu, p.hw);
+    if (monthClosed(env, h.month)) return fail(CLOSED_MSG);
     if (isPracticeHw(env, h)) return fail('이 숙제는 사진이 아니라 답안을 직접 입력해서 내요.');
     var b64 = S(p.b64), hash = S(p.hash).toLowerCase();
     if (!b64) return fail('사진이 비어 있어요.');
@@ -922,6 +933,7 @@ var Logic = (function () {
 
   function hwFinish(env, p) {
     var stu = studentFor(env, p), h = hwFor(env, stu, p.hw);
+    if (monthClosed(env, h.month)) return fail(CLOSED_MSG);
     if (isPracticeHw(env, h)) return fail('이 숙제는 사진이 아니라 답안을 직접 입력해서 내요.');
     var count = S(p.count) === '' ? '' : Math.max(0, Math.min(h.total || 9999, Math.round(num(p.count))));
     var photos = env.store.all('숙제사진').filter(function (r) { return S(r['숙제ID']) === h.id && S(r['번호']) === stu.code; }).length;
