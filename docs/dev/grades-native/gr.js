@@ -522,6 +522,7 @@
     if (!w.due) return '';
     var t = '마감 ' + fmtDue(w.due);
     if (w.done) return t;
+    if (w.closed) return t + ' · <b>제출 마감</b>';
     if (w.overdue) return t + ' · <b>마감 지났어요</b>';
     var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), d = Math.round((Date.parse(w.due.slice(0, 10)) - Date.parse(today)) / 86400000);
     return t + (d === 0 ? ' · <b>오늘 마감</b>' : d === 1 ? ' · 내일 마감' : d > 1 ? ' · ' + d + '일 남음' : '');
@@ -530,11 +531,11 @@
   /** 교재 숙제 (WON STEP Final, 2026-12-05): 사진 없이 답을 넣으면 바로 채점. 틀린 번호만 알려 주고 한 번만 */
   function autoHwItem(w) {
     var detail = [w.book ? esc(w.book) : '', w.p0 ? 'p.' + w.p0 + '~' + w.p1 : '', w.total ? w.total + '문' : '', w.done ? '맞은 개수 ' + w.count + (w.total ? ' / ' + w.total : '') : '답안을 입력해서 내요'].filter(Boolean).join(' · ');
-    var due = dueLine(w), go = !w.done || w.count === null;
+    var due = dueLine(w), go = !w.closed && (!w.done || w.count === null);
     return '<div class="item"><div class="row"><div><b>' + esc(hwName(w.label)) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
       (go ? '<span class="pills">' + (w.overdue ? '<span class="pill no">미제출</span>' : '') + '<button class="btn sm" type="button" data-ans="' + esc(w.id) + '">' + (w.overdue ? '늦게 내기' : '입력하기') + '</button></span>'
-        : '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ok">채점 완료</span></span>') + '</div>' +
-      (!go && (w.wrong.length || w.count === w.total) ? wrongBlock({ score: w.count, total: w.total, wrong: w.wrong }) : '') +
+        : w.closed && !w.done ? '<span class="pill no">미제출 · 마감</span>' : '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ok">채점 완료</span></span>') + '</div>' +
+      (!go && w.done && (w.wrong.length || w.count === w.total) ? wrongBlock({ score: w.count, total: w.total, wrong: w.wrong }) : '') +
       (go ? '<div class="upbox" data-box="' + esc(w.id) + '"></div>' : '') + '</div>';
   }
   function openAnswers(hwId) {
@@ -553,18 +554,18 @@
     var due = dueLine(w);
     return '<div class="item"><div class="row"><div><b>' + esc(hwName(w.label)) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
       (w.done ? '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ' + (w.checked ? 'ok">선생님 확인' : 'ok">제출 완료') + '</span></span>'
-        : (w.overdue ? '<span class="pills"><span class="pill no">미제출</span><button class="btn sm" type="button" data-hw="' + esc(w.id) + '">늦게 내기</button></span>' : '<button class="btn sm" type="button" data-hw="' + esc(w.id) + '">제출하기</button>')) + '</div>' +
-      (w.done ? '<button class="linkbtn" type="button" data-hw="' + esc(w.id) + '">사진 더 올리기</button>' : '') +
+        : w.closed ? '<span class="pill no">미제출 · 마감</span>' : (w.overdue ? '<span class="pills"><span class="pill no">미제출</span><button class="btn sm" type="button" data-hw="' + esc(w.id) + '">늦게 내기</button></span>' : '<button class="btn sm" type="button" data-hw="' + esc(w.id) + '">제출하기</button>')) + '</div>' +
+      (w.done && !w.closed ? '<button class="linkbtn" type="button" data-hw="' + esc(w.id) + '">사진 더 올리기</button>' : '') +
       '<div class="upbox" data-box="' + esc(w.id) + '"></div></div>';
   }
   /** 단풀반 「과목 EJU 기출」 숙제 (2026-10-26 사용자): 사진 없이 답안만 입력 → 바로 채점·틀린 문항 표시, 한 번만 낼 수 있고 맞은 개수는 고칠 수 없음 */
   function pracHwItem(w, s, k) {
     var due = dueLine(w), detail = [w.total ? w.total + '문' : '', w.done ? '맞은 개수 ' + w.count + (w.total ? ' / ' + w.total : '') : '답안을 입력해서 내요'].filter(Boolean).join(' · ');
     var t = null; view.classes.forEach(function (c) { (c.prac || []).forEach(function (x) { if (x.month === w.month && x.label === w.label && x.score !== null) t = x; }); });
-    var go = !w.done && w.month === thisMonth() && canPractice(s, k || '단풀');
+    var go = !w.done && !w.closed && w.month === thisMonth() && canPractice(s, k || '단풀');
     return '<div class="item"><div class="row"><div><b>' + esc(hwName(w.label)) + '</b><p class="meta">' + detail + '</p>' + (due ? '<p class="meta due' + (w.overdue ? ' over' : '') + '">' + due + '</p>' : '') + '</div>' +
       (w.done ? '<span class="pills">' + (w.late ? '<span class="pill late">늦음</span>' : '') + '<span class="pill ok">채점 완료</span></span>'
-        : '<span class="pills">' + (w.overdue ? '<span class="pill no">미제출</span>' : '') + (go ? '<button class="btn sm" type="button" data-prac="' + esc(s) + '|' + (k || '단풀') + '">' + (w.overdue ? '늦게 내기' : '입력하기') + '</button>' : '') + '</span>') + '</div>' +
+        : '<span class="pills">' + (w.overdue || w.closed ? '<span class="pill no">' + (w.closed ? '미제출 · 마감' : '미제출') + '</span>' : '') + (go ? '<button class="btn sm" type="button" data-prac="' + esc(s) + '|' + (k || '단풀') + '">' + (w.overdue ? '늦게 내기' : '입력하기') + '</button>' : '') + '</span>') + '</div>' +
       (w.done && t ? wrongBlock(t) : '') + (go ? '<div class="upbox"></div>' : '') + '</div>';
   }
   /** 달마다 묶기 (최근 달 먼저) */
@@ -743,6 +744,7 @@
   function pracKey(sj) { return SUBJS[sj] || sj; }
   /** 이 과목의 기출을 내가 지금 입력할 수 있는지 (단풀반 학생, 내 반 과목만 — 서버가 다시 확인) */
   function canPractice(s, k) {
+    if (view.monthClosed) return false;
     var a = (view.pracBy && k ? view.pracBy[k] : view.danpul) || [];
     return !!(a.length && /경제|정치|지리|현대사회|역사/.test(s) && (a.indexOf('*') >= 0 || a.some(function (w) { return pracKey(w) === s; })));
   }

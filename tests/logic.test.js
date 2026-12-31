@@ -333,6 +333,18 @@ t('예시 데이터로 학생 화면 만들기', () => {
   const r = Logic.handle(Mock.seed(Mock.createEnv()), 'login', { code: 'KM482919', dev: 'z' });
   assert.ok(r.ok, r.error); assert.strictEqual(r.data.classes.length, 2);
 });
+t('수강 기간이 지난 달의 과제는 학생이 못 냄, 강사 대신 입력은 됨', () => {
+  let now = new Date('2026-10-26T10:00:00+09:00');
+  const e = Mock.seed(Mock.createEnv({ now: () => now })), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
+  let tk = X('adminLogin', { password: 'demo', dev: 'l' }).data.token;
+  e._tables['숙제'].forEach(r => { r['월'] = '2026-10'; });
+  const h1 = X('bootstrap', { token: tk }).data.homework.filter(h => /3주차/.test(h.label) && h.cls === 'GN-HM')[0], code = 'TR520615';
+  assert.ok(X('hwPhoto', { code, hw: h1.id, order: 1, b64: '/9j/AAAA' }).ok);
+  now = new Date('2026-11-05T10:00:00+09:00');
+  for (const r of [X('hwPhoto', { code, hw: h1.id, order: 2, b64: '/9j/AAAB' }), X('hwFinish', { code, hw: h1.id, count: 5, check: 9 })]) {
+    assert.ok(!r.ok); assert.ok(/수강 기간/.test(r.error), r.error);
+  }
+});
 t('숙제 마감·늦음: 처음 낸 시각 기준, 대신 입력은 늦음 아님, 마감 직접 정하기', () => {
   let now = new Date('2026-10-26T10:00:00+09:00');
   const e = Mock.seed(Mock.createEnv({ now: () => now })), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
@@ -365,7 +377,7 @@ t('숙제 마감·늦음: 처음 낸 시각 기준, 대신 입력은 늦음 아�
   assert.strictEqual(X('setHwDue', { token: tk, hw: h1.id, due: '' }).data.due, '2026-10-27 20:20');
 });
 t('같은 사진: 같은 숙제는 다시 저장 안 함, 내 다른 숙제는 거절, 다른 학생 것은 받고 ⚠', () => {
-  const e = Mock.seed(Mock.createEnv()), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-26T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
   const tk = X('adminLogin', { password: 'demo', dev: 'd' }).data.token;
   const hws = X('bootstrap', { token: tk }).data.homework.filter(h => h.cls === 'GN-HM');
   const A = 'a'.repeat(64), A2 = 'a'.repeat(62) + 'bb', B = '5'.repeat(64);
@@ -383,7 +395,7 @@ t('같은 사진: 같은 숙제는 다시 저장 안 함, 내 다른 숙제는 �
   assert.strictEqual(X('bootstrap', { token: tk }).data.photoWarns.filter(x => x.code === 'FH109318').length, 1);
 });
 t('다른 학생과 비교는 10비트까지만: 같은 PDF 쪽에 각자 필기한 스크린샷(15비트 차이)은 ⚠ 없음, 내 사진끼리는 20비트 그대로', () => {
-  const e = Mock.seed(Mock.createEnv()), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-26T10:00:00+09:00') })), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
   const tk = X('adminLogin', { password: 'demo', dev: 'd' }).data.token;
   const hw = X('bootstrap', { token: tk }).data.homework.filter(h => h.cls === 'GN-HM')[0].id;
   const A = 'f'.repeat(64), D10 = 'f'.repeat(61) + '3' + '00', D11 = 'f'.repeat(61) + '1' + '00', D15 = 'f'.repeat(60) + '1000';
@@ -399,7 +411,7 @@ t('다른 학생과 비교는 10비트까지만: 같은 PDF 쪽에 각자 필기
   }
 });
 t('숙제 제출은 로그인 열쇠로만 (번호만으로는 안 됨), 열쇠가 없으면 다시 로그인 요청', () => {
-  const e = Mock.seed(Mock.createEnv()), R = (a, p) => Logic.handle(e, a, p);
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-26T10:00:00+09:00') })), R = (a, p) => Logic.handle(e, a, p);
   const byCode = R('hwPhoto', { code: 'TR520615', hw: 'H3', order: 1, b64: '/9j/AAAA' });
   assert.ok(!byCode.ok && byCode.needLogin, '번호만 → 거절');
   assert.ok(R('hwPhoto', { tok: 'guess', hw: 'H3', b64: '/9j/AAAA' }).needLogin, '아무 열쇠 → 거절');
@@ -408,7 +420,7 @@ t('숙제 제출은 로그인 열쇠로만 (번호만으로는 안 됨), 열쇠�
   assert.ok(!/TR520615/.test(JSON.stringify(R('hwPhoto', { tok: 'nope', hw: 'H3', b64: '/9j/A' }))), '틀린 열쇠 응답에 학생 정보 없음');
 });
 t('사진: 3MB 넘거나 사진이 아니면 거절, 숙제 하나에 24장까지', () => {
-  const e = Mock.seed(Mock.createEnv()), R = (a, p) => Logic.handle(e, a, p);
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-26T10:00:00+09:00') })), R = (a, p) => Logic.handle(e, a, p);
   const tok = R('login', { code: 'TR520615', dev: 'k' }).data.tok;
   assert.ok(/3MB/.test(R('hwPhoto', { tok, hw: 'H3', b64: '/9j/' + 'A'.repeat(4.2 * 1024 * 1024) }).error));
   assert.ok(/사진 파일만/.test(R('hwPhoto', { tok, hw: 'H3', b64: 'iVBORw0K' }).error));
@@ -769,7 +781,7 @@ t('이번 달 문항 분석: 지금 반에 없는 학생은 「이 반」에서 
 });
 console.log('단풀반 EJU 기출 입력');
 t('단풀반 학생만, 정답은 안 보냄, 선생님 입력과 같은 시험결과에 저장, 시험 자동 등록, 한 번만 냄(두 번째는 막힘), 사진·개수로는 못 냄', () => {
-  const e = Mock.seed(Mock.createEnv()), T = e._tables, R = (a, p) => Logic.handle(e, a, p);
+  const e = Mock.seed(Mock.createEnv({ now: () => new Date('2026-10-26T10:00:00+09:00') })), T = e._tables, R = (a, p) => Logic.handle(e, a, p);
   const key = T['시험지'].find(r => r['시험지ID'] === 'DP-경제-G')['정답']; assert.strictEqual(key.length, 12);
   const tokOf = c => R('login', { code: c, dev: 'd' + c }).data.tok;
   const dp = tokOf('NP882013'), gn = tokOf('TR520615');
