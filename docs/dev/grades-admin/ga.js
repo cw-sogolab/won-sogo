@@ -253,7 +253,7 @@
   /** 그 반·그 달의 명단: 이번 달은 지금 듣는 학생만(나간 학생은 기록이 있어도 빼고),
    *  지난달은 그 달 기록(시험결과·숙제제출)이 있는 학생 */
   function rosterFor(c, m) {
-    if (m === D.today.slice(0, 7)) return members(c);
+    if (m >= D.today.slice(0, 7)) return members(c);   // 아직 안 시작한 달(미리 낸 숙제)도 지금 명단만 (2026-12-31)
     var codes = {};
     D.exams.forEach(function (e) { if (e.cls === c && e.month === m) D.results.forEach(function (r) { if (r.exam === e.id) codes[r.code] = 1; }); });
     D.homework.forEach(function (h) { if (h.cls === c && h.month === m) D.hwSubs.forEach(function (x) { if (x.hw === h.id) codes[x.code] = 1; }); });
