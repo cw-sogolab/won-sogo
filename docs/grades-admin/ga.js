@@ -1060,8 +1060,8 @@
     return '<div class="seg" role="tablist" aria-label="반 종류">' + kinds.map(function (k) {
       return '<button type="button" role="tab" data-hk="' + k[0] + '" aria-selected="' + (k[0] === kind) + '">' + k[1] + '</button>';
     }).join('') + '</div><div class="chiprow" aria-label="반">' + codes.filter(function (c) { return hwKindOf(c) === kind; }).map(function (c) {
-      var k = cls(c), name = kind === '실전' ? '실전' + realSuffix(c) : kind === '특강' ? (k.name || c) : (k.time || k.name || c);
-      var time = (kind === '실전' || kind === '특강') && k.time ? '<small>' + esc(k.time) + '</small>' : '';
+      var k = cls(c), sj = subjIn(c, month), name = kind === '실전' ? '실전' + realSuffix(c) : kind === '특강' ? (k.name || c) : (sj === '현사' ? '현대사회' : sj || k.time || k.name || c);   // 개념·단풀은 이 달 과목 + 시간 (2027-01-01 선생님)
+      var time = k.time && name !== k.time ? '<small>' + esc(k.time) + '</small>' : '';
       return '<button type="button" class="tab" data-hc="' + esc(c) + '" aria-selected="' + (c === hw.cls) + '">' + esc(name) + time + '</button>';
     }).join('') + '</div>' + groups.map(row).join('') +
       '<div class="hwsel"><p class="pickedname">' + esc(hw.label) + ' <span class="meta">숙제</span></p></div>';
