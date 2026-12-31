@@ -271,6 +271,7 @@
     var c = cls(code); if (!c || !c.code) return String(code);
     var t = c.time ? '[' + c.time + '] ' : '';
     if (c.kind === '실전') return t + '실전' + realSuffix(c.code);
+    if (c.kind === '특강') return t + c.name;   // 특강은 반 이름 그대로 「[화목 15:00] 계산도표 특강」
     return t + (subjIn(code, m || month) || '') + (subjIn(code, m || month) ? ' ' + c.kind : c.kind + '반');   // 「[토일 13:00] 정치 단풀」 — 개념·단풀 구분 (2026-10-25 사용자)
   }
   /** 반 고르기 칸: 개념반·단풀반·실전반으로 묶어서 */
@@ -282,7 +283,7 @@
     }).join('') + list.filter(function (c) { return !KINDS.some(function (k) { return k[0] === c.kind; }); }).map(opt).join('');
   }
   /** 시간대 없이 반 이름: 개념반·단풀반 / 실전반 D·E */
-  function clsShort(code) { var c = cls(code); return c.kind === '실전' ? '실전반 ' + String(c.code).split('-').pop() : (c.kind ? c.kind + '반' : c.name); }
+  function clsShort(code) { var c = cls(code); return c.kind === '실전' ? '실전반 ' + String(c.code).split('-').pop() : (c.kind && c.kind !== '특강' ? c.kind + '반' : c.name); }
   /** 학원 제출·월말 표의 환산점수 = 맞은 개수 / 문항 수 × 200 (득점등화는 학생 개인 성적표에서만) */
   function conv200(score, total) { return total ? Math.round(score / total * 2000) / 10 : null; }
   function pages(h) { return (h.book ? esc(h.book) + ' ' : '') + (h.p0 ? 'p.' + h.p0 + '~' + h.p1 : ''); }
@@ -1037,7 +1038,7 @@
       .sort(function (a, b) { return (a.h.due || '9') < (b.h.due || '9') ? -1 : (a.h.due || '9') > (b.h.due || '9') ? 1 : a.i - b.i; });
     var people = rosterFor(hw.cls, hw.month).filter(counted);
     return '<p class="meta">반</p><div class="chiprow" style="margin-top:4px" aria-label="반">' + codes.map(function (c) {
-      var k = cls(c), name = k.kind === '실전' ? '실전' + realSuffix(c) : k.kind ? k.kind + '반' : k.name;
+      var k = cls(c), name = k.kind === '실전' ? '실전' + realSuffix(c) : k.kind && k.kind !== '특강' ? k.kind + '반' : k.name;
       return '<button type="button" class="tab" data-hc="' + esc(c) + '" aria-selected="' + (c === hw.cls) + '">' + esc(name) + (k.time ? '<small>' + esc(k.time) + '</small>' : '') + '</button>';
     }).join('') + '</div><p class="meta" style="margin-top:14px">숙제</p><div class="chiprow years" style="margin-top:4px" aria-label="숙제">' + mine.map(function (x) {
       var h = x.h, n = people.filter(function (s) { return subOf(h.id, s.code); }).length;
