@@ -170,6 +170,10 @@
 .ga .chiprow.years .tab.has[aria-selected="true"]{background:var(--ink);color:var(--bg);box-shadow:none}
 .ga .chiprow.years .tab.has::after{content:"✓";margin-left:5px;font-weight:800;color:var(--pt)}
 .ga .chiprow.years .tab.has[aria-selected="true"]::after{color:inherit}
+.ga .hwrow{display:flex;gap:8px;margin-top:8px;align-items:flex-start}
+.ga .hwrow>.k{flex:0 0 52px;font-size:12px;font-weight:700;color:var(--sub);line-height:34px;white-space:nowrap}
+.ga .hwrow>.chiprow{flex:1;min-width:0;margin-top:0}
+.ga .hwsel{margin-top:16px;border-top:1px solid var(--line2);padding-top:2px}
 .ga .chiprow.decs{margin-top:8px}
 .ga .chiprow.decs .tab{font-size:12.5px;height:30px;padding:0 12px}
 .ga .seg{display:flex;background:var(--track);border-radius:14px;padding:4px;gap:4px}

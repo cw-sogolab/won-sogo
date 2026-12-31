@@ -1029,22 +1029,42 @@
     var now = nowStamp(), next = list.filter(function (h) { return h.due && h.due > now; }).sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; })[0];
     return (next || list[list.length - 1]).id;
   }
-  /** 숙제 고르기 (2026-12-05 선생님: 한 칸 목록은 보기 어려움): ① 반 버튼 ② 그 반의 숙제 버튼(마감 빠른 순 · 제출 인원) */
+  /** 숙제 고르기 — 답안 입력 탭과 같은 순서 (2027-01-01 선생님): ① 반 종류 ② 반 ③ 그 반의 숙제를 일문일답·기출 줄로 (마감 빠른 순 · 제출 인원) */
+  var HW_KINDS = [['개념', '개념반'], ['단풀', '단풀반'], ['실전', '실전반'], ['특강', '특강']];
+  function hwKindOf(code) { var k = cls(code).kind; return k === '개념' || k === '단풀' || k === '실전' ? k : '특강'; }
   function hwPicker(hws, hw) {
-    var order = { '개념': 1, '단풀': 2, '실전': 3 };
     var codes = []; hws.forEach(function (h) { if (codes.indexOf(h.cls) < 0) codes.push(h.cls); });
-    codes.sort(function (a, b) { var x = cls(a), y = cls(b); return (order[x.kind] || 9) - (order[y.kind] || 9) || (a < b ? -1 : a > b ? 1 : 0); });
+    codes.sort();
+    var kind = hwKindOf(hw.cls);
+    var kinds = HW_KINDS.filter(function (k) { return codes.some(function (c) { return hwKindOf(c) === k[0]; }); });
     var mine = hws.map(function (h, i) { return { h: h, i: i }; }).filter(function (x) { return x.h.cls === hw.cls; })
       .sort(function (a, b) { return (a.h.due || '9') < (b.h.due || '9') ? -1 : (a.h.due || '9') > (b.h.due || '9') ? 1 : a.i - b.i; });
     var people = rosterFor(hw.cls, hw.month).filter(counted);
-    return '<p class="meta">반</p><div class="chiprow" style="margin-top:4px" aria-label="반">' + codes.map(function (c) {
-      var k = cls(c), name = k.kind === '실전' ? '실전' + realSuffix(c) : k.kind && k.kind !== '특강' ? k.kind + '반' : k.name;
-      return '<button type="button" class="tab" data-hc="' + esc(c) + '" aria-selected="' + (c === hw.cls) + '">' + esc(name) + (k.time ? '<small>' + esc(k.time) + '</small>' : '') + '</button>';
-    }).join('') + '</div><p class="meta" style="margin-top:14px">숙제</p><div class="chiprow years" style="margin-top:4px" aria-label="숙제">' + mine.map(function (x) {
-      var h = x.h, n = people.filter(function (s) { return subOf(h.id, s.code); }).length;
-      var day = h.due ? (+h.due.slice(5, 7)) + '/' + (+h.due.slice(8, 10)) + ' 마감 · ' : '';
-      return '<button type="button" class="tab" data-hh="' + esc(h.id) + '" aria-selected="' + (h.id === hw.id) + '">' + esc(h.label) + '<small>' + day + n + '/' + people.length + '</small></button>';
-    }).join('') + '</div>';
+    var groups = [['일문일답', []], ['기출', []], ['그 밖', []]];
+    mine.forEach(function (x) { groups[/일문일답/.test(x.h.label) ? 0 : /EJU|기출/.test(x.h.label) ? 1 : 2][1].push(x.h); });
+    groups = groups.filter(function (g) { return g[1].length; });
+    // 줄 이름과 겹치는 말은 칩에서 뺌. 줄인 이름이 서로 같아지면 원래 이름 그대로
+    function short(label, g) {
+      var w = g === '일문일답' && /(\d+)\s*주차/.exec(label);
+      return w ? w[1] + '주차' : String(label).replace(/^(현대사회|현사|역사|세계사|정치|경제|지리)\s+/, '') || label;
+    }
+    function row(g) {
+      var names = g[1].map(function (h) { return short(h.label, g[0]); });
+      return '<div class="hwrow"><span class="k">' + (g[0] === '그 밖' && groups.length === 1 ? '숙제' : g[0]) + '</span><div class="chiprow years" aria-label="' + g[0] + ' 숙제">' + g[1].map(function (h, i) {
+        var n = people.filter(function (s) { return subOf(h.id, s.code); }).length;
+        var day = h.due ? (+h.due.slice(5, 7)) + '/' + (+h.due.slice(8, 10)) + ' · ' : '';
+        var name = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : h.label;
+        return '<button type="button" class="tab" data-hh="' + esc(h.id) + '" title="' + esc(h.label) + '" aria-selected="' + (h.id === hw.id) + '">' + esc(name) + '<small>' + day + n + '/' + people.length + '</small></button>';
+      }).join('') + '</div></div>';
+    }
+    return '<div class="seg" role="tablist" aria-label="반 종류">' + kinds.map(function (k) {
+      return '<button type="button" role="tab" data-hk="' + k[0] + '" aria-selected="' + (k[0] === kind) + '">' + k[1] + '</button>';
+    }).join('') + '</div><div class="chiprow" aria-label="반">' + codes.filter(function (c) { return hwKindOf(c) === kind; }).map(function (c) {
+      var k = cls(c), name = kind === '실전' ? '실전' + realSuffix(c) : kind === '특강' ? (k.name || c) : (k.time || k.name || c);
+      var time = (kind === '실전' || kind === '특강') && k.time ? '<small>' + esc(k.time) + '</small>' : '';
+      return '<button type="button" class="tab" data-hc="' + esc(c) + '" aria-selected="' + (c === hw.cls) + '">' + esc(name) + time + '</button>';
+    }).join('') + '</div>' + groups.map(row).join('') +
+      '<div class="hwsel"><p class="pickedname">' + esc(hw.label) + ' <span class="meta">숙제</span></p></div>';
   }
   function vHw() {
     var hws = hwOfMonth();
@@ -1065,7 +1085,7 @@
     var past = hw.due && nowStamp() > hw.due;
     $('#ga-view').innerHTML = add +   // 등록 칸은 맨 위 (2026-12-05 선생님: 표 아래에 있어서 못 찾음)
       '<div class="card">' + hwPicker(hws, hw) +
-      '<p class="meta" style="margin-top:8px">' + pages(hw) + (hw.total ? ' · ' + hw.total + '문' : '') + ' · 제출 ' + done.length + ' / ' + people.length + '명 · 확인 ' + done.filter(function (s) { return subOf(hw.id, s.code).checked; }).length + '명' +
+      '<p class="meta">' + [pages(hw), hw.total ? hw.total + '문' : ''].filter(Boolean).map(function (x) { return x + ' · '; }).join('') + '제출 ' + done.length + ' / ' + people.length + '명 · 확인 ' + done.filter(function (s) { return subOf(hw.id, s.code).checked; }).length + '명' +
       ' · 늦음 ' + done.filter(function (s) { return subOf(hw.id, s.code).late; }).length + '명' + (hw.auto ? ' · <span class="pill blue">답안 입력 · 자동 채점</span>' : '') + '</p>' +
       '<div class="duebox"><span>마감 <b>' + (hw.due ? esc(Core.fmtDue(hw.due)) : '없음') + '</b> ' + (hw.dueSet ? '<span class="pill blue">직접 정함</span>' : '<span class="meta">(자동: ' + (hw.week ? hw.week + '번째 숙제 → ' + (2 * hw.week + 1) + '번째 수업 시작' : '수업 요일을 몰라요') + ')</span>') + (past ? ' <span class="pill wait">마감 지남</span>' : '') + '</span>' +
       '<button type="button" class="linkbtn" id="ga-dueEd">마감 바꾸기</button></div>' +
@@ -1088,6 +1108,10 @@
       }).join('') + '</tbody></table></div>' +
       (D.hwSubs.some(function (s) { return s.hw === hw.id; }) ? '' : '<button type="button" class="btn sub sm danger" id="ga-hDel" style="margin-top:10px">이 숙제 삭제</button>') +
       '<p id="ga-hwMsg" class="msg" role="status"></p></div>';
+    all('#ga-view [data-hk]').forEach(function (b) { b.onclick = function () {
+      var k = b.getAttribute('data-hk'), list = hws.filter(function (h) { return hwKindOf(h.cls) === k; });
+      hwCls = list.map(function (h) { return h.cls; }).sort()[0]; curHw = firstHw(list.filter(function (h) { return h.cls === hwCls; })); vHw();
+    }; });
     all('#ga-view [data-hc]').forEach(function (b) { b.onclick = function () { hwCls = b.getAttribute('data-hc'); curHw = firstHw(hws.filter(function (h) { return h.cls === hwCls; })); vHw(); }; });
     all('#ga-view [data-hh]').forEach(function (b) { b.onclick = function () { curHw = b.getAttribute('data-hh'); vHw(); }; });
     bindMiss(hw, people);
