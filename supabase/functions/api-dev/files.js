@@ -24,6 +24,15 @@ const store = (q, list) => setProp(q, 'DOCS', list);
 const pathOf = (id) => id + '.pdf';
 const pub = (d, pws) => ({ id: d.id, title: d.title, cat: catsOf(d).join(' · '), cats: catsOf(d), size: d.size, at: d.at, month: d.month || '', until: d.until || '', lock: !!pws[d.month || 'all'] });
 const fits = (d, classes) => classes.length > 0 && (!d.classes.length || d.classes.some((c) => classes.indexOf(c) >= 0));
+/** 학생 화면의 반 묶음 이름 (2027-01-01 선생님: 과목별 대신 「내 반 → 과목」). 특강은 반 이름에서 요일·시간을 뺌 */
+const groupName = (c) => (c.kind === '특강' ? S(c.name).replace(/\[?[월화수목금토일]+\s*\d{1,2}:\d{2}\]?/g, '').trim() || '특강' : c.kind + '반');
+/** 이 자료가 들어갈 내 반들. 반을 고른 자료 = 그 반, 모든 원생 자료 = 그 달 과목이 분류와 같은 내 반, 어디에도 안 맞으면 「공통」 */
+function groupsOf(d, have, info) {
+  const cats = catsOf(d);
+  const hit = have.filter((x) => (d.classes.length ? d.classes.indexOf(x) >= 0 : !!d.month && cats.indexOf(((info[x] || {}).subj || {})[d.month]) >= 0));
+  const names = [...new Set(hit.map((x) => info[x]).filter((c) => c && c.kind).map(groupName))];
+  return names.length ? names : ['공통'];
+}
 const MONTH = /^20\d\d-(0[1-9]|1[0-2])$/;
 export const PW = /^[A-Za-z0-9!@#$%^&*._-]{4,20}$/;   // PDF 암호는 영문·숫자만 (한글은 일부 앱에서 안 열림)
 
@@ -60,7 +69,11 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
     const today = now().slice(0, 10);
     const sees = (d) => (!d.until || today <= d.until) && (!d.month ? fits(d, classes) : fits(d, (enroll[d.month] || {})[code] || []) || (d.month === thisMonth && fits(d, classes)));
     const mine = (await load(q)).filter(sees);
-    if (action === 'docList') return ok(mine.map((d) => pub(d, pws)).reverse());
+    if (action === 'docList') {
+      const info = Object.fromEntries((w.data.cls || []).map((c) => [c.code, c]));
+      const have = (m) => (!m ? classes : [...new Set([...((enroll[m] || {})[code] || []), ...(m === thisMonth ? classes : [])])]);
+      return ok(mine.map((d) => ({ ...pub(d, pws), groups: groupsOf(d, have(d.month), info) })).reverse());
+    }
     const d = mine.find((x) => x.id === S(p.id));
     if (!d) return fail('이 자료를 찾지 못했어요.');
     const pw = pws[d.month || 'all'] || '';

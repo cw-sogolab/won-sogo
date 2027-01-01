@@ -45,6 +45,17 @@ assert.deepStrictEqual(await ids('b'), [dec, onlyB, all]);
 assert.deepStrictEqual(await ids('c'), [], '지금 반이 없으면 아무것도 안 보임');
 assert.strictEqual((await h('docList', { tok: 'x' })).needLogin, true);
 
+// 학생 목록의 반 묶음 (2027-01-01): 반을 고른 자료 = 그 반, 모든 원생 자료 = 그 달 과목이 분류와 같은 반, 나머지 「공통」
+{
+  const cls = [{ code: 'A', name: '개념반', kind: '개념', subj: { '2026-12': '지리' } }, { code: 'B', name: '단풀반', kind: '단풀', subj: { '2026-12': '정치' } }];
+  const who2 = async () => ({ ok: true, data: { code: 'BB000222', name: '가상', classes: ['B'], month, cls } });
+  const got = (await files.handle('docList', { tok: 'b' }, { q, blobs, who: who2, isAdmin: async () => false, month: async () => month, now: () => '2026-12-23 10:00' })).data;
+  const g = (id) => got.find((d) => d.id === id).groups;
+  assert.deepStrictEqual(g(onlyB), ['단풀반']); assert.deepStrictEqual(g(all), ['공통']); assert.deepStrictEqual(g(dec), ['공통'], '과목이 다르면 공통');
+  cls[1].subj['2026-12'] = '지리';
+  const again = (await files.handle('docList', { tok: 'b' }, { q, blobs, who: who2, isAdmin: async () => false, month: async () => month, now: () => '2026-12-23 10:00' })).data;
+  assert.deepStrictEqual(again.find((d) => d.id === dec).groups, ['단풀반']);
+}
 assert.strictEqual((await h('docUrl', { tok: 'a', id: dec, pw: 'no' })).badPw, true);
 const got = (await h('docUrl', { tok: 'a', id: dec, pw: 'dec1234' })).data;
 assert.deepStrictEqual(got, { url: 'get:' + dec + '.pdf', name: '12월.pdf', stamp: '가상민 AA000***' });

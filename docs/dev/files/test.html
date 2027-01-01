@@ -5,6 +5,8 @@
 <script>
 /* 가짜 서버 — ?view=admin 이면 강사 화면. 비밀번호 = dec1234. 받기는 가짜 PDF(sample) */
 var DOCS = [{ id: 'D1', title: '상시 자료', cat: '공통', size: 5200000, at: '2026-12-20 10:00', classes: [], month: '', lock: false }, { id: 'D2', title: '개념 1주차', cat: '지리', size: 2400000, at: '2026-12-23 09:00', classes: ['A'], month: '2026-12', lock: true }, { id: 'D3', title: '개념 2주차', cat: '지리', size: 2100000, at: '2026-12-23 09:00', classes: ['A'], month: '2026-12', lock: true }, { id: 'D4', title: '과거문 2010-1', cat: '공통', size: 7300000, at: '2026-12-27 09:00', classes: ['C'], month: '2026-11', lock: true }];
+var G = { D1: ['공통'], D2: ['개념반'], D3: ['개념반'], D4: ['실전반'] };
+DOCS.forEach(function (d) { d.groups = G[d.id]; });
 var log = [];
 function fake(a, p) {
   log.push([a, p]);

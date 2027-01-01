@@ -655,7 +655,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '8720929c61';
+  var VERSION = 'c2ff710bc5';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -1355,7 +1355,9 @@ var Logic = (function () {
             practice: (c.kind === '단풀' || c.kind === '개념') && /EJU 기출/.test(S(h.label)),   // 개념·단풀반 EJU 기출 숙제: 사진 없이 답안 입력 (개념반도 2026-12-17)
             auto: !!h.auto, choices: h.auto && own(BOOK_CHOICES, h.label) ? BOOK_CHOICES[h.label] : null, wrong: h.auto && x ? x.wrong : [] };   // 교재 숙제: 답안 입력 → 자동 채점
         }).filter(function (w) { return w.done || (w.month >= curMonth && current); });
-        return { code: c.code, name: c.name, kind: c.kind, time: c.time, current: current, tests: tests, hw: hws };
+        // subj: 홈 머리의 반 칩에 시간 대신 적는 이 달 과목 (2027-01-01 선생님). 실전·특강은 없음
+        var subj = c.kind === '개념' || c.kind === '단풀' ? subjShow(subjInClass(env, c.code, curMonth)) : '';
+        return { code: c.code, name: c.name, kind: c.kind, time: c.time, subj: subj, current: current, tests: tests, hw: hws };
       })
     };
   }
@@ -2636,7 +2638,16 @@ var Logic = (function () {
     docMonth: docMonth, qnaAdminList: qnaAdminList, qnaPost: qnaPost, qnaAnswer: qnaAnswer, qnaAdminDelete: qnaAdminDelete, qnaAdminPhoto: qnaAdminPhoto, guestCode: guestCode, starRankAll: starRankAll };
 
   /** 자료실(files.js)이 누구인지·어느 반인지 물음. STUDENT 에만 있어 원외생은 거절됨 */
-  function docWho(env, p) { var s = studentFor(env, p); return ok({ code: s.code, name: s.name, classes: s.classes, month: courseMonth(env) }); }
+  function docWho(env, p) {
+    var s = studentFor(env, p), subj = {};
+    // cls: 자료실을 「내 반 → 과목」으로 나누는 데 씀 (2027-01-01 선생님). subj = 달 → 그 달 그 반 과목
+    exams(env).concat(homework(env)).forEach(function (x) {
+      var w = S(x.label).split(' ')[0]; if (SUBJ_LIST.indexOf(w) < 0) return;
+      var o = subj[x.cls] || (subj[x.cls] = {}); if (!o[x.month]) o[x.month] = subjShow(w);
+    });
+    return ok({ code: s.code, name: s.name, classes: s.classes, month: courseMonth(env),
+      cls: classes(env).map(function (c) { return { code: c.code, name: c.name, kind: c.kind, subj: subj[c.code] || {} }; }) });
+  }
   function docMonth(env) { return ok({ month: courseMonth(env) }); }
 
   function isGuestTok(env, p) { var c = S(p.tok) ? S(env.cache.get('stu:' + S(p.tok))) : ''; var st = c ? findStudent(env, c) : null; return !!(st && st.guest); }

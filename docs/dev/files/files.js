@@ -75,8 +75,11 @@
   }
 
   /* ── 학생 ── */
+  var SUBJS = ['정치', '경제', '현대사회', '지리', '역사', '공통'];
+  function groupsOf(d) { return d.groups && d.groups.length ? d.groups : ['공통']; }
+  function rank(g) { var i = ['개념반', '단풀반', '실전반'].indexOf(g); return i >= 0 ? i : g === '공통' ? 9 : 5; }
   function mount(root, o) {
-    var docs = null, cat = '', err = '', pws = {}, asking = '';
+    var docs = null, tab = '', err = '', pws = {}, asking = '';
     var call = function (a, p) { return o.session.call(a, p); };
     root.innerHTML = '<div class="dc"><h1>자료실</h1><p class="dc-sub">수강한 달의 자료를 받을 수 있어요. 비밀번호는 수업에서 알려 드려요. 받은 파일에는 내 이름과 번호가 찍혀요.</p><div data-body></div></div>';
     var body = root.querySelector('[data-body]');
@@ -84,15 +87,22 @@
       if (err) { body.innerHTML = '<div class="dc-empty">' + esc(err) + '<br><button type="button" class="dc-btn ghost" data-act="reload">다시 시도</button></div>'; return; }
       if (!docs) { body.innerHTML = '<div class="dc-empty">불러오는 중…</div>'; return; }
       if (!docs.length) { body.innerHTML = '<div class="dc-empty">아직 올라온 자료가 없어요.</div>'; return; }
-      var cats = docs.reduce(function (a, d) { return a.concat(catsOf(d)); }, []).filter(function (c, i, a) { return a.indexOf(c) === i; });
-      var list = docs.filter(function (d) { return !cat || catsOf(d).indexOf(cat) >= 0; });
-      body.innerHTML = (cats.length > 1 ? '<div class="dc-chips">' + [''].concat(cats).map(function (c) {
-        return '<button type="button" class="dc-chip" data-cat="' + esc(c) + '" aria-pressed="' + (c === cat) + '">' + esc(c || '전체') + '</button>';
-      }).join('') + '</div>' : '') + list.map(function (d) { return d.month; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort().reverse().map(function (m) {
-        return '<h2 class="dc-month">' + esc(monthName(m)) + '</h2><ul class="dc-list">' + list.filter(function (d) { return d.month === m; }).map(function (d) {
-          var form = asking === d.id ? '<form class="dc-pw" data-pw><input class="dc-in" type="password" autocomplete="off" maxlength="20" aria-label="비밀번호" placeholder="' + esc(monthName(d.month)) + ' 비밀번호"><button type="submit" class="dc-btn">확인</button><p class="dc-msg err" role="alert"></p></form>' : '';
-          return row(d, '<button type="button" class="dc-btn" data-act="get">' + (d.lock ? '🔒 ' : '') + '받기</button>' + form, d.until ? md(d.until) + '까지' : '');
-        }).join('') + '</ul>';
+      /* 내 반(개념·단풀·실전) → 달·과목 (2027-01-01 선생님: 과목 칩 대신) */
+      var tabs = docs.reduce(function (a, d) { return a.concat(groupsOf(d)); }, []).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort(function (a, b) { return rank(a) - rank(b); });
+      if (tabs.indexOf(tab) < 0) tab = tabs[0];
+      var list = docs.filter(function (d) { return groupsOf(d).indexOf(tab) >= 0; });
+      var seg = tabs.length > 1 || tab !== '공통' ? '<div class="dc-seg" role="tablist" aria-label="내 반">' + tabs.map(function (t) {
+        return '<button type="button" role="tab" data-tab="' + esc(t) + '" aria-selected="' + (t === tab) + '">' + esc(t) + '</button>';
+      }).join('') + '</div>' : '';
+      body.innerHTML = seg + list.map(function (d) { return d.month; }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort().reverse().map(function (m) {
+        var inM = list.filter(function (d) { return d.month === m; });
+        return SUBJS.filter(function (c) { return inM.some(function (d) { return catsOf(d)[0] === c; }); }).concat(inM.map(function (d) { return catsOf(d)[0]; }).filter(function (c, i, a) { return SUBJS.indexOf(c) < 0 && a.indexOf(c) === i; })).map(function (c) {
+          var g = inM.filter(function (d) { return catsOf(d)[0] === c; }).sort(function (a, b) { return a.title.localeCompare(b.title, 'ko', { numeric: true }); });
+          return '<h2 class="dc-month">' + esc(c) + ' <small>' + esc(monthName(m)) + '</small></h2><ul class="dc-list">' + g.map(function (d) {
+            var form = asking === d.id ? '<form class="dc-pw" data-pw><input class="dc-in" type="password" autocomplete="off" maxlength="20" aria-label="비밀번호" placeholder="' + esc(monthName(d.month)) + ' 비밀번호"><button type="submit" class="dc-btn">확인</button><p class="dc-msg err" role="alert"></p></form>' : '';
+            return row(d, '<button type="button" class="dc-btn" data-act="get">' + (d.lock ? '🔒 ' : '') + '받기</button>' + form, d.until ? md(d.until) + '까지' : '');
+          }).join('') + '</ul>';
+        }).join('');
       }).join('');
       var input = body.querySelector('[data-pw] input'); if (input) input.focus();
     }
@@ -127,7 +137,7 @@
     };
     root.onclick = function (e) {
       var b = e.target.closest('button'); if (!b || b.type === 'submit') return;
-      if (b.hasAttribute('data-cat')) { cat = b.getAttribute('data-cat'); draw(); }
+      if (b.hasAttribute('data-tab')) { tab = b.getAttribute('data-tab'); asking = ''; draw(); }
       else if (b.getAttribute('data-act') === 'reload') load();
       else if (b.getAttribute('data-act') === 'get') {
         var li = b.closest('[data-id]'), d = docs.filter(function (x) { return x.id === li.getAttribute('data-id'); })[0];

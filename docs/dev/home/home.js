@@ -175,6 +175,13 @@
     }).catch(function () {});
   }
 
+  /** 반 칩 = 과목 + 반 종류 (2027-01-01 선생님: 「화목 20:20」 같은 시간은 빼고). 과목이 아직 없으면 반 종류만 */
+  function clsChip(c) {
+    if (c.kind === '개념' || c.kind === '단풀') return (c.subj ? c.subj + ' ' : '') + c.kind + '반';
+    if (c.kind === '실전') return '실전반';
+    return String(c.name || c.kind || '').replace(/\[?[월화수목금토일]+\s*\d{1,2}:\d{2}\]?/g, '').trim() || '특강';
+  }
+
   function render() {
     if (!root) return;
     var view = DATA.view || {}, ch = DATA.ch, name = view.name || O.name || '';   // 인사는 로그인 응답의 내 이름으로(번호 확인 단계의 이름은 「홍○동」처럼 가려져 있음)
@@ -194,7 +201,7 @@
     var overdue = hw.filter(function (x) { return x.h.overdue; }).length;
 
     var bar = '<div class="hm-bar"><div class="who"><div class="hello">' + todayTxt() + '</div><div class="name">' + greet() + (name ? ', ' + esc(name) + '님' : '') + '</div>' +
-      (cls.length ? '<div class="hm-cls" aria-label="내 반">' + cls.map(function (c) { return '<span>' + esc(c.name || ((c.kind || '') + '반 ' + (c.time || ''))) + '</span>'; }).join('') + '</div>' : '') + '</div><div class="acts">' +
+      (cls.length ? '<div class="hm-cls" aria-label="내 반">' + cls.map(clsChip).filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</div><div class="acts">' +
       (star !== null ? '<span class="coin" aria-label="별 ' + star + '"><i class="ic">' + ic('coin') + '</i><span class="num">' + star + '</span></span>' : '') +
       '<button type="button" class="hm-gear" data-open="settings" aria-label="설정">' + (window.HubIcons ? HubIcons.ic('gear') : '⚙') + '</button></div></div>';   // 설정은 위쪽 내 동그라미(허브)에서 — 겹치는 톱니는 뺌(2026-11-30)
 
