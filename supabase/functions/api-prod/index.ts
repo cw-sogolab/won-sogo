@@ -171,9 +171,11 @@ Deno.serve(async (req) => {
       q, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
       now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
     }));
+    let docGot: Promise<{ month: string; cls: unknown[] }> | null = null;   // 자료실: 이번 달과 반 정보(달별 과목)를 한 번만 물음
+    const docInfo = () => docGot ??= (run("docMonth", { token: (payload as { token?: string }).token }) as Promise<{ data: { month: string; cls: unknown[] } }>).then((r) => r.data);
     if (files.ACTIONS.includes(action)) return json(await files.handle(action, payload, {
       q, blobs, isAdmin: (t: string) => quiz.isAdmin(q, t), who: (tok: string) => run("docWho", { tok }) as Promise<never>,
-      month: async () => ((await run("docMonth", { token: (payload as { token?: string }).token })) as { data: { month: string } }).data.month,
+      month: async () => (await docInfo()).month, info: async () => (await docInfo()).cls,
       tries: (code: string, n = 1) => hit(q, "docpw:" + code, 600, n), hide: qaSet,
       now: () => kstNow().toISOString().slice(0, 16).replace("T", " "), uuid: () => crypto.randomUUID(),
     }));

@@ -57,8 +57,8 @@ async function remember(q, month) {
   return all;
 }
 
-/** deps: q(SQL) · blobs{ensure,uploadUrl,size,url,remove} · isAdmin(token) · who(tok) = 엔진 docWho · month() 수업 기준 이번 달 · tries(번호, 더할 수=1) 비밀번호 시도 횟수 · now() · uuid() */
-export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, now, uuid, hide }) {
+/** deps: q(SQL) · blobs{ensure,uploadUrl,size,url,remove} · isAdmin(token) · who(tok) = 엔진 docWho · month() 수업 기준 이번 달 · info() 반 정보 [{code, kind, time, subj{달: 과목}}] · tries(번호, 더할 수=1) 비밀번호 시도 횟수 · now() · uuid() */
+export async function handle(action, p, { q, blobs, isAdmin, who, month, info, tries, now, uuid, hide }) {
   p = p || {};
   const admin = !!S(p.token) && await isAdmin(S(p.token));
   if (action === 'docList' || (action === 'docUrl' && !admin)) {
@@ -91,10 +91,11 @@ export async function handle(action, p, { q, blobs, isAdmin, who, month, tries, 
   if (action === 'docAdminList') {
     const thisMonth = await month(), enroll = await remember(q, thisMonth), pws = await prop(q, 'DOC_PW', {});
     const cls = await q('select "반코드" as code, "반이름" as name, "활성" as active from public."반" order by id');
+    const more = {}; (info ? await info() : []).forEach((c) => { more[c.code] = { kind: c.kind, time: c.time, subj: c.subj }; });
     const counts = {};
     for (const m in enroll) counts[m] = Object.keys(enroll[m]).length;
     const got = await seen.counts(q, 'doc', hide ? await hide() : null);
-    return ok({ docs: list.slice().reverse().map((d) => ({ ...d, got: got[d.id] || 0, cat: catsOf(d).join(' · '), cats: catsOf(d) })), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name) })), cats: CATS, today: now().slice(0, 10), month: thisMonth, passwords: pws, counts });
+    return ok({ docs: list.slice().reverse().map((d) => ({ ...d, got: got[d.id] || 0, cat: catsOf(d).join(' · '), cats: catsOf(d) })), classes: cls.filter((c) => S(c.active) !== 'N').map((c) => ({ code: S(c.code), name: S(c.name), ...(more[S(c.code)] || {}) })), cats: CATS, today: now().slice(0, 10), month: thisMonth, passwords: pws, counts });
   }
   if (action === 'docPassword') {
     const m = S(p.month), pw = S(p.pw).trim();
