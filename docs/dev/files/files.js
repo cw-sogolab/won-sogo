@@ -175,16 +175,32 @@
         (edit ? '<p class="dc-lb">「' + esc(edit.title) + '」 고치기</p><label class="dc-lb" for="dc-title">제목</label><input class="dc-in" id="dc-title" maxlength="80" value="' + esc(d.title) + '">'
           : '<p class="dc-lb">' + esc(monthName(month)) + '에 올리기</p><label class="dc-lb" for="dc-file">PDF 파일 (여러 개 가능, 한 개 50MB까지)</label><input class="dc-in" id="dc-file" type="file" accept="application/pdf,.pdf" multiple><p class="dc-note">제목은 파일 이름으로 들어갑니다. 올린 뒤 「고치기」에서 바꿀 수 있어요.</p>') +
         '<span class="dc-lb">분류 <em>(여러 개 고를 수 있습니다)</em></span><div class="dc-chips">' + data.cats.map(function (c) { return '<label class="dc-check"><input type="checkbox" name="cat" value="' + esc(c) + '"' + (catsOf(d).indexOf(c) >= 0 ? ' checked' : '') + '><span>' + esc(c) + '</span></label>'; }).join('') + '</div>' +
-        '<span class="dc-lb">볼 수 있는 반 <em>(아무것도 안 고르면 모든 원생)</em></span><div class="dc-chips">' + data.classes.map(function (c) { return '<label class="dc-check"><input type="checkbox" name="cls" value="' + esc(c.code) + '"' + ((d.classes || []).indexOf(c.code) >= 0 ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>'; }).join('') + '</div>' +
+        '<span class="dc-lb">볼 수 있는 반 <em>(아무것도 안 고르면 모든 원생)</em></span><div class="dc-chips">' + data.classes.map(function (c) { return '<label class="dc-check"><input type="checkbox" name="cls" value="' + esc(c.code) + '"' + ((d.classes || []).indexOf(c.code) >= 0 ? ' checked' : '') + '><span>' + esc(clsName(c, month)) + '</span></label>'; }).join('') + '</div>' +
         '<label class="dc-lb" for="dc-until">받을 수 있는 기한 <em>(비우면 계속)</em></label><input class="dc-in" id="dc-until" type="date" value="' + esc(d.until || '') + '">' +
         '<p class="dc-msg" role="status"></p><div class="dc-foot"><button type="submit" class="dc-btn">' + (edit ? '저장' : '올리기') + '</button>' + (edit ? '<button type="button" class="dc-btn ghost" data-act="cancel">취소</button>' : '') + '</div></form>';
     }
     /* 목록: ① 반 종류(·상시 자료) ② 달 ③ 과목별 묶음 (2027-01-01 선생님: 한 줄로 늘어서 보기 어려움). 반 종류는 반 이름으로 가름 */
     var KINDS = [['개념', '개념반'], ['단풀', '단풀반'], ['실전', '실전반'], ['특강', '특강'], ['상시', '상시 자료']];
     function kindOf(code) { var c = data.classes.filter(function (x) { return x.code === code; })[0], n = c ? c.name : ''; return /개념/.test(n) ? '개념' : /단풀/.test(n) ? '단풀' : /실전/.test(n) ? '실전' : '특강'; }
+    /** 반 이름 = 「단풀 경제」 (2027-01-02 선생님: 요일·시간 말고). 과목은 달마다 바뀌어 그 달 것으로(상시 자료는 이번 달).
+     *  과목이 아직 없거나 두 반이 같은 과목이라 이름이 겹치면 구별되게 요일만 붙임 */
+    function baseName(c, m) {
+      if (c.kind !== '개념' && c.kind !== '단풀') return c.name;
+      var s = (c.subj || {})[m || data.month]; return s ? c.kind + ' ' + s : c.kind + '반';
+    }
+    function clsName(c, m) {
+      var n = baseName(c, m), twin = data.classes.some(function (x) { return x.code !== c.code && baseName(x, m) === n; });
+      var d = /^[월화수목금토일]+/.exec(c.time || ''); return twin && d ? n + ' (' + d[0] + ')' : n;
+    }
+    /** 고치는 중에 달을 바꾸면 적던 것은 두고 반 이름만 그 달 것으로 */
+    function nameForm() {
+      [].forEach.call(form.querySelectorAll('[name=cls]'), function (x) {
+        var c = data.classes.filter(function (k) { return k.code === x.value; })[0]; if (c) x.nextElementSibling.textContent = clsName(c, month);
+      });
+    }
     function inKind(d, k) { return k === '상시' ? !d.month : !!d.month && (!d.classes.length || d.classes.some(function (c) { return kindOf(c) === k; })); }
     function drawList() {
-      var name = {}; data.classes.forEach(function (c) { name[c.code] = c.name; });
+      var byCode = {}; data.classes.forEach(function (c) { byCode[c.code] = c; });
       list.className = data.docs.length ? '' : 'dc-empty';
       if (!data.docs.length) { list.textContent = '아직 올린 자료가 없어요.'; return; }
       var kinds = KINDS.filter(function (k) { return k[0] !== '특강' || data.docs.some(function (d) { return d.classes.some(function (c) { return kindOf(c) === '특강'; }); }); });
@@ -202,7 +218,7 @@
         var g = here.filter(function (d) { return catsOf(d)[0] === cat; }).sort(function (a, b) { return a.title.localeCompare(b.title, 'ko', { numeric: true }); });
         return '<h2 class="dc-month">' + esc(cat) + ' <small>' + g.length + '</small></h2><ul class="dc-list">' + g.map(function (d) {
           return row(d, '<span class="dc-acts"><button type="button" class="dc-btn ghost" data-act="get">받기</button><button type="button" class="dc-btn ghost" data-act="edit">고치기</button><button type="button" class="dc-btn ghost warn" data-act="del">지우기</button></span>',
-            (d.got || 0) + '명 받음 · ' + (d.classes.length ? d.classes.map(function (c) { return name[c] || c; }).join(', ') : '모든 반') + (d.until ? ' · ' + (d.until < data.today ? '기한 지남(' + md(d.until) + ')' : md(d.until) + '까지') : ''));
+            (d.got || 0) + '명 받음 · ' + (d.classes.length ? d.classes.map(function (c) { return byCode[c] ? clsName(byCode[c], d.month) : c; }).join(', ') : '모든 반') + (d.until ? ' · ' + (d.until < data.today ? '기한 지남(' + md(d.until) + ')' : md(d.until) + '까지') : ''));
         }).join('') + '</ul>';
       }).join('') : '<div class="dc-empty">올린 자료가 없어요.</div>');
     }
@@ -267,7 +283,7 @@
         load(true).then(function () { months.querySelector('.dc-msg').textContent = '저장했어요.'; });
       });
     };
-    root.onchange = function (e) { if (e.target.id === 'dc-month') { month = e.target.value; drawMonths(); if (!edit) drawForm(); } };
+    root.onchange = function (e) { if (e.target.id === 'dc-month') { month = e.target.value; drawMonths(); if (!edit) drawForm(); else nameForm(); } };
     root.onclick = function (e) {
       var t = e.target.closest('button[data-tab],button[data-mon]');
       if (t) { if (t.hasAttribute('data-tab')) { tab = t.getAttribute('data-tab'); shown = ''; } else shown = t.getAttribute('data-mon'); drawList(); return; }

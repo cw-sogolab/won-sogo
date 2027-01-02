@@ -60,7 +60,7 @@ var Logic = (function () {
     '퀴즈기록': ['시각', '번호', '이름', '반', '범위', '첫시도정답', '시도횟수']
   };
   /** 서버·화면 코드 버전 — supabase/sync-engine.sh 가 core.js·logic.js 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = 'c2ff710bc5';
+  var VERSION = '3632ec10c3';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감', '질문ID', '작성일', '답변일', '사진', '답변사진'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -2044,16 +2044,19 @@ var Logic = (function () {
 
   /** 자료실(files.js)이 누구인지·어느 반인지 물음. STUDENT 에만 있어 원외생은 거절됨 */
   function docWho(env, p) {
-    var s = studentFor(env, p), subj = {};
-    // cls: 자료실을 「내 반 → 과목」으로 나누는 데 씀 (2027-01-01 선생님). subj = 달 → 그 달 그 반 과목
+    var s = studentFor(env, p);
+    return ok({ code: s.code, name: s.name, classes: s.classes, month: courseMonth(env), cls: docCls(env) });
+  }
+  /** 자료실이 반을 「내 반 → 과목」(학생, 2027-01-01) · 「단풀 경제」(강사, 2027-01-02 선생님)로 적는 데 씀. subj = 달 → 그 달 그 반 과목 */
+  function docCls(env) {
+    var subj = {};
     exams(env).concat(homework(env)).forEach(function (x) {
       var w = S(x.label).split(' ')[0]; if (SUBJ_LIST.indexOf(w) < 0) return;
       var o = subj[x.cls] || (subj[x.cls] = {}); if (!o[x.month]) o[x.month] = subjShow(w);
     });
-    return ok({ code: s.code, name: s.name, classes: s.classes, month: courseMonth(env),
-      cls: classes(env).map(function (c) { return { code: c.code, name: c.name, kind: c.kind, subj: subj[c.code] || {} }; }) });
+    return classes(env).map(function (c) { return { code: c.code, name: c.name, kind: c.kind, time: c.time, subj: subj[c.code] || {} }; });
   }
-  function docMonth(env) { return ok({ month: courseMonth(env) }); }
+  function docMonth(env) { return ok({ month: courseMonth(env), cls: docCls(env) }); }
 
   function isGuestTok(env, p) { var c = S(p.tok) ? S(env.cache.get('stu:' + S(p.tok))) : ''; var st = c ? findStudent(env, c) : null; return !!(st && st.guest); }
   function handle(env, action, p) {

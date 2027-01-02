@@ -84,6 +84,12 @@ assert.ok(!(await h('docUpload', { token: 'T', name: 'a.pdf', size: files.MAX_BY
 const adm = (await h('docAdminList', { token: 'T' })).data;
 assert.deepStrictEqual(adm.classes, [{ code: 'A', name: '개념반' }]);
 assert.strictEqual(adm.passwords['2027-01'], 'jan1234');
+// 강사 화면의 반 이름 「단풀 경제」 (2027-01-02): 종류·요일·달별 과목이 같이 감
+{
+  const info = async () => [{ code: 'A', name: '개념반 토일 13:00', kind: '개념', time: '토일 13:00', subj: { '2027-01': '지리' } }];
+  const r = (await files.handle('docAdminList', { token: 'T' }, { q, blobs, who, info, isAdmin: async (t) => t === 'T', month: async () => month, now: () => '2026-12-23 10:00' })).data;
+  assert.deepStrictEqual(r.classes, [{ code: 'A', name: '개념반', kind: '개념', time: '토일 13:00', subj: { '2027-01': '지리' } }]);
+}
 assert.strictEqual(adm.docs.find((d) => d.id === dec).got, 1, '같은 학생이 여러 번 받아도 1명, 강사가 받은 것은 안 셈');
 assert.strictEqual(adm.docs.find((d) => d.id === jan).got, 0);
 assert.ok((await h('docDelete', { token: 'T', id: all })).ok);
